@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — A cited, runnable notebook generated from a replay pack
@@ -41,7 +41,7 @@ def model_citation(class_name: str) -> str:
 
     Parameters
     ----------
-    class_name:
+    class_name : str
         The catalogue class name.
 
     Returns
@@ -76,13 +76,13 @@ def notebook_from_pack(pack: Mapping[str, Any]) -> dict[str, Any]:
 
     Parameters
     ----------
-    pack:
+    pack : Mapping[str, Any]
         A sealed replay pack, as :func:`~sc_neurocore.studio.replay_pack.build_replay_pack`
         returns it.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The notebook document, ready to be written as ``.ipynb`` JSON.
     """
     expectation = pack.get("expectation", {})

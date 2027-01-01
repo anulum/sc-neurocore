@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Workspace candidate drafts from canonical catalogue schemas
@@ -49,6 +49,8 @@ def candidate_from_catalogue(model_name: str) -> dict[str, str]:
     RuntimeError
         If an identified source resource cannot be read or encoded. Resource
         faults must not be presented as defects in the author's proposal.
+    ValueError
+        If the model has no valid metadata or units.
     """
     if model_name not in MODEL_MODULES:
         raise CatalogueCandidateUnavailable("Select a registered catalogue model.")

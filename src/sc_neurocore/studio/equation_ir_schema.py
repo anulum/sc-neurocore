@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Ordered authored equation IR requests
@@ -45,9 +45,9 @@ class EquationValue(BaseModel):
 
     Attributes
     ----------
-    value : int or float
+    value : FiniteNumber
         Magnitude in the declared unit, or the unannotated numerical convention.
-    unit : str or None
+    unit : NonemptyText | None, default=None
         Pint expression whose dimensions are checked by the model constructor.
     """
 
@@ -61,7 +61,7 @@ class NamedEquationValue(EquationValue):
 
     Attributes
     ----------
-    name : str
+    name : NonemptyText
         Authored symbol passed unchanged to the equation model.
     """
 
@@ -73,9 +73,9 @@ class EquationExpression(BaseModel):
 
     Attributes
     ----------
-    name : str
+    name : NonemptyText
         State variable updated by the declaration.
-    expression : str
+    expression : NonemptyText
         Authored right-hand side under the numerical and event semantics.
     """
 
@@ -89,29 +89,56 @@ class AuthoredEquationModel(BaseModel):
 
     Attributes
     ----------
-    equations, initial_state, parameters, constants, reset : list
-        Ordered declarations. Repeated names refuse before dictionary conversion.
-        An empty initial state selects the public constructor's default.
-        Numeric partial states retain their supplied values; omitted equation
-        states start at zero. Additional initial-state names declare held words.
-        Strict units require an explicit initial value for every equation state.
-    dt : EquationValue
-        Positive inner timestep, with an explicit time unit in strict mode.
-    method : str
-        Maintained integrator; order is retained for Gauss–Seidel updates.
-    threshold, rate_expression, probability_expression, spike_value : str or None
+    equations : Annotated[list[EquationExpression], Field(min_length=1)]
+        Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial
+        state selects the public constructor's default. Numeric partial states retain their supplied
+        values; omitted equation states start at zero. Additional initial-state names declare held
+        words. Strict units require an explicit initial value for every equation state.
+    initial_state : list[NamedEquationValue], default=Field(default_factory=list)
+        Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial
+        state selects the public constructor's default. Numeric partial states retain their supplied
+        values; omitted equation states start at zero. Additional initial-state names declare held
+        words. Strict units require an explicit initial value for every equation state.
+    parameters : list[NamedEquationValue], default=Field(default_factory=list)
+        Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial
+        state selects the public constructor's default. Numeric partial states retain their supplied
+        values; omitted equation states start at zero. Additional initial-state names declare held
+        words. Strict units require an explicit initial value for every equation state.
+    constants : list[NamedEquationValue], default=Field(default_factory=list)
+        Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial
+        state selects the public constructor's default. Numeric partial states retain their supplied
+        values; omitted equation states start at zero. Additional initial-state names declare held
+        words. Strict units require an explicit initial value for every equation state.
+    reset : list[EquationExpression], default=Field(default_factory=list)
+        Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial
+        state selects the public constructor's default. Numeric partial states retain their supplied
+        values; omitted equation states start at zero. Additional initial-state names declare held
+        words. Strict units require an explicit initial value for every equation state.
+    threshold : NonemptyText | None, default=None
         Authored event condition, stochastic threshold and graded-spike rules.
-    detection, threshold_rng : str
+    dt : EquationValue, default=Field(default_factory=lambda: EquationValue(value=0.1))
+        Positive inner timestep, with an explicit time unit in strict mode.
+    method : IntegrationMethod, default="euler"
+        Maintained integrator; order is retained for Gauss–Seidel updates.
+    detection : Literal["level", "crossing", "poisson", "escape_rate"], default="level"
         Maintained event detection and threshold random generator.
-    substeps : int
+    substeps : Annotated[int, Field(strict=True, ge=1)], default=1
         Positive inner steps per macro timestep.
-    rng_seed : str
+    rate_expression : NonemptyText | None, default=None
+        Authored event condition, stochastic threshold and graded-spike rules.
+    probability_expression : NonemptyText | None, default=None
+        Authored event condition, stochastic threshold and graded-spike rules.
+    spike_value : NonemptyText | None, default=None
+        Authored event condition, stochastic threshold and graded-spike rules.
+    threshold_rng : Literal["lfsr16", "philox"], default="lfsr16"
+        Maintained event detection and threshold random generator.
+    rng_seed : ExactSeed, default=str(DEFAULT_LFSR16_SEED)
         Canonical decimal unsigned 64-bit key; strings avoid JavaScript loss.
-    random_stream : int
+    random_stream : Annotated[int, Field(strict=True, ge=0, lt=2 ** 32)], default=0
         Unsigned 32-bit counter-based random stream.
-    units : str
+    units : Literal["none", "strict"], default="none"
         Explicit dimensional-validation mode.
-    input_unit : EquationValue or None
+    input_unit : EquationValue | None, default=None
         Authored quantity declaring the drive's physical dimension.
 
     Notes
@@ -186,18 +213,26 @@ class EquationIRProfile(BaseModel):
 
     Attributes
     ----------
-    module_name : str
+    module_name : NonemptyText, default="sc_equation_neuron"
         Authored HDL identifier, validated by the compiler.
-    data_width, fraction : int
-        Total scalar and fractional bits; the compiler admits geometry.
-    signed : bool
+    data_width : Annotated[int, Field(strict=True, ge=1)], default=16
+        All bits of a word; the compiler decides which widths it takes.
+    fraction : Annotated[int, Field(strict=True, ge=0)], default=8
+        Fractional bits of a word.
+    signed : Annotated[bool, Field(strict=True)], default=True
         Requested signedness; unsupported datapaths refuse explicitly.
-    overflow, rounding : str
-        Integrated-state overflow and product rounding semantics.
-    pipeline_stages, pipeline_points : int and list of str
-        Global product-register selection or explicit product names.
-    function_lowering, random_precision : str
-        Existing function and normal-draw lowering profiles.
+    overflow : Literal["saturate", "wrap", "trap"], default="saturate"
+        What an integrated state does on overflow.
+    rounding : Literal["truncate", "nearest", "bankers"], default="truncate"
+        How a product is rounded.
+    pipeline_stages : Annotated[int, Field(strict=True, ge=0)], default=0
+        Number of registers for every product.
+    pipeline_points : list[NonemptyText], default=Field(default_factory=list)
+        Names of the products that get a register.
+    function_lowering : Literal["lut-v1", "v2"], default="v2"
+        How functions are computed in the circuit.
+    random_precision : Literal["standard", "exact"], default="standard"
+        How normal draws are computed in the circuit.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True, validate_default=True)
@@ -227,12 +262,12 @@ class EquationIRRequest(BaseModel):
 
     Attributes
     ----------
-    schema_version : str
+    schema_version : Literal["studio.equation-ir-request.v1"]
         Required descriptive identity; old lossy bodies are not made equivalent
         by silently filling missing source declarations.
     model : AuthoredEquationModel
         Complete serializable model declaration.
-    profile : EquationIRProfile
+    profile : EquationIRProfile, default=Field(default_factory=EquationIRProfile)
         Numerical and hardware-output choices.
     """
 
@@ -247,7 +282,7 @@ class EquationIRTextRequest(BaseModel):
 
     Attributes
     ----------
-    ir_text : str
+    ir_text : NonemptyText
         Actual native text, including its source binding when present.
     """
 
@@ -260,7 +295,7 @@ class EquationIREmitRequest(EquationIRTextRequest):
 
     Attributes
     ----------
-    source_policy : str
+    source_policy : Literal["require-bound", "structural-only"], default="require-bound"
         Require a replayable source by default. Structural-only emission permits
         unsourced native graphs, without making an authored-model claim.
         A source binding, when present, must always replay successfully.

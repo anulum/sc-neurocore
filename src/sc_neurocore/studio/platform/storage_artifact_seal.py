@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — authority-side artefact sealing
@@ -72,14 +72,19 @@ class SealedArtifactWriter:
     Parameters
     ----------
     root : Path
-        Authority root that holds the job ledger; it must be private to this
-        identity.
+        Authority root that holds the job ledger; it must be private to this identity.
     job_id : str
         Validated job identifier naming the job directory.
+
+    Raises
+    ------
+    PermissionError
+        If others can read the folder of the service.
+    BaseException
+        On any other failure, after the folder was closed.
     """
 
     def __init__(self, root: Path, job_id: str) -> None:
-        """Hold the authority root and the job directory, creating it if needed."""
         self._root = os.open(root, _DIRECTORY)
         try:
             if not _private(os.fstat(self._root)):
@@ -101,12 +106,13 @@ class SealedArtifactWriter:
         sha256 : str
             That digest, used to accept an identical existing file.
 
-        Raises
-        ------
-        FileExistsError
-            A different entry already holds the final path.
-        PermissionError
-            An intermediate directory is not private to this identity.
+        Notes
+        -----
+        A called function raises ``FileExistsError``: a different entry already holds the final
+        path.
+
+        A called function raises ``PermissionError``: an intermediate directory is not private to
+        this identity.
         """
         self.seal_stream(relative_path, (payload,), size=len(payload), sha256=sha256)
 

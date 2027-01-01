@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — isolated Studio jobs facade
@@ -69,7 +69,19 @@ def _delegation() -> Delegation:
 
 
 class IsolatedJobManager:
-    """Serve the API's job methods through the storage authority and launcher."""
+    """Serve the API's job methods through the storage authority and launcher.
+
+    Parameters
+    ----------
+    runtime : GenerationRuntime
+        The settings and services that every generation uses.
+    configuration : StorageBoundaryConfiguration
+        The configured boundary of the storage service.
+    allowed_kinds : frozenset[str]
+        Kinds of jobs that may run.
+    default_timeout_seconds : float
+        Time limit of a job that names none.
+    """
 
     def __init__(
         self,
@@ -79,7 +91,6 @@ class IsolatedJobManager:
         allowed_kinds: frozenset[str],
         default_timeout_seconds: float,
     ) -> None:
-        """Bind the trusted runtime and boundary; nothing is contacted yet."""
         self._runtime = runtime
         self._configuration = configuration
         self._allowed_kinds = allowed_kinds
@@ -439,14 +450,16 @@ class IsolatedJobManager:
 
         Raises
         ------
-        KeyError
-            The job is not in the workspace.
-        StudioJobRefused
-            The authority refused the purge.
         PermissionError
             The authority's policy denied the requester, or the peer is not the authority.
         ConnectionError
             The authority is not there or did not answer in time. The job may be gone.
+
+        Notes
+        -----
+        A called function raises ``KeyError``: the job is not in the workspace.
+
+        A called function raises ``StudioJobRefused``: the authority refused the purge.
         """
         try:
             return exchange_purge(

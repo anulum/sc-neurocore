@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Catalogue parameters translated into a model's schema
@@ -47,7 +47,7 @@ class SchemaParameters:
     ----------
     parameters : dict[str, float]
         Schema parameter overrides.
-    rng_seed : int or None
+    rng_seed : int | None
         The seed of the schema's LFSR16, for a model whose catalogue carries one.
     """
 
@@ -157,6 +157,8 @@ def _amari_field(
     ------
     CatalogueParametersRefused
         When ``n`` is not the schema's number of sites.
+    ValueError
+        If the schema states no integer ``site_count``.
     """
     extensions = schema.get("extensions")
     sites = extensions.get("site_count") if isinstance(extensions, Mapping) else None

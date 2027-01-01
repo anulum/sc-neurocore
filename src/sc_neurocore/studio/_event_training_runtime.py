@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Event training input verification and runtime startup
@@ -27,26 +27,29 @@ def verify_event_training_data(contract: EventTrainingContract) -> Path:
 
     Parameters
     ----------
-    contract:
+    contract : EventTrainingContract
         Structurally resolved input declaration.
 
     Returns
     -------
-    pathlib.Path
+    Path
         Absolute operator-configured root. It is never supplied by an HTTP
         request or included in exported checkpoints.
 
     Raises
     ------
-    ValueError
-        If the operator has not configured a root, the expected files are
-        unavailable, or their digests, labels or groups differ.
+    TrainingRefusal
+        If no local dataset folder is configured or it cannot be read, or a file or its metadata
+        differs from the manifest or lies outside the folder.
 
     Notes
     -----
     Rebuilding the manifest checks sample metadata as well as file bytes.
     This is a content check, not an immutable filesystem snapshot; the
     operator must keep the dataset unchanged while training runs.
+
+    A called function raises ``ValueError`` if the operator has not configured a root, the expected
+    files are unavailable, or their digests, labels or groups differ.
     """
     configured = os.environ.get(DATASET_ROOT_ENV)
     if not configured:

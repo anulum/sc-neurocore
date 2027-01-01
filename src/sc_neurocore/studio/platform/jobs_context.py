@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio job task context
@@ -38,7 +38,19 @@ from sc_neurocore.studio.platform.jobs_paths import (
 
 
 class StudioJobContext:
-    """Execution context passed to one local Studio job task."""
+    """Execution context passed to one local Studio job task.
+
+    Parameters
+    ----------
+    job_id : str
+        Identifier of the job.
+    work_dir : Path
+        Folder of the job.
+    cancel_event : threading.Event
+        Set when the job has to stop.
+    max_artifact_bytes : int
+        Largest artefact in bytes.
+    """
 
     def __init__(
         self,
@@ -48,7 +60,6 @@ class StudioJobContext:
         cancel_event: threading.Event,
         max_artifact_bytes: int,
     ) -> None:
-        """Bind one job identifier to its confined task resources."""
         self.job_id = job_id
         self._work_dir = work_dir
         self._cancel_event = cancel_event
@@ -112,8 +123,11 @@ class StudioJobContext:
         ------
         StudioJobRefused
             Both paths resolve to one file or either artifact exceeds the limit.
-        OSError
-            A destination exists or the filesystem cannot publish the pair.
+
+        Notes
+        -----
+        A called function raises ``OSError``: a destination exists or the filesystem cannot publish
+        the pair.
         """
         target = self._artifact_path(relative_path)
         companion = self._artifact_path(metadata_path)

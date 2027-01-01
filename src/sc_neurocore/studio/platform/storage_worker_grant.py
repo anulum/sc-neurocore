@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — launcher-started worker registration grant
@@ -50,6 +50,13 @@ class GrantEndpointPathTooLong(AuthoredRefusal):
 class WorkerExitedBeforeGrant(Exception):
     """The launched worker ended before it was granted.
 
+    Parameters
+    ----------
+    exit_status : int
+        How the worker ended.
+    requested : bool, default=False
+        Whether it was told to.
+
     Attributes
     ----------
     exit_status : int
@@ -60,7 +67,6 @@ class WorkerExitedBeforeGrant(Exception):
     """
 
     def __init__(self, exit_status: int, *, requested: bool = False) -> None:
-        """Retain the observed exit status and whether it had asked, and state both."""
         when = "after" if requested else "before"
         super().__init__(f"launched worker exited with {exit_status} {when} requesting its grant")
         self.exit_status = exit_status
@@ -127,10 +133,18 @@ class WorkerGrantEndpoint:
     passes it to a worker. :meth:`open` refuses an existing entry, so a stale or
     substituted socket is never adopted. :meth:`close` removes only the inode it
     created. The endpoint grants at most one worker and then closes its listener.
+
+    Parameters
+    ----------
+    directory_fd : int
+        Descriptor of the folder.
+    directory_path : Path
+        Its path.
+    name : str
+        Name of the socket in it.
     """
 
     def __init__(self, directory_fd: int, directory_path: Path, name: str) -> None:
-        """Retain the held directory, its canonical path and the endpoint name."""
         self._directory_fd = directory_fd
         self._directory_path = directory_path
         self._name = validate_grant_name(name)
@@ -159,8 +173,12 @@ class WorkerGrantEndpoint:
         GrantEndpointPathTooLong
             The endpoint path exceeds the Unix socket path limit; the refusal
             names its length and is a ``ValueError``.
-        OSError
-            Bind, mode change or listen fails.
+        BaseException
+            On any other failure, after the socket was closed and its path removed.
+
+        Notes
+        -----
+        A called function raises ``OSError``: Bind, mode change or listen fails.
         """
         if self._listener is not None:
             raise RuntimeError("worker grant endpoint is already open")
@@ -237,11 +255,11 @@ class WorkerGrantEndpoint:
         register : Callable[[str], None]
             Durable registration of the verified ``host:pid:token`` identity.
             It runs after verification and before ``ready`` is written.
-        exited : Callable[[], int | None] or None
+        exited : Callable[[], int | None] | None, default=None
             Asked at every poll while no worker has connected: the launched
             worker's exit status once it has ended, else ``None``. ``None``
             (the default) waits for a connection until the deadline.
-        poll_seconds : float
+        poll_seconds : float, default=0.25
             Positive, finite interval between the questions to ``exited``.
 
         Returns
@@ -262,12 +280,6 @@ class WorkerGrantEndpoint:
             ``exited`` reported the worker gone before it connected.
         PermissionError
             More unverified connections arrived than the refusal budget allows.
-        OSError
-            Writing the grant failed after registration committed, for example
-            because the worker already closed; registration is not rolled back.
-        Exception
-            A registration failure propagates after the worker connection is
-            closed without a grant; the worker then refuses task import.
 
         Notes
         -----
@@ -275,6 +287,12 @@ class WorkerGrantEndpoint:
         grants a second worker or a later generation. A written ``ready`` is
         not proof that the worker accepted it: the worker may refuse the
         server identity or exit first. The supervisor owns that observation.
+
+        A called function raises ``OSError``: writing the grant failed after registration committed,
+        for example because the worker already closed; registration is not rolled back.
+
+        A called function raises ``Exception``: a registration failure propagates after the worker
+        connection is closed without a grant; the worker then refuses task import.
         """
         listener = self._listener
         if listener is None:
@@ -381,14 +399,17 @@ def receive_socket_grant(path: Path, *, expected_server_uid: int, allowance: flo
     ------
     ValueError
         The path is relative or its name does not match the grant grammar.
-    PermissionError
-        The connected server is not the configured API identity.
-    RuntimeError
-        EOF, a malformed token, trailing bytes or the end of the time for the
-        grant (at least ``REGISTRATION_GRANT_SECONDS``) refuses it; no task
-        may be imported.
-    OSError
-        The endpoint is missing or refuses the connection.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: the connected server is not the configured API
+    identity.
+
+    A called function raises ``RuntimeError``: EOF, a malformed token, trailing bytes or the end of
+    the time for the grant (at least ``REGISTRATION_GRANT_SECONDS``) refuses it; no task may be
+    imported.
+
+    A called function raises ``OSError``: the endpoint is missing or refuses the connection.
     """
     if not path.is_absolute():
         raise ValueError("worker grant endpoint path must be absolute")

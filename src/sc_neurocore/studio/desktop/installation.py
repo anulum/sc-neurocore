@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Versioned per-user desktop installation
@@ -35,6 +35,11 @@ _DATA_SCHEMA = "studio.desktop.installed-data.v1"
 class DesktopInstallation:
     """Manage the code installation without migrating or removing user data.
 
+    Parameters
+    ----------
+    environ : Mapping[str, str] | None, default=None
+        User home/XDG configuration, or the actual process environment.
+
     Attributes
     ----------
     profile : DesktopPaths
@@ -46,13 +51,6 @@ class DesktopInstallation:
     """
 
     def __init__(self, environ: Mapping[str, str] | None = None) -> None:
-        """Resolve a profile and its managed code location without writing files.
-
-        Parameters
-        ----------
-        environ : mapping of str to str, optional
-            User home/XDG configuration, or the actual process environment.
-        """
         self.profile = DesktopPaths.from_environment(environ)
         self.root = self.profile.data / "application"
         self.registration = DesktopRegistration(self.root, self.profile)
@@ -62,7 +60,7 @@ class DesktopInstallation:
 
         Parameters
         ----------
-        source : pathlib.Path
+        source : Path
             Complete extracted bundle, carrying its full runtime and manifest.
 
         Returns
@@ -74,9 +72,11 @@ class DesktopInstallation:
         ------
         DesktopStartRefused
             The payload, ownership, retained data contract or profile lock refuses.
-        OSError
-            Copying, registration or atomic activation fails. The previous selected
-            version remains selected until the final atomic symlink replacement.
+
+        Notes
+        -----
+        A called function raises ``OSError``: Copying, registration or atomic activation fails. The
+        previous selected version remains selected until the final atomic symlink replacement.
         """
         source = source.resolve()
         manifest = verify_bundle(source)
@@ -131,8 +131,11 @@ class DesktopInstallation:
         ------
         DesktopStartRefused
             The version is absent, modified, incompatible or the profile is busy.
-        OSError
-            Reading the version, registering launch files or activation fails.
+
+        Notes
+        -----
+        A called function raises ``OSError``: reading the version, registering launch files or
+        activation fails.
         """
         if re.fullmatch(r"[0-9a-f]{64}", build_id) is None:
             raise DesktopStartRefused("Rollback requires a complete installed build identity.")
@@ -157,13 +160,14 @@ class DesktopInstallation:
         ------
         DesktopStartRefused
             Ownership, payload integrity or a running backend prevents removal.
-        OSError
-            Inspecting or removing the verified application files fails.
 
         Notes
         -----
         Projects, desktop configuration, browser sessions, job/identity stores,
         evidence, cache and retained data compatibility are never removed.
+
+        A called function raises ``OSError``: inspecting or removing the verified application files
+        fails.
         """
         with self._locked():
             if not self._owned():

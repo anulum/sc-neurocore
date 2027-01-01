@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio training job execution
@@ -111,18 +111,18 @@ class TrainingJob:
         Training request. It is resolved against the training contract here, so
         an unsupported dataset, surrogate or layer width is refused before the
         job exists rather than part-way through a run.
-    job_id : str or None, optional
+    job_id : str | None, default=None
         Stable platform job identifier. A random legacy identifier is generated
         when omitted.
-    cancelled : Callable[[], bool] or None, optional
+    cancelled : Callable[[], bool] | None, default=None
         Cooperative process-worker cancellation probe.
-    event_sink : Callable[[dict[str, object]], None] or None, optional
+    event_sink : Callable[[dict[str, object]], None] | None, default=None
         Sink used to persist path-free JSON events from a process worker.
-    initial_state_dict : Mapping[str, object] or None, optional
+    initial_state_dict : Mapping[str, object] | None, default=None
         Verified model state loaded before the first optimisation step. On its
         own this is a **warm start**: a new run beginning from those weights,
         with a fresh optimiser and generator at epoch zero.
-    resume_state : TrainingResumeState or None, optional
+    resume_state : TrainingResumeState | None, default=None
         Saved position of a run to continue **exactly**: the optimiser state,
         the generator states and how many epochs are already done. Supplied
         together with ``initial_state_dict``; supplying it alone would restore

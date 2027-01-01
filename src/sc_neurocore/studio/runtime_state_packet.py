@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Foreign runtime state transport contract
@@ -59,7 +59,7 @@ class RuntimeStatePacket:
     ----------
     runtime : str
         Stable lane identifier, such as ``rust-batch``.
-    exports : tuple of str
+    exports : tuple[str, ...]
         Declared-state variable names the lane can return, in the model's own
         vocabulary. A lane that returns a value it cannot name in that
         vocabulary declares nothing for it.
@@ -104,11 +104,11 @@ class PacketCoverage:
     ----------
     runtime : str
         The lane the coverage was computed for.
-    carried : tuple of str
+    carried : tuple[str, ...]
         Declared variables the lane returns, in declaration order.
-    dropped : tuple of str
+    dropped : tuple[str, ...]
         Declared variables it does not return.
-    unnameable : tuple of str
+    unnameable : tuple[str, ...]
         Values the lane exports that this model does not declare. They cannot
         be placed in the payload under those names, because the model has no
         such state.
@@ -148,7 +148,7 @@ def packet_coverage(packet: RuntimeStatePacket, declared_names: Sequence[str]) -
     ----------
     packet : RuntimeStatePacket
         The lane's transport contract.
-    declared_names : sequence of str
+    declared_names : Sequence[str]
         The model's declared state variables, in declaration order.
 
     Returns
@@ -190,7 +190,7 @@ def validate_scalar_trace(
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, np.dtype[np.float64]]
         The trace as float64.
 
     Raises
@@ -229,7 +229,7 @@ def validate_spike_indices(values: object, *, runtime: str, n_steps: int) -> lis
 
     Returns
     -------
-    list of int
+    list[int]
         The indices, in the order the lane produced them.
 
     Raises

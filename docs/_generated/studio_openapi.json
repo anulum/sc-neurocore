@@ -268,7 +268,7 @@
       },
       "AuthoredEquationModel": {
         "additionalProperties": false,
-        "description": "Serializable constructor inputs of a native-compilable equation model.\n\nAttributes\n----------\nequations, initial_state, parameters, constants, reset : list\n    Ordered declarations. Repeated names refuse before dictionary conversion.\n    An empty initial state selects the public constructor's default.\n    Numeric partial states retain their supplied values; omitted equation\n    states start at zero. Additional initial-state names declare held words.\n    Strict units require an explicit initial value for every equation state.\ndt : EquationValue\n    Positive inner timestep, with an explicit time unit in strict mode.\nmethod : str\n    Maintained integrator; order is retained for Gauss\u2013Seidel updates.\nthreshold, rate_expression, probability_expression, spike_value : str or None\n    Authored event condition, stochastic threshold and graded-spike rules.\ndetection, threshold_rng : str\n    Maintained event detection and threshold random generator.\nsubsteps : int\n    Positive inner steps per macro timestep.\nrng_seed : str\n    Canonical decimal unsigned 64-bit key; strings avoid JavaScript loss.\nrandom_stream : int\n    Unsigned 32-bit counter-based random stream.\nunits : str\n    Explicit dimensional-validation mode.\ninput_unit : EquationValue or None\n    Authored quantity declaring the drive's physical dimension.\n\nNotes\n-----\nA live Python noise_rng object is not a serializable native compiler input.\nNo such object is reconstructed or substituted from this request.",
+        "description": "Serializable constructor inputs of a native-compilable equation model.\n\nAttributes\n----------\nequations : Annotated[list[EquationExpression], Field(min_length=1)]\n    Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial\n    state selects the public constructor's default. Numeric partial states retain their supplied\n    values; omitted equation states start at zero. Additional initial-state names declare held\n    words. Strict units require an explicit initial value for every equation state.\ninitial_state : list[NamedEquationValue], default=Field(default_factory=list)\n    Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial\n    state selects the public constructor's default. Numeric partial states retain their supplied\n    values; omitted equation states start at zero. Additional initial-state names declare held\n    words. Strict units require an explicit initial value for every equation state.\nparameters : list[NamedEquationValue], default=Field(default_factory=list)\n    Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial\n    state selects the public constructor's default. Numeric partial states retain their supplied\n    values; omitted equation states start at zero. Additional initial-state names declare held\n    words. Strict units require an explicit initial value for every equation state.\nconstants : list[NamedEquationValue], default=Field(default_factory=list)\n    Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial\n    state selects the public constructor's default. Numeric partial states retain their supplied\n    values; omitted equation states start at zero. Additional initial-state names declare held\n    words. Strict units require an explicit initial value for every equation state.\nreset : list[EquationExpression], default=Field(default_factory=list)\n    Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial\n    state selects the public constructor's default. Numeric partial states retain their supplied\n    values; omitted equation states start at zero. Additional initial-state names declare held\n    words. Strict units require an explicit initial value for every equation state.\nthreshold : NonemptyText | None, default=None\n    Authored event condition, stochastic threshold and graded-spike rules.\ndt : EquationValue, default=Field(default_factory=lambda: EquationValue(value=0.1))\n    Positive inner timestep, with an explicit time unit in strict mode.\nmethod : IntegrationMethod, default=\"euler\"\n    Maintained integrator; order is retained for Gauss\u2013Seidel updates.\ndetection : Literal[\"level\", \"crossing\", \"poisson\", \"escape_rate\"], default=\"level\"\n    Maintained event detection and threshold random generator.\nsubsteps : Annotated[int, Field(strict=True, ge=1)], default=1\n    Positive inner steps per macro timestep.\nrate_expression : NonemptyText | None, default=None\n    Authored event condition, stochastic threshold and graded-spike rules.\nprobability_expression : NonemptyText | None, default=None\n    Authored event condition, stochastic threshold and graded-spike rules.\nspike_value : NonemptyText | None, default=None\n    Authored event condition, stochastic threshold and graded-spike rules.\nthreshold_rng : Literal[\"lfsr16\", \"philox\"], default=\"lfsr16\"\n    Maintained event detection and threshold random generator.\nrng_seed : ExactSeed, default=str(DEFAULT_LFSR16_SEED)\n    Canonical decimal unsigned 64-bit key; strings avoid JavaScript loss.\nrandom_stream : Annotated[int, Field(strict=True, ge=0, lt=2 ** 32)], default=0\n    Unsigned 32-bit counter-based random stream.\nunits : Literal[\"none\", \"strict\"], default=\"none\"\n    Explicit dimensional-validation mode.\ninput_unit : EquationValue | None, default=None\n    Authored quantity declaring the drive's physical dimension.\n\nNotes\n-----\nA live Python noise_rng object is not a serializable native compiler input.\nNo such object is reconstructed or substituted from this request.",
         "properties": {
           "constants": {
             "items": {
@@ -1201,7 +1201,7 @@
       },
       "EquationExpression": {
         "additionalProperties": false,
-        "description": "An ordered state right-hand side or reset expression.\n\nAttributes\n----------\nname : str\n    State variable updated by the declaration.\nexpression : str\n    Authored right-hand side under the numerical and event semantics.",
+        "description": "An ordered state right-hand side or reset expression.\n\nAttributes\n----------\nname : NonemptyText\n    State variable updated by the declaration.\nexpression : NonemptyText\n    Authored right-hand side under the numerical and event semantics.",
         "properties": {
           "expression": {
             "minLength": 1,
@@ -1223,7 +1223,7 @@
       },
       "EquationIREmitRequest": {
         "additionalProperties": false,
-        "description": "SystemVerilog emission with an explicit source-consistency requirement.\n\nAttributes\n----------\nsource_policy : str\n    Require a replayable source by default. Structural-only emission permits\n    unsourced native graphs, without making an authored-model claim.\n    A source binding, when present, must always replay successfully.",
+        "description": "SystemVerilog emission with an explicit source-consistency requirement.\n\nAttributes\n----------\nsource_policy : Literal[\"require-bound\", \"structural-only\"], default=\"require-bound\"\n    Require a replayable source by default. Structural-only emission permits\n    unsourced native graphs, without making an authored-model claim.\n    A source binding, when present, must always replay successfully.",
         "properties": {
           "ir_text": {
             "minLength": 1,
@@ -1248,7 +1248,7 @@
       },
       "EquationIRProfile": {
         "additionalProperties": false,
-        "description": "Native scalar geometry, product-register and function-lowering choices.\n\nAttributes\n----------\nmodule_name : str\n    Authored HDL identifier, validated by the compiler.\ndata_width, fraction : int\n    Total scalar and fractional bits; the compiler admits geometry.\nsigned : bool\n    Requested signedness; unsupported datapaths refuse explicitly.\noverflow, rounding : str\n    Integrated-state overflow and product rounding semantics.\npipeline_stages, pipeline_points : int and list of str\n    Global product-register selection or explicit product names.\nfunction_lowering, random_precision : str\n    Existing function and normal-draw lowering profiles.",
+        "description": "Native scalar geometry, product-register and function-lowering choices.\n\nAttributes\n----------\nmodule_name : NonemptyText, default=\"sc_equation_neuron\"\n    Authored HDL identifier, validated by the compiler.\ndata_width : Annotated[int, Field(strict=True, ge=1)], default=16\n    All bits of a word; the compiler decides which widths it takes.\nfraction : Annotated[int, Field(strict=True, ge=0)], default=8\n    Fractional bits of a word.\nsigned : Annotated[bool, Field(strict=True)], default=True\n    Requested signedness; unsupported datapaths refuse explicitly.\noverflow : Literal[\"saturate\", \"wrap\", \"trap\"], default=\"saturate\"\n    What an integrated state does on overflow.\nrounding : Literal[\"truncate\", \"nearest\", \"bankers\"], default=\"truncate\"\n    How a product is rounded.\npipeline_stages : Annotated[int, Field(strict=True, ge=0)], default=0\n    Number of registers for every product.\npipeline_points : list[NonemptyText], default=Field(default_factory=list)\n    Names of the products that get a register.\nfunction_lowering : Literal[\"lut-v1\", \"v2\"], default=\"v2\"\n    How functions are computed in the circuit.\nrandom_precision : Literal[\"standard\", \"exact\"], default=\"standard\"\n    How normal draws are computed in the circuit.",
         "properties": {
           "data_width": {
             "default": 16,
@@ -1331,7 +1331,7 @@
       },
       "EquationIRRequest": {
         "additionalProperties": false,
-        "description": "Versioned authored model and profile for a bounded compiler job.\n\nAttributes\n----------\nschema_version : str\n    Required descriptive identity; old lossy bodies are not made equivalent\n    by silently filling missing source declarations.\nmodel : AuthoredEquationModel\n    Complete serializable model declaration.\nprofile : EquationIRProfile\n    Numerical and hardware-output choices.",
+        "description": "Versioned authored model and profile for a bounded compiler job.\n\nAttributes\n----------\nschema_version : Literal[\"studio.equation-ir-request.v1\"]\n    Required descriptive identity; old lossy bodies are not made equivalent\n    by silently filling missing source declarations.\nmodel : AuthoredEquationModel\n    Complete serializable model declaration.\nprofile : EquationIRProfile, default=Field(default_factory=EquationIRProfile)\n    Numerical and hardware-output choices.",
         "properties": {
           "model": {
             "$ref": "#/components/schemas/AuthoredEquationModel"
@@ -1354,7 +1354,7 @@
       },
       "EquationIRTextRequest": {
         "additionalProperties": false,
-        "description": "Native graph text for bounded structural or semantic inspection.\n\nAttributes\n----------\nir_text : str\n    Actual native text, including its source binding when present.",
+        "description": "Native graph text for bounded structural or semantic inspection.\n\nAttributes\n----------\nir_text : NonemptyText\n    Actual native text, including its source binding when present.",
         "properties": {
           "ir_text": {
             "minLength": 1,
@@ -1370,7 +1370,7 @@
       },
       "EquationValue": {
         "additionalProperties": false,
-        "description": "A finite magnitude and optional authored physical unit.\n\nAttributes\n----------\nvalue : int or float\n    Magnitude in the declared unit, or the unannotated numerical convention.\nunit : str or None\n    Pint expression whose dimensions are checked by the model constructor.",
+        "description": "A finite magnitude and optional authored physical unit.\n\nAttributes\n----------\nvalue : FiniteNumber\n    Magnitude in the declared unit, or the unannotated numerical convention.\nunit : NonemptyText | None, default=None\n    Pint expression whose dimensions are checked by the model constructor.",
         "properties": {
           "unit": {
             "anyOf": [
@@ -2254,7 +2254,7 @@
       },
       "HostBridgeDescription": {
         "additionalProperties": false,
-        "description": "Installed local operation families under the closed host wire contract.\n\nAttributes\n----------\nprotocol, profile : str\n    Fixed protocol and local-first execution boundary, without identity grants.\noperations : tuple of str\n    Known actions whose required dependency families imported successfully.\n    This is availability, not scientific or hardware qualification.",
+        "description": "Installed local operation families under the closed host wire contract.\n\nAttributes\n----------\nprotocol : Literal[\"sc-neurocore.host-api.v1\"], default=\"sc-neurocore.host-api.v1\"\n    The fixed protocol.\nprofile : Literal[\"local-first\"], default=\"local-first\"\n    The fixed boundary of execution, local first. It grants no identity.\noperations : tuple[HostOperation, ...]\n    Known actions whose required dependency families imported successfully.\n    This is availability, not scientific or hardware qualification.",
         "properties": {
           "operations": {
             "items": {
@@ -2873,7 +2873,7 @@
       },
       "NamedEquationValue": {
         "additionalProperties": false,
-        "description": "An ordered initial state, parameter or immutable constant.\n\nAttributes\n----------\nname : str\n    Authored symbol passed unchanged to the equation model.",
+        "description": "An ordered initial state, parameter or immutable constant.\n\nAttributes\n----------\nname : NonemptyText\n    Authored symbol passed unchanged to the equation model.",
         "properties": {
           "name": {
             "minLength": 1,

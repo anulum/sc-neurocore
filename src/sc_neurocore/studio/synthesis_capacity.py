@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Whether a synthesised design fits its target device
@@ -50,9 +50,9 @@ def capacity_verdict(
         Counted resources of the design.
     capacity : Mapping[str, int]
         The device's capacity per resource.
-    device : str or None, optional
+    device : str | None, default=None
         The device the capacity describes, named with the verdict.
-    uncounted : Mapping[str, int] or None, optional
+    uncounted : Mapping[str, int] | None, default=None
         Cells whose cost is unknown, by type. With any, the counts are a
         floor: they can prove a design does not fit, never that it does.
 

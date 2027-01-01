@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Curated preset experiments for Studio
@@ -258,7 +258,7 @@ def get_preset(preset_id: str) -> dict[str, Any] | None:
 
     Returns
     -------
-    dict[str, Any] or None
+    dict[str, Any] | None
         A copy of the definition, including nested action inputs, or None
         if the identifier is not registered.
     """
@@ -298,7 +298,7 @@ def get_preset_action(preset_id: str, action_id: str) -> dict[str, Any] | None:
 
     Returns
     -------
-    dict[str, Any] or None
+    dict[str, Any] | None
         A copy of the selected action and its payload, or None if absent.
     """
     actions = get_preset_actions(preset_id)

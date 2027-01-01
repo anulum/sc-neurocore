@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio surface for the DCLS-max learnable-delay tent kernel
@@ -110,14 +110,14 @@ def dcls_benchmark(record: Path = _BENCH_FILE) -> dict[str, Any] | None:
 
     Parameters
     ----------
-    record : pathlib.Path, optional
+    record : Path, default=_BENCH_FILE
         The record written by ``benchmarks/bench_dcls_tent_kernel.py``. The
         default is the one committed beside the source; an installed package has
         none.
 
     Returns
     -------
-    dict or None
+    dict[str, Any] | None
         The measurement context and one row per backend that ran, or ``None``
         without a record.
     """

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — preflight of the isolated Studio API
@@ -59,13 +59,13 @@ def isolated_preflight(
     ----------
     settings : StudioRuntimeSettings
         The runtime settings the API would start with.
-    sysctl_root : Path
+    sysctl_root : Path, default=_SYSCTL
         Directory holding the ``fs`` link-protection values; the host's
         ``/proc/sys/fs`` unless a caller inspects another tree.
 
     Returns
     -------
-    tuple of PreflightFailure
+    tuple[PreflightFailure, ...]
         Empty when every check passed.
     """
     failures: list[PreflightFailure] = []
@@ -130,9 +130,14 @@ def require_isolated_preflight(
 ) -> tuple[StorageBoundaryConfiguration, LauncherClientSettings]:
     """Refuse to start an isolated API while any check fails.
 
+    Parameters
+    ----------
+    settings : StudioRuntimeSettings
+        Settings of the running API.
+
     Returns
     -------
-    tuple
+    tuple[StorageBoundaryConfiguration, LauncherClientSettings]
         The checked storage boundary and launcher client settings.
 
     Raises

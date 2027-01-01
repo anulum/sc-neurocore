@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — What a candidate changes against the catalogue model it derives from
@@ -114,9 +114,16 @@ def _to_sympy(expression: str) -> Any:
 def compare_expressions(parent: str, candidate: str) -> dict[str, Any]:
     """Compare two equations as text and as mathematics.
 
+    Parameters
+    ----------
+    parent : str
+        Equation of the model that is the parent.
+    candidate : str
+        Equation of the candidate.
+
     Returns
     -------
-    dict
+    dict[str, Any]
         ``status`` is ``unchanged`` (same text), ``equivalent`` (equal after
         simplification), ``changed`` (with ``difference``, candidate minus
         parent), ``undecided`` (too large to simplify here) or
@@ -242,9 +249,14 @@ def diff_models(parent: Mapping[str, Any], candidate: Mapping[str, Any]) -> dict
 def diff_candidate(document: Mapping[str, Any]) -> dict[str, Any]:
     """Diff a validated candidate against the catalogue model it names as parent.
 
+    Parameters
+    ----------
+    document : Mapping[str, Any]
+        The candidate, already checked.
+
     Returns
     -------
-    dict
+    dict[str, Any]
         The diff, or a statement of why there is none: the candidate names no
         parent, or the parent has no canonical schema to compare with.
     """

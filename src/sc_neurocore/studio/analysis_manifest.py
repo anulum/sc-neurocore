@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio analysis result manifests
@@ -40,26 +40,26 @@ JsonValue: TypeAlias = JsonScalar | list["JsonValue"] | dict[str, "JsonValue"]
 class StudioAnalysisResultManifest:
     """Path-free metadata for one Studio analysis response.
 
-    Parameters
+    Attributes
     ----------
-    analysis_type:
+    analysis_type : str
         Stable analysis endpoint identifier such as ``"fi_curve"``.
-    source:
+    source : AnalysisSource
         Input surface used to produce the analysis result.
-    input_sha256:
+    input_sha256 : str
         SHA-256 digest of the canonical request payload.
-    result_sha256:
+    result_sha256 : str
         SHA-256 digest of the canonical result payload without this manifest.
-    output_keys:
+    output_keys : tuple[str, ...]
         Sorted top-level keys present in the result payload before metadata.
-    evidence_classification:
+    evidence_classification : StudioEvidenceClassification, default="analysis"
         Stable evidence lane label for analysis results.
-    status:
+    status : StudioEvidenceStatus, default="completed"
         Terminal status for this analysis evidence object.
-    contract:
+    contract : str | None, default=None
         Kind of the payload's metric contract (``payload["contract"]``), or
         ``None`` for a payload without one.
-    domain:
+    domain : DomainStatus | None, default=None
         Domain verdict of that contract (``complete`` / ``partial`` /
         ``empty``), or ``None``.
     """
@@ -103,13 +103,13 @@ def build_analysis_result_manifest(
 
     Parameters
     ----------
-    analysis_type:
+    analysis_type : str
         Stable analysis endpoint identifier.
-    source:
+    source : AnalysisSource
         Input surface used to produce the result.
-    request_payload:
+    request_payload : Mapping[str, Any]
         Request body used to run the analysis.
-    result_payload:
+    result_payload : Mapping[str, Any]
         Result payload before or after metadata insertion.
 
     Returns
@@ -118,11 +118,10 @@ def build_analysis_result_manifest(
         Path-free metadata suitable for UI display, exports, and evidence
         bundles.
 
-    Raises
-    ------
-    ValueError
-        If request or result payloads cannot be encoded as portable JSON, or
-        the payload's contract block carries an unknown domain verdict.
+    Notes
+    -----
+    A called function raises ``ValueError`` if request or result payloads cannot be encoded as
+    portable JSON, or the payload's contract block carries an unknown domain verdict.
     """
     # The receipt describes the result; it is not one of the result's outputs,
     # so it is excluded here exactly as the metadata block is.
@@ -154,13 +153,13 @@ def attach_analysis_result_manifest(
 
     Parameters
     ----------
-    analysis_type:
+    analysis_type : str
         Stable analysis endpoint identifier.
-    source:
+    source : AnalysisSource
         Input surface used to produce the result.
-    request_payload:
+    request_payload : Mapping[str, Any]
         Request body used to run the analysis.
-    result_payload:
+    result_payload : dict[str, Any]
         Mutable analysis result payload.
 
     Returns
@@ -189,7 +188,7 @@ def infer_analysis_source(request_payload: Mapping[str, Any]) -> AnalysisSource:
 
     Parameters
     ----------
-    request_payload:
+    request_payload : Mapping[str, Any]
         Request body submitted to an analysis endpoint.
 
     Returns

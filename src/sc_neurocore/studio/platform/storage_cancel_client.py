@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — API client for storage cancellation
@@ -61,6 +61,21 @@ def exchange_cancel(
     Individual frames obey ``max_bytes``; the complete snapshot independently
     obeys ``max_content_bytes``, defaulting to event custody plus one frame.
 
+    Parameters
+    ----------
+    channel : socket.socket
+        Connected stream that belongs to this exchange alone.
+    request : StorageCancelRequest
+        The request that is sent or answered.
+    expected_service_uid : int
+        Configured identity of the storage service.
+    max_bytes : int
+        Largest frame in bytes.
+    deadline : float
+        Reading of the monotonic clock at which the exchange has to be finished.
+    max_content_bytes : int | None, default=None
+        Largest complete record in bytes; the limit of event custody and one frame without it.
+
     Returns
     -------
     StudioJobRecord
@@ -68,14 +83,18 @@ def exchange_cancel(
 
     Raises
     ------
-    PermissionError
-        The peer is not the configured storage identity, or policy denied.
-    KeyError
-        The job is not in the workspace.
     ValueError
         The reply is malformed, answers another request, or names another job.
-    TimeoutError, EOFError, OSError
-        The exchange failed; repeating the request is safe.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: the peer is not the configured storage identity,
+    or policy denied.
+
+    A called function raises ``KeyError``: the job is not in the workspace.
+
+    A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+    repeating the request is safe.
     """
     with channel:
         content_limit = view_content_limit(max_bytes, max_content_bytes)

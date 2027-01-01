@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio workspace lifecycle
@@ -152,7 +152,7 @@ def _trash_owner_allowed(owner: str, *, actor: str | None, is_admin: bool) -> bo
     ----------
     owner : str
         The trashed workspace's recorded owner.
-    actor : str or None
+    actor : str | None
         The acting principal, or None for an internal call.
     is_admin : bool
         Whether the actor administers every workspace.
@@ -211,15 +211,16 @@ def fork_workspace(
     WorkspaceRevision
         The first revision of the copy.
 
-    Raises
-    ------
-    KeyError
-        The source workspace or revision does not exist or is not accessible.
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
-    WorkspaceConflict
-        The destination workspace already exists; forking never
-        overwrites one.
+    Notes
+    -----
+    A called function raises ``KeyError``: the source workspace or revision does not exist or is not
+    accessible.
+
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
+
+    A called function raises ``WorkspaceConflict``: the destination workspace already exists;
+    forking never overwrites one.
     """
     document = store.load(
         name, revision=revision, actor=actor, is_admin=is_admin, project_id=project_id
@@ -283,15 +284,16 @@ def branch_conflicting_edit(
     WorkspaceRevision
         The first revision of the branch.
 
-    Raises
-    ------
-    KeyError
-        The source workspace or ``base_revision`` does not exist or is not
-        accessible.
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
-    WorkspaceConflict
-        A workspace of that name already exists; branching never overwrites one.
+    Notes
+    -----
+    A called function raises ``KeyError``: the source workspace or ``base_revision`` does not exist
+    or is not accessible.
+
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
+
+    A called function raises ``WorkspaceConflict``: a workspace of that name already exists;
+    branching never overwrites one.
     """
     store.load(name, revision=base_revision, actor=actor, is_admin=is_admin, project_id=project_id)
     target = branch_name or _branch_name(name, base_revision)
@@ -341,8 +343,11 @@ def delete_workspace(
     ------
     KeyError
         The workspace does not exist or is not accessible to ``actor``.
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
+
+    Notes
+    -----
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
     """
     lock_path(store.root, name)
     candidate_dir = store.workspace_dir(name)
@@ -472,15 +477,21 @@ def restore_workspace(
 
     Raises
     ------
-    ValueError
-        The token is not a single non-hidden path segment.
     KeyError
         No accessible deleted workspace carries that token.
-    WorkspaceNameTaken
-        A live workspace already holds the name, also one that was saved before
-        revisions existed and was not opened since. Restoring would overwrite or
-        hide it, which is the loss this store exists to prevent. The empty directory
-        of a save that died before it wrote a file does not hold the name.
+    _name_taken
+        If the name is used again by a workspace of the caller.
+    _access_denied
+        If a workspace of that name belongs to somebody else.
+
+    Notes
+    -----
+    A called function raises ``ValueError``: the token is not a single non-hidden path segment.
+
+    A called function raises ``WorkspaceNameTaken``: a live workspace already holds the name, also
+    one that was saved before revisions existed and was not opened since. Restoring would overwrite
+    or hide it, which is the loss this store exists to prevent. The empty directory of a save that
+    died before it wrote a file does not hold the name.
     """
     clean_token = validate_trash_token(token)
     trash_root = (store.root / TRASH_DIR).resolve()
@@ -542,12 +553,13 @@ def export_workspace(
         The stored document with the time of the export and the names of its state blocks.
         It is no project of this store, so it states no ``project_id``.
 
-    Raises
-    ------
-    KeyError
-        The workspace or revision does not exist or is not accessible.
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
+    Notes
+    -----
+    A called function raises ``KeyError``: the workspace or revision does not exist or is not
+    accessible.
+
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
     """
     document = store.load(
         name, revision=revision, actor=actor, is_admin=is_admin, project_id=project_id
@@ -571,12 +583,12 @@ def import_workspace(
 ) -> WorkspaceRevision:
     """Create a workspace from an exported document.
 
-    Raises
-    ------
-    WorkspaceSchemaError
-        The document is not a workspace this build reads.
-    WorkspaceConflict
-        The destination already exists.
+    Notes
+    -----
+    A called function raises ``WorkspaceSchemaError``: the document is not a workspace this build
+    reads.
+
+    A called function raises ``WorkspaceConflict``: the destination already exists.
     """
     migrated = migrate_document(document)
     return store.save(

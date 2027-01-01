@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Explicit storage boundary configuration
@@ -59,7 +59,8 @@ class StorageBoundaryConfiguration(BaseModel):
 
         Returns
         -------
-        StorageBoundaryConfiguration
+        Self
+            ``StorageBoundaryConfiguration``.
             This immutable boundary when shape and disjointness are valid.
 
         Raises
@@ -186,12 +187,12 @@ def parse_storage_boundary(value: str | None) -> StorageBoundaryConfiguration | 
 
     Parameters
     ----------
-    value : str or None
+    value : str | None
         Boundary JSON from trusted configuration; absence preserves no boundary.
 
     Returns
     -------
-    StorageBoundaryConfiguration or None
+    StorageBoundaryConfiguration | None
         Validated intent, never evidence of a launched isolated service.
 
     Raises

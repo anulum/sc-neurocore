@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Resource and timing feedback of a compiled graph on a real FPGA flow
@@ -93,12 +93,12 @@ def out_of_context_harness(
     ----------
     top : str
         Core module name.
-    ports : Mapping
+    ports : Mapping[str, Mapping[str, Any]]
         The core's ports from its Yosys JSON netlist (``direction`` and ``bits``).
 
     Returns
     -------
-    tuple of (str, str, int, int)
+    tuple[str, str, int, int]
         Harness Verilog, core port stub, input bits and output bits it shifts.
     """
     inputs = [
@@ -148,6 +148,19 @@ def _yosys(
 ) -> None:
     """Run one Yosys script in ``root``.
 
+    Parameters
+    ----------
+    yosys : str
+        Path of Yosys.
+    script : str
+        The script.
+    root : Path
+        Folder in which it runs.
+    timeout : float
+        Time limit in seconds.
+    limits : EdaProcessLimits | None
+        Limits of the process.
+
     Raises
     ------
     _ToolFailure
@@ -167,6 +180,18 @@ def _yosys(
 
 def _version(executable: str, timeout: float) -> str:
     """Return the first line a tool prints for ``--version``/``-V``.
+
+    Parameters
+    ----------
+    executable : str
+        Path of the tool.
+    timeout : float
+        Time limit in seconds.
+
+    Returns
+    -------
+    str
+        The line.
 
     Raises
     ------
@@ -283,7 +308,7 @@ def overall_verdict(checks: Sequence[Mapping[str, Any]]) -> str:
 
     Parameters
     ----------
-    checks : Sequence of Mapping
+    checks : Sequence[Mapping[str, Any]]
         Checks with a ``verdict`` of pass, violation or undetermined.
 
     Returns
@@ -319,21 +344,21 @@ def run_resource_feedback(
         A verified IR graph.
     clock_mhz : int
         Target clock in MHz; must be positive.
-    target : str, default "ice40"
+    target : str, default="ice40"
         Studio target; one of :data:`ENGINE_TARGETS`.
     timeout_seconds : float
         Wall-clock limit for each Yosys and nextpnr run, positive. The caller
         sets it for the host that runs the tools; no host-independent default
         exists.
-    process_limits : EdaProcessLimits or None
+    process_limits : EdaProcessLimits | None, default=None
         Optional CPU and memory ceilings for the tool processes.
-    replay_directory : Path or None
+    replay_directory : Path | None, default=None
         Retain the tools' inputs and raw report when routing completes and
         nextpnr emits a report. The ordinary feedback call keeps no files.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``schema_version``, ``target``, ``device``, ``clock_mhz``, the engine
         ``estimate``, ``toolchain`` versions, ``synthesis`` cell counts of the
         core, ``io`` (port bits against package pins), ``harness``,

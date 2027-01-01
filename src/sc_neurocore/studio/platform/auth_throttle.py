@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio browser-login throttling
@@ -28,13 +28,13 @@ DEFAULT_STUDIO_BROWSER_LOGIN_MAX_BUCKETS_PER_CLIENT = 64
 class StudioLoginThrottleDecision:
     """Decision returned before a browser login attempt is evaluated.
 
-    Parameters
+    Attributes
     ----------
-    allowed:
+    allowed : bool
         Whether the login attempt may proceed to password verification.
-    reason:
+    reason : str | None, default=None
         Stable denial reason for audit rows and API responses.
-    retry_after_seconds:
+    retry_after_seconds : int | None, default=None
         Whole-second cooldown remaining when the attempt is denied.
     """
 
@@ -47,13 +47,13 @@ class StudioLoginThrottleDecision:
 class StudioLoginThrottleSnapshot:
     """Secret-free aggregate state for browser-login throttling.
 
-    Parameters
+    Attributes
     ----------
-    active_bucket_count:
+    active_bucket_count : int
         Number of normalized login keys with live failure or lockout state.
-    locked_bucket_count:
+    locked_bucket_count : int
         Number of live buckets currently locked out.
-    max_retry_after_seconds:
+    max_retry_after_seconds : int
         Largest remaining retry interval across locked buckets, or ``0`` when
         no bucket is locked.
     """

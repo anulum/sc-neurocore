@@ -149,9 +149,9 @@ class FpgaDeploymentResult:
         Whether the synthesised RTL co-simulation matched the Q8.8 fixed-point
         reference bit-for-bit.
     lut_used : int
-        Look-up tables and flip-flops consumed by the synthesised design.
+        Look-up tables of the synthesised design.
     ff_used : int
-        Look-up tables and flip-flops consumed by the synthesised design.
+        Flip-flops of the synthesised design.
     worst_negative_slack_ns : float
         Worst negative slack at the target clock; ``>= 0`` means timing closed.
     clock_mhz : float

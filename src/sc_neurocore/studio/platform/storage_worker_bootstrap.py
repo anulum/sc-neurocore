@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — fixed launcher-started worker entry
@@ -107,8 +107,10 @@ def read_worker_descriptor(
     ----------
     spool_root : Path
         Absolute compute spool root from the launcher configuration.
-    job_id, generation : str
-        Launcher-supplied identifiers; the descriptor must repeat them.
+    job_id : str
+        Identifier of the job from the launcher, which the descriptor must repeat.
+    generation : str
+        Generation from the launcher, which the descriptor must repeat.
     server_uid : int
         Configured API identity that must own every spool directory used.
 
@@ -124,8 +126,10 @@ def read_worker_descriptor(
     PermissionError
         A spool directory or the descriptor is not API-owned or is writable by
         others, or a path component is a symbolic link.
-    OSError
-        A spool entry is missing.
+
+    Notes
+    -----
+    A called function raises ``OSError``: a spool entry is missing.
     """
     if _JOB_ID.fullmatch(job_id) is None or _GENERATION.fullmatch(generation) is None:
         raise ValueError("worker job or generation identifier is invalid")
@@ -204,7 +208,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : Sequence[str] or None
+    argv : Sequence[str] | None, default=None
         Launcher-built argument vector; ``None`` reads ``sys.argv``.
 
     Returns
@@ -213,6 +217,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         The existing worker's exit status, or ``2`` when confinement or the
         descriptor refuses before the worker starts. No task is imported on
         any refusal path.
+
+    Raises
+    ------
+    RuntimeError
+        If the launcher ended before the process was confined.
     """
     args = _parse_args(argv)
     try:

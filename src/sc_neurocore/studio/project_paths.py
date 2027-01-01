@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio project directory configuration
@@ -31,18 +31,18 @@ def resolve_studio_project_root(
 
     Parameters
     ----------
-    environ : mapping of str to str, optional
+    environ : Mapping[str, str] | None, default=None
         Process configuration. A configured ``SC_NEUROCORE_STUDIO_PROJECT_ROOT``
         must be a nonempty absolute path, set before starting the application.
         When omitted, read the actual process environment.
-    legacy_root : pathlib.Path, optional
+    legacy_root : Path | None, default=None
         Existing project location when the override is absent. The default is
         ``~/.sc-neurocore/studio/projects``. Keeping this fallback preserves
         existing user data; selecting another root never migrates it silently.
 
     Returns
     -------
-    pathlib.Path
+    Path
         Absolute canonical directory shared by project I/O and backup planning.
 
     Raises

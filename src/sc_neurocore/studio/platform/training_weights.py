@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio training weight checkpoint manifests
@@ -67,25 +67,25 @@ def is_training_run(record: StudioJobRecord) -> bool:
 class StudioTrainingWeightCheckpoint:
     """Path-free metadata for a terminal Training Monitor weight artifact.
 
-    Parameters
+    Attributes
     ----------
-    framework:
+    framework : str
         Framework used to serialize the weight payload.
-    format:
+    format : str
         Serialized payload format.
-    architecture:
+    architecture : str
         Human-readable model architecture summary.
-    parameter_count:
+    parameter_count : int
         Number of serialized model parameters.
-    config_sha256:
+    config_sha256 : str
         SHA-256 digest of the canonical training configuration.
-    weights_artifact:
+    weights_artifact : StudioJobArtifact
         Manifest entry for the binary weight artifact.
-    metadata_artifact:
+    metadata_artifact : StudioJobArtifact
         Manifest entry for the JSON metadata artifact.
-    final_metrics:
+    final_metrics : dict[str, JsonValue] | None
         Terminal metric payload associated with the weights.
-    schema_version:
+    schema_version : str, default=STUDIO_TRAINING_WEIGHT_CHECKPOINT_SCHEMA_VERSION
         Schema identifier for this metadata contract.
     """
 
@@ -118,31 +118,31 @@ class StudioTrainingWeightCheckpoint:
 class StudioTrainingWeightRestorePlan:
     """Path-free contract for reloading a Training Monitor weight artifact.
 
-    Parameters
+    Attributes
     ----------
-    source_job_id:
+    source_job_id : str
         Studio job ID that owns the published weight artifacts.
-    source_status:
+    source_status : str
         Source training job status reported by the checkpoint import.
-    config_sha256:
+    config_sha256 : str
         SHA-256 digest of the training configuration associated with weights.
-    framework:
+    framework : str
         Framework expected by the weight payload.
-    format:
+    format : str
         Serialized payload format.
-    architecture:
+    architecture : str
         Human-readable model architecture summary.
-    parameter_count:
+    parameter_count : int
         Number of serialized model parameters.
-    weights_artifact:
+    weights_artifact : dict[str, JsonValue]
         Path-free manifest entry for the binary weight artifact.
-    metadata_artifact:
+    metadata_artifact : dict[str, JsonValue]
         Path-free manifest entry for the JSON metadata artifact.
-    artifact_route_template:
+    artifact_route_template : str, default=TRAINING_WEIGHT_ARTIFACT_ROUTE_TEMPLATE
         Authenticated artifact download route template for this Studio API.
-    loader_policy:
+    loader_policy : str, default="download_from_authenticated_artifact_route_and_verify_sha256"
         Required loader trust boundary for clients that materialize weights.
-    schema_version:
+    schema_version : str, default=STUDIO_TRAINING_WEIGHT_RESTORE_PLAN_SCHEMA_VERSION
         Schema identifier for this restore-plan contract.
     """
 
@@ -182,27 +182,27 @@ class StudioTrainingWeightRestorePlan:
 class StudioTrainingWeightMaterialization:
     """Trusted in-memory materialization of verified training weights.
 
-    Parameters
+    Attributes
     ----------
-    source_job_id:
+    source_job_id : str
         Studio job ID that owns the source weight artifacts.
-    config_sha256:
+    config_sha256 : str
         SHA-256 digest of the training configuration associated with weights.
-    framework:
+    framework : str
         Framework used by the trusted loader.
-    format:
+    format : str
         Serialized payload format consumed by the trusted loader.
-    architecture:
+    architecture : str
         Human-readable model architecture summary.
-    parameter_count:
+    parameter_count : int
         Number of parameters declared by the checkpoint metadata.
-    state_dict:
+    state_dict : Mapping[str, object]
         In-memory state dictionary returned by the trusted loader.
-    weights_sha256:
+    weights_sha256 : str
         Verified SHA-256 digest of the binary weight payload.
-    metadata_sha256:
+    metadata_sha256 : str
         Verified SHA-256 digest of the metadata payload.
-    schema_version:
+    schema_version : str, default="studio.training.weight-materialization.v1"
         Schema identifier for this materialization contract.
     """
 
@@ -246,17 +246,17 @@ def write_training_weight_checkpoint(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Confined Studio job context that owns artifact publication.
-    weights_payload:
+    weights_payload : bytes
         Serialized weight payload. The context enforces the byte ceiling.
-    config:
+    config : Mapping[str, object]
         Training configuration used to produce the weights.
-    architecture:
+    architecture : str
         Human-readable architecture summary.
-    parameter_count:
+    parameter_count : int
         Number of model parameters represented by ``weights_payload``.
-    final_metrics:
+    final_metrics : Mapping[str, object] | None
         Terminal training metrics attached to the checkpoint metadata.
 
     Returns
@@ -266,9 +266,13 @@ def write_training_weight_checkpoint(
 
     Raises
     ------
-    ValueError
-        If the payload is empty, metadata is not portable JSON, or the context
-        rejects either artifact.
+    TrainingRefusal
+        If there are no weights, or their number is invalid.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if the payload is empty, metadata is not portable JSON,
+    or the context rejects either artefact.
     """
     if not weights_payload:
         raise TrainingRefusal("Training weight checkpoint payload is empty.")
@@ -328,13 +332,13 @@ def build_training_weight_restore_plan(
 
     Parameters
     ----------
-    source_job_id:
+    source_job_id : str
         Studio job ID that owns the published training weight artifacts.
-    source_status:
+    source_status : str
         Source training job status associated with the checkpoint.
-    weight_checkpoint:
+    weight_checkpoint : Mapping[str, object]
         Path-free weight metadata from a portable training checkpoint.
-    expected_config_sha256:
+    expected_config_sha256 : str | None, default=None
         Optional training config digest that the metadata must match.
 
     Returns
@@ -343,10 +347,10 @@ def build_training_weight_restore_plan(
         Path-free restore plan that identifies the authenticated artifact route
         and digest checks required before a client materializes weights.
 
-    Raises
-    ------
-    ValueError
-        If source metadata is missing or the weight checkpoint is invalid.
+    Notes
+    -----
+    A called function raises ``ValueError`` if source metadata is missing or the weight checkpoint
+    is invalid.
     """
     metadata = validate_training_weight_checkpoint_metadata(
         weight_checkpoint,
@@ -378,14 +382,14 @@ def materialize_training_weight_payload(
 
     Parameters
     ----------
-    restore_plan:
+    restore_plan : Mapping[str, object]
         ``studio.training.weight-restore-plan.v1`` object produced by a
         validated checkpoint import.
-    metadata_payload:
+    metadata_payload : bytes
         Raw bytes fetched from the authenticated metadata artifact route.
-    weights_payload:
+    weights_payload : bytes
         Raw bytes fetched from the authenticated weight artifact route.
-    trusted_loader:
+    trusted_loader : TrainingWeightStateLoader
         Loader that deserializes ``weights_payload`` after all schema, size,
         and digest checks pass. Production PyTorch integrations should use a
         loader that restricts deserialization to state dictionaries.
@@ -401,6 +405,8 @@ def materialize_training_weight_payload(
     ValueError
         If the restore plan, metadata payload, artifact digests, artifact
         sizes, or loader output is invalid.
+    TrainingRefusal
+        If the artefact, the architecture or the number of parameters differs from the plan.
     """
     plan = _validate_restore_plan(restore_plan)
     metadata_artifact = _required_artifact_dict(plan, "metadata_artifact")
@@ -456,10 +462,10 @@ def build_training_weight_restore_evidence(
 
     Parameters
     ----------
-    materialization:
+    materialization : StudioTrainingWeightMaterialization
         Verified, path-free materialization returned by
         :func:`materialize_training_weight_payload`.
-    source_status:
+    source_status : str
         Terminal status of the source training job that owns the restored
         weight artifacts.
 
@@ -469,10 +475,9 @@ def build_training_weight_restore_evidence(
         JSON-compatible restore evidence classified as training evidence with a
         completed terminal status.
 
-    Raises
-    ------
-    ValueError
-        If ``source_status`` is empty.
+    Notes
+    -----
+    A called function raises ``ValueError`` if ``source_status`` is empty.
     """
     return {
         "schema_version": STUDIO_TRAINING_WEIGHT_RESTORE_SCHEMA_VERSION,
@@ -491,7 +496,7 @@ def validate_training_weight_restore_evidence(
 
     Parameters
     ----------
-    payload:
+    payload : Mapping[str, object]
         Candidate restore evidence object from a Studio API response or import.
 
     Returns
@@ -501,9 +506,13 @@ def validate_training_weight_restore_evidence(
 
     Raises
     ------
-    ValueError
-        If the schema, classification, status, source identifiers, or embedded
-        materialization summary are invalid.
+    TrainingRefusal
+        If the evidence has another form or class, or is not complete.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if the schema, classification, status, source
+    identifiers, or embedded materialization summary are invalid.
     """
     evidence = _json_object(payload, "Training weight restore evidence must be JSON.")
     if evidence.get("schema_version") != STUDIO_TRAINING_WEIGHT_RESTORE_SCHEMA_VERSION:
@@ -534,7 +543,7 @@ def training_architecture_fingerprint(config: Mapping[str, object]) -> str:
 
     Parameters
     ----------
-    config:
+    config : Mapping[str, object]
         Training configuration following the ``/api/training/start`` contract.
 
     Returns
@@ -588,18 +597,18 @@ def build_training_weight_restore_attach_evidence(
 
     Parameters
     ----------
-    materialization:
+    materialization : StudioTrainingWeightMaterialization
         Verified, path-free materialization returned by
         :func:`materialize_training_weight_payload`.
-    mode:
+    mode : str
         Attach delivery mode: ``warm_start``, ``exact_resume`` or ``live``.
-    target_job_id:
+    target_job_id : str
         Studio job ID that received the attached weights.
-    target_architecture:
+    target_architecture : str
         Resolved architecture summary of the target model.
-    target_parameter_count:
+    target_parameter_count : int
         Number of parameters in the target model.
-    architecture_fingerprint:
+    architecture_fingerprint : str
         SHA-256 architecture fingerprint that gated the attach.
 
     Returns
@@ -610,8 +619,13 @@ def build_training_weight_restore_attach_evidence(
 
     Raises
     ------
-    ValueError
-        If the mode, target identifiers, or fingerprint are invalid.
+    TrainingRefusal
+        If the mode, the number of parameters or the fingerprint is invalid.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if the mode, target identifiers, or fingerprint are
+    invalid.
     """
     if mode not in STUDIO_TRAINING_WEIGHT_RESTORE_ATTACH_MODES:
         raise TrainingRefusal("Training weight restore attach mode is unsupported.")
@@ -642,7 +656,7 @@ def validate_training_weight_restore_attach_evidence(
 
     Parameters
     ----------
-    payload:
+    payload : Mapping[str, object]
         Candidate attach evidence object from a Studio API response or import.
 
     Returns
@@ -652,9 +666,14 @@ def validate_training_weight_restore_attach_evidence(
 
     Raises
     ------
-    ValueError
-        If the schema, classification, status, mode, target identifiers,
-        fingerprint, or embedded materialization summary are invalid.
+    TrainingRefusal
+        If the evidence has another form, class or mode, is not complete, or its fingerprint or
+        number of parameters is invalid.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if the schema, classification, status, mode, target
+    identifiers, fingerprint, or embedded materialization summary are invalid.
     """
     evidence = _json_object(payload, "Training weight restore attach evidence must be JSON.")
     if evidence.get("schema_version") != STUDIO_TRAINING_WEIGHT_RESTORE_ATTACH_SCHEMA_VERSION:
@@ -733,10 +752,10 @@ def validate_training_weight_checkpoint_metadata(
 
     Parameters
     ----------
-    payload:
+    payload : Mapping[str, object]
         Path-free weight metadata from a ``studio.training.checkpoint.v1``
         payload.
-    expected_config_sha256:
+    expected_config_sha256 : str | None, default=None
         Optional checkpoint configuration digest that must match the weight
         metadata configuration digest.
 
@@ -747,9 +766,14 @@ def validate_training_weight_checkpoint_metadata(
 
     Raises
     ------
-    ValueError
-        If the schema, framework, format, config digest, artifact paths,
-        artifact sizes, artifact hashes, or metadata payload are invalid.
+    TrainingRefusal
+        If the metadata has another form, framework or format, lacks the architecture, or its number
+        of parameters, digest or metrics are invalid.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if the schema, framework, format, config digest,
+    artefact paths, artefact sizes, artefact hashes, or metadata payload are invalid.
     """
     metadata = _json_object(
         payload,

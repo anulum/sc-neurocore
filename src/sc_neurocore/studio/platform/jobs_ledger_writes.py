@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio job ledger writes
@@ -109,15 +109,53 @@ def transition_job(
     the storage authority to commit a terminal record together with the
     release of its admission reservation.
 
+    Parameters
+    ----------
+    ledger : StudioJobLedger
+        The ledger of the jobs.
+    job_id : str
+        Identifier of the job.
+    to_status : StudioJobStatus
+        The new status.
+    actor : str | None, default=None
+        Who moved the job.
+    reason : str | None, default=None
+        Why it was moved.
+    started_at_utc : str | None, default=None
+        Start of the work.
+    finished_at_utc : str | None, default=None
+        End of the work.
+    error : str | None, default=None
+        What went wrong.
+    result : Mapping[str, Any] | None, default=None
+        Result of the job.
+    artifacts : Sequence[StudioJobArtifact] | None, default=None
+        Files that the job sealed.
+    expected_record : StudioJobRecord | None, default=None
+        Record that the caller has seen; a different one is returned unchanged.
+    supervisor : str | None, default=None
+        Owner of the lease, when a storage service acts for it.
+    connection : sqlite3.Connection | None, default=None
+        Active transaction of this ledger.
+
+    Returns
+    -------
+    StudioJobRecord
+        The record after the move.
+
     Raises
     ------
     ValueError
         ``connection`` is not this ledger's active transaction.
     KeyError
         The job is not in the ledger.
-    StudioJobRejected
-        The transition is not allowed from the job's current status, or a
-        supplied field conflicts with the already sealed terminal record.
+    StudioJobRefused
+        If the status cannot follow the present one, or a field differs from the finished record.
+
+    Notes
+    -----
+    A called function raises ``StudioJobRejected``: the transition is not allowed from the job's
+    current status, or a supplied field conflicts with the already sealed terminal record.
     """
     if connection is not None and (
         connection is not ledger.connection() or not connection.in_transaction
@@ -224,11 +262,25 @@ def heartbeat_job(ledger: StudioJobLedger, job_id: str, *, supervisor: str | Non
     ``supervisor`` is a storage-verified delegated owner; ``None`` means this
     ledger's own supervisor.
 
+    Parameters
+    ----------
+    ledger : StudioJobLedger
+        The ledger of the jobs.
+    job_id : str
+        Identifier of the job.
+    supervisor : str | None, default=None
+        Name of the owner of the lease; this ledger's own one without it.
+
     Returns
     -------
     bool
         ``True`` when the lease was renewed, ``False`` when the job is absent
         or already terminal.
+
+    Raises
+    ------
+    StudioJobRefused
+        If the lease belongs to somebody else.
     """
     acting = ledger.supervisor if supervisor is None else supervisor
     with ledger.transaction() as connection:
@@ -280,12 +332,12 @@ def delete_job(
     An optional connection must be this ledger's active transaction, allowing
     the filesystem purge owner to serialize staging with record deletion.
 
-    Raises
-    ------
-    KeyError
-        The job is not in the ledger.
-    StudioJobRejected
-        The job is active or retains capacity; its custody is not disposable.
+    Notes
+    -----
+    A called function raises ``KeyError``: the job is not in the ledger.
+
+    A called function raises ``StudioJobRejected``: the job is active or retains capacity; its
+    custody is not disposable.
     """
     if connection is not None and (
         connection is not ledger.connection() or not connection.in_transaction

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Verified temporal training data
@@ -29,11 +29,11 @@ class EventTrainingDataset(Dataset[tuple[Any, int]]):
 
     Parameters
     ----------
-    root:
+    root : Path
         Verified operator root.
-    contract:
+    contract : EventTrainingContract
         Portable file, split and encoder custody.
-    part:
+    part : str
         A declared split part used by the training or evaluation loader.
     """
 
@@ -51,12 +51,12 @@ class EventTrainingDataset(Dataset[tuple[Any, int]]):
 
         Parameters
         ----------
-        index:
+        index : int
             Position inside this split part.
 
         Returns
         -------
-        tuple
+        tuple[Any, int]
             Torch tensor and recorded class label, without static repetition.
         """
         import torch
@@ -72,14 +72,14 @@ def event_training_loaders(contract: EventTrainingContract, batch_size: int) -> 
 
     Parameters
     ----------
-    contract:
+    contract : EventTrainingContract
         Structurally resolved manifest, plan and encoder.
-    batch_size:
+    batch_size : int
         Requested batch size. Incomplete final batches are retained.
 
     Returns
     -------
-    tuple
+    tuple[Any, Any]
         Torch loaders whose batches have shape ``(batch,timesteps,channels)``.
         The runner transposes the first two axes for ``SpikingNet``.
     """

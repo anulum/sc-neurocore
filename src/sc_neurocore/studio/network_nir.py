@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio network graph to and from the Neuromorphic Intermediate Representation
@@ -119,13 +119,12 @@ class NIRExport:
 def graph_to_nir_file(graph: object) -> NIRExport:
     """Export a Studio network graph as a real NIR (HDF5) file.
 
-    Raises
-    ------
-    GraphRejected
-        When the graph does not validate.
-    NIRMappingRefused
-        When a population's model is not an NIR primitive, or the projections
-        become more than :data:`MAX_NIR_EXPORT_WEIGHTS` weights.
+    Notes
+    -----
+    A called function raises ``GraphRejected`` when the graph does not validate.
+
+    A called function raises ``NIRMappingRefused`` when a population's model is not an NIR
+    primitive, or the projections become more than :data:`MAX_NIR_EXPORT_WEIGHTS` weights.
     """
     nir = _nir()
     graph_mapping = graph if isinstance(graph, Mapping) else {}
@@ -711,11 +710,12 @@ def _refuse_unread_transforms(nir: Any, nir_graph: Any, read: set[str]) -> None:
 
     Parameters
     ----------
-    nir : module
+    nir : Any
         The NIR reference package.
-    nir_graph : nir.NIRGraph
+    nir_graph : Any
+        ``nir.NIRGraph``.
         The graph the file holds.
-    read : set of str
+    read : set[str]
         Names of the ``nir.Linear`` and ``nir.Delay`` nodes the projections consumed.
 
     Raises
@@ -883,15 +883,16 @@ def _foreign_projections(
 
     Parameters
     ----------
-    nir : module
+    nir : Any
         The NIR reference package.
-    nir_graph : nir.NIRGraph
+    nir_graph : Any
+        ``nir.NIRGraph``.
         The graph the file holds.
-    populations : mapping of str to dict
+    populations : Mapping[str, Any]
         The populations already read, by node name.
-    notes : list of str
+    notes : list[str]
         Notes for the caller; a projection without a delay adds one.
-    read : set of str
+    read : set[str]
         Receives the name of every ``nir.Linear`` and ``nir.Delay`` node a projection
         consumes.
     dt : float
@@ -899,7 +900,7 @@ def _foreign_projections(
 
     Returns
     -------
-    list of dict
+    list[dict[str, Any]]
         One all-to-all projection per chain, still named by its weight node.
 
     Raises

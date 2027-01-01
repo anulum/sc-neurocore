@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Self-contained desktop bundle inventory
@@ -69,7 +69,7 @@ class BundleManifest:
     compatibility_key : str
         SHA-256 identity of the qualified data contract. Equal keys permit
         activation and rollback; creating a manifest does not qualify a key.
-    entries : tuple of BundleEntry
+    entries : tuple[BundleEntry, ...]
         Complete ordered payload inventory, excluding the manifest itself.
     """
 
@@ -88,7 +88,7 @@ def create_bundle_manifest(root: Path, *, version: str, compatibility_key: str) 
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Existing directory containing the full runtime, UI, bootstrap and icon.
     version : str
         Distribution version, optionally with a prerelease or build suffix.
@@ -100,17 +100,15 @@ def create_bundle_manifest(root: Path, *, version: str, compatibility_key: str) 
     BundleManifest
         Exact content inventory also written to ``bundle.json``.
 
-    Raises
-    ------
-    DesktopStartRefused
-        Metadata, platform, required resources or filesystem entries are invalid.
-    OSError
-        Reading the payload or writing the manifest fails.
-
     Notes
     -----
     This checksum contract provides integrity, not publisher authentication,
     scientific acceptance or a claim that a compatibility key was qualified.
+
+    A called function raises ``DesktopStartRefused``: Metadata, platform, required resources or
+    filesystem entries are invalid.
+
+    A called function raises ``OSError``: reading the payload or writing the manifest fails.
     """
     _metadata(version, compatibility_key)
     root = _root(root)
@@ -129,7 +127,7 @@ def verify_bundle(root: Path) -> BundleManifest:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Existing bundle directory, including its bounded ``bundle.json``.
 
     Returns
@@ -141,8 +139,10 @@ def verify_bundle(root: Path) -> BundleManifest:
     ------
     DesktopStartRefused
         The manifest or actual payload is missing, modified or unsupported.
-    OSError
-        A filesystem entry cannot be inspected.
+
+    Notes
+    -----
+    A called function raises ``OSError``: a filesystem entry cannot be inspected.
     """
     root = _root(root)
     if (root / "bundle.json").is_symlink() or not (root / "bundle.json").is_file():

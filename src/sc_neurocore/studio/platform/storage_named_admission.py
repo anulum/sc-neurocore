@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — peer-bound named admission preparation
@@ -100,18 +100,28 @@ def prepare_named_admission(
         Server-configured scope, never selected by the request.
     expected_api_uid : int
         Trusted configured API OS identity.
-    frame_max_bytes, max_metadata_bytes : int
-        Framing and complete metadata byte ceilings.
-    max_seed_bytes, max_seed_entries, max_manifest_bytes : int
-        Explicit aggregate seed, entry and UTF-8 name-byte ceilings.
+    frame_max_bytes : int
+        Largest frame in bytes.
+    max_metadata_bytes : int
+        Largest metadata in bytes.
+    max_seed_bytes : int
+        Largest size of all seeds together.
+    max_seed_entries : int
+        Largest number of seeds.
+    max_manifest_bytes : int
+        Largest size of all names in UTF-8.
     deadline : float
         Absolute monotonic deadline shared by metadata and all seed frames.
-    initial_frame : bytes or None
+    initial_frame : bytes | None, default=None
         Optional metadata frame already read through this verified channel by
         its listener before operation dispatch. Direct callers leave it unset.
-    authority_dirfd : int or None
+    authority_dirfd : int | None, default=None
         Held private service-authority directory for file-backed seed ingress.
         When absent, use the existing bounded byte path for direct callers.
+    recording_authority : RecordingUploads | None, default=None
+        Holds uploaded recordings; a job that needs one is refused without it.
+    admission_resources : ExitStack | None, default=None
+        Keeps what has to stay open until the job is admitted.
 
     Returns
     -------
@@ -125,14 +135,19 @@ def prepare_named_admission(
         Request, task, workspace, frame or content contract is invalid.
     PermissionError
         Peer identity or the existing route policy refuses the requester.
-    TimeoutError
-        The shared transfer deadline expires.
-    EOFError
-        The peer disconnects before all declared bytes arrive.
-    OSError
-        A socket transfer fails. Any failure closes the ambiguous stream.
-    AuditSinkError
-        The policy audit cannot persist its decision.
+    BaseException
+        On any other failure, after the staged seeds and the channel were closed.
+
+    Notes
+    -----
+    A called function raises ``TimeoutError``: the shared transfer deadline expires.
+
+    A called function raises ``EOFError``: the peer disconnects before all declared bytes arrive.
+
+    A called function raises ``OSError``: a socket transfer fails. Any failure closes the ambiguous
+    stream.
+
+    A called function raises ``AuditSinkError``: the policy audit cannot persist its decision.
     """
     staged: ReceivedStorageSeedFiles | None = None
     try:

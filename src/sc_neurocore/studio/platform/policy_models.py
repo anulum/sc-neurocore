@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio policy data contracts
@@ -208,7 +208,6 @@ class InMemoryAuditSink:
     """Append-only in-memory audit sink for local Studio policy tests."""
 
     def __init__(self) -> None:
-        """Create an empty process-local audit event buffer."""
         self._events: list[AuditEvent] = []
 
     @property

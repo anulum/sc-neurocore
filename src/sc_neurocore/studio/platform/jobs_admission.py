@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio job admission control
@@ -32,6 +32,15 @@ DEFAULT_MAX_QUEUED_JOBS = 32
 
 class StudioJobQueueFull(StudioJobRefused):
     """Raised when both the running slots and the queue behind them are full.
+
+    Parameters
+    ----------
+    running : int
+        Number of running jobs.
+    queued : int
+        Number of waiting jobs.
+    limit : int
+        Largest number of waiting jobs.
 
     Attributes
     ----------
@@ -106,11 +115,15 @@ class StudioJobAdmission:
 
     Parameters
     ----------
-    max_concurrent : int
-        Jobs allowed to run at once.
-    max_queued : int
-        Jobs allowed to wait for a slot. A submission that arrives when both
-        are full is refused with :class:`StudioJobQueueFull`.
+    max_concurrent : int, default=DEFAULT_MAX_CONCURRENT_JOBS
+        Largest number of running jobs, positive.
+    max_queued : int, default=DEFAULT_MAX_QUEUED_JOBS
+        Largest number of waiting jobs, not negative.
+
+    Raises
+    ------
+    ValueError
+        If one of the two limits lies outside its range.
     """
 
     def __init__(
@@ -136,7 +149,7 @@ class StudioJobAdmission:
 
         Parameters
         ----------
-        timeout_seconds : float, optional
+        timeout_seconds : float | None, default=None
             How long to wait for a slot. ``None`` waits indefinitely; a
             submission that times out releases its queue place and is refused.
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio model-declared state layout and snapshots
@@ -57,19 +57,19 @@ Snapshot = dict[str, float | np.ndarray[Any, Any]]
 class DeclaredState:
     """One state variable as the model declares it.
 
-    Parameters
+    Attributes
     ----------
     name : str
         Attribute name on the model instance (or variable name of an equation
         neuron).
-    role : {"biological", "auxiliary", "unassigned"}
+    role : StateRole
         Role from the canonical schema profile; ``unassigned`` when the class
         has no bound profile or the profile does not name the variable.
     unit : str
         Declared unit, empty when undeclared.
     meaning : str
         Declared meaning, empty when undeclared.
-    declared_init : float or None
+    declared_init : float | None
         Declared initial value, ``None`` when the declaration carries none.
     """
 
@@ -84,19 +84,19 @@ class DeclaredState:
 class ObservedState:
     """A declared state variable with the shape observed on the instance.
 
-    Parameters
+    Attributes
     ----------
     declared : DeclaredState
         The declaration.
-    kind : {"scalar", "vector"} or None
+    kind : StateKind | None
         Observed kind; ``None`` when the variable is not observable.
-    shape : tuple of int or None
+    shape : tuple[int, ...] | None
         Observed shape (``()`` for a scalar); ``None`` when not observable.
     observable : bool
         Whether the run can record the variable.
     reason : str
         Why the variable is not observable (empty when it is).
-    trace : {"per-step", "snapshots-only", "none"}
+    trace : Literal["per-step", "snapshots-only", "none"]
         How the run records the variable: every step, only in the initial and
         final snapshots (a vector beyond the raw budget), or not at all.
     """
@@ -133,17 +133,19 @@ class ObservedState:
 class StateLayout:
     """The declared state layout of one run and its custody verdict.
 
-    Parameters
+    Attributes
     ----------
-    source : {"descriptor", "equations", "undeclared"}
+    source : LayoutSource
         Where the declaration comes from.
     schema_profile : str
         Canonical schema stem whose profile assigned the roles, else empty.
-    variables : tuple of ObservedState
+    variables : tuple[ObservedState, ...]
         Every declared variable, observable or not.
-    undeclared_mutable : tuple of str
+    undeclared_mutable : tuple[str, ...], default=()
         Instance attributes that changed between the initial and the final
         snapshot without being declared (private registers included).
+    custody_notes : tuple[str, ...], default=()
+        What the custody of this state cannot promise.
     """
 
     source: LayoutSource
@@ -281,7 +283,7 @@ def declared_state(class_name: str) -> tuple[LayoutSource, str, tuple[DeclaredSt
 
     Returns
     -------
-    tuple
+    tuple[LayoutSource, str, tuple[DeclaredState, ...]]
         ``(source, schema_profile, variables)``: ``descriptor`` with the
         committed ``[state]`` table joined with the canonical profile roles, or
         ``undeclared`` with no variables when the descriptor is absent or its
@@ -327,11 +329,16 @@ def equation_state(
 
     Parameters
     ----------
-    names : iterable of str
+    names : Iterable[str]
         State variable names in the neuron's evaluation order.
-    init : mapping or None
+    init : Mapping[str, float] | None
         Initial values the request declared; a variable without one carries
         ``None``.
+
+    Returns
+    -------
+    tuple[DeclaredState, ...]
+        One entry for each state variable.
     """
     declared = dict(init or {})
     return tuple(
@@ -416,9 +423,11 @@ def observe_layout(
     ----------
     instance : object
         The model instance before its first step.
-    source, schema_profile : str
+    source : LayoutSource
         Provenance of the declaration (see :func:`declared_state`).
-    declared : iterable of DeclaredState
+    schema_profile : str
+        Provenance of the declaration (see :func:`declared_state`).
+    declared : Iterable[DeclaredState]
         The declared variables.
     n_steps : int
         Steps the run will execute; decides whether a vector trace fits the
@@ -492,6 +501,18 @@ class StateObservationError(ValueError):
 
 def read_variable(instance: object, variable: ObservedState) -> float | np.ndarray[Any, Any]:
     """Read one observable variable and enforce its observed kind, shape and finiteness.
+
+    Parameters
+    ----------
+    instance : object
+        The neuron.
+    variable : ObservedState
+        The declared variable.
+
+    Returns
+    -------
+    float | np.ndarray[Any, Any]
+        Its value.
 
     Raises
     ------

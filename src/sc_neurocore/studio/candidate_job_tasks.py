@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Candidate simulation and review process tasks
@@ -68,7 +68,7 @@ def execute_candidate_simulation_task(
     ----------
     context : StudioJobContext
         Existing bounded process context and confined input/artifact custody.
-    payload : mapping
+    payload : Mapping[str, object]
         Exactly the admitted request and candidate SHA-256 digests.
 
     Returns
@@ -76,12 +76,13 @@ def execute_candidate_simulation_task(
     dict[str, object]
         Unchanged simulation result; request, candidate and result are artifacts.
 
-    Raises
-    ------
-    ValueError
-        The seed, candidate, envelope or digest binding is invalid.
-    StudioJobCancelled
-        Cancellation was observed before or after scientific execution.
+    Notes
+    -----
+    A called function raises ``ValueError``: the seed, candidate, envelope or digest binding is
+    invalid.
+
+    A called function raises ``StudioJobCancelled``: cancellation was observed before or after
+    scientific execution.
     """
     return _execute(context, payload, "simulate")
 
@@ -95,7 +96,7 @@ def execute_candidate_review_task(
     ----------
     context : StudioJobContext
         Existing supervised process context with confined artifact custody.
-    payload : mapping
+    payload : Mapping[str, object]
         Exactly the admitted request and candidate SHA-256 digests.
 
     Returns
@@ -103,11 +104,11 @@ def execute_candidate_review_task(
     dict[str, object]
         Existing review packet, without catalogue promotion or independent grade.
 
-    Raises
-    ------
-    ValueError
-        The request, candidate or digest binding is invalid.
-    StudioJobCancelled
-        Cancellation was observed before or after scientific execution.
+    Notes
+    -----
+    A called function raises ``ValueError``: the request, candidate or digest binding is invalid.
+
+    A called function raises ``StudioJobCancelled``: cancellation was observed before or after
+    scientific execution.
     """
     return _execute(context, payload, "review")

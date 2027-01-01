@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Peer-verified storage record client
@@ -47,7 +47,7 @@ def read_storage_record(
         Positive uint32 ceiling for each complete request and response frame.
     deadline : float
         Absolute monotonic deadline shared by both transfers, never renewed.
-    max_content_bytes : int, optional
+    max_content_bytes : int | None, default=None
         Independent total response ceiling, checked before content receipt.
 
     Returns
@@ -55,26 +55,26 @@ def read_storage_record(
     StudioJobRecord
         Complete correlated native snapshot, without creating a local ledger.
 
-    Raises
-    ------
-    ValueError
-        Configuration, framing, schema, correlation or snapshot is invalid.
-    PermissionError
-        Service peer identity or authority policy refuses the operation.
-    KeyError
-        Authority reports no record in the configured workspace.
-    TimeoutError
-        The transfer deadline expires.
-    EOFError
-        The authority disconnects before a complete response arrives.
-    OSError
-        Socket transfer fails.
-
     Notes
     -----
     No reconnect, retry, mutation, local fallback or isolated readiness claim.
     Connection establishment and protected endpoint configuration belong to the
     runtime lifecycle owner; this function consumes an already connected socket.
+
+    A called function raises ``ValueError``: Configuration, framing, schema, correlation or snapshot
+    is invalid.
+
+    A called function raises ``PermissionError``: service peer identity or authority policy refuses
+    the operation.
+
+    A called function raises ``KeyError``: authority reports no record in the configured workspace.
+
+    A called function raises ``TimeoutError``: the transfer deadline expires.
+
+    A called function raises ``EOFError``: the authority disconnects before a complete response
+    arrives.
+
+    A called function raises ``OSError``: socket transfer fails.
     """
     with channel:
         write_verified_frame(

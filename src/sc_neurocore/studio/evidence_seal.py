@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio cross-runtime evidence seal
@@ -86,11 +86,10 @@ def seal_sha256(value: object) -> str:
     str
         Lowercase 64-character hexadecimal digest.
 
-    Raises
-    ------
-    EvidenceSealError
-        If the value contains anything that would not survive a JSON round
-        trip through the browser unchanged.
+    Notes
+    -----
+    A called function raises ``EvidenceSealError`` if the value contains anything that would not
+    survive a JSON round trip through the browser unchanged.
     """
     return hashlib.sha256(canonical_seal_text(value).encode("utf-8")).hexdigest()
 
@@ -109,11 +108,11 @@ def canonical_seal_text(value: object) -> str:
         Canonical JSON: object keys in code-point order, no insignificant
         whitespace, numbers in the shared normal form, minimal string escapes.
 
-    Raises
-    ------
-    EvidenceSealError
-        If the value is not JSON-shaped, carries a non-finite float, an integer
-        outside a seed field that no double holds exactly, or an unpaired surrogate.
+    Notes
+    -----
+    A called function raises ``EvidenceSealError`` if the value is not JSON-shaped, carries a
+    non-finite float, an integer outside a seed field that no double holds exactly, or an unpaired
+    surrogate.
     """
     parts: list[str] = []
     _encode(value, parts)
@@ -127,10 +126,15 @@ def _encode(value: object, parts: list[str], *, exact_seed: bool = False) -> Non
     ----------
     value : object
         JSON-shaped value to encode.
-    parts : list of str
+    parts : list[str]
         Canonical token accumulator.
-    exact_seed : bool
+    exact_seed : bool, default=False
         Whether this scalar is an integer seed carried by the exact JSON codec.
+
+    Raises
+    ------
+    EvidenceSealError
+        If the value has no JSON form that can be sealed.
     """
     if value is None:
         parts.append("null")
@@ -161,10 +165,15 @@ def _encode_mapping(value: Mapping[object, object], parts: list[str]) -> None:
 
     Parameters
     ----------
-    value : Mapping
+    value : Mapping[object, object]
         Object whose keys must be strings.
-    parts : list of str
+    parts : list[str]
         Canonical token accumulator.
+
+    Raises
+    ------
+    EvidenceSealError
+        If a key is no text.
     """
     keys: list[str] = []
     for key in value:
@@ -207,7 +216,7 @@ def _canonical_integer(value: int, *, exact_seed: bool = False) -> str:
     ----------
     value : int
         Integer to encode without rounding.
-    exact_seed : bool
+    exact_seed : bool, default=False
         Seed fields retain original integer digits through the browser codec.
         Other integer fields keep the existing binary64 representability guard.
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Batch model scanning for behaviour classification
@@ -76,23 +76,27 @@ class ModelScanEntry:
 class StudioModelScanManifest:
     """Path-free metadata for one complete Studio model scan.
 
-    Parameters
+    Attributes
     ----------
-    current:
+    current : float
         Constant input current used for each model simulation.
-    duration:
+    duration : float
         Simulation duration used for each model scan run.
-    model_count:
+    model_count : int
         Number of successfully classified models in the result.
-    pattern_counts:
+    pattern_counts : Mapping[str, int]
         Count of each detected firing-pattern label.
-    input_sha256:
+    input_sha256 : str
         SHA-256 digest of the scan configuration.
-    result_sha256:
+    result_sha256 : str
         SHA-256 digest of the returned model classifications.
-    evidence_classification:
+    error_count : int, default=0
+        Number of models that failed.
+    failed_models : tuple[Mapping[str, str], ...], default=()
+        Name and reason of each of them.
+    evidence_classification : StudioEvidenceClassification, default="analysis"
         Controlled evidence class for the scan workflow.
-    status:
+    status : StudioEvidenceStatus, default="completed"
         Controlled terminal status for the scan workflow.
     """
 
@@ -147,18 +151,25 @@ def scan_all_models(
 
     Parameters
     ----------
-    current, duration : float
-        The constant operating point every model is driven at.
-    should_stop : callable, optional
+    current : float, default=10.0
+        Constant current of every model.
+    duration : float, default=100.0
+        Duration for every model.
+    should_stop : Callable[[], bool] | None, default=None
         Consulted before each model. A scan that is asked to stop raises
         :class:`~sc_neurocore.studio.platform.jobs_models.StudioJobCancelled`
         and caches nothing: a partial sweep is not a scan of the catalogue, and
         serving one as if it were would understate the catalogue silently.
 
-    Raises
-    ------
-    StudioJobCancelled
-        ``should_stop`` returned ``True`` before the sweep finished.
+    Returns
+    -------
+    dict[str, JsonValue]
+        The results of all models and the manifest of the scan.
+
+    Notes
+    -----
+    A called function raises ``StudioJobCancelled``: ``should_stop`` returned ``True`` before the
+    sweep finished.
     """
     cache_key = (float(current), float(duration))
     if cache_key not in _CACHE:

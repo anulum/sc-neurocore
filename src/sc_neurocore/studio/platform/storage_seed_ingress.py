@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — bounded storage seed ingress
@@ -50,12 +50,16 @@ def validate_storage_seed_manifest(
 
     Parameters
     ----------
-    manifest : mapping of str to int
+    manifest : Mapping[str, int]
         Canonical relative seed names and their nonnegative byte lengths.
     frame_max_bytes : int
         Positive upper bound for a single nonempty seed frame.
-    max_seed_bytes, max_seed_entries, max_manifest_bytes : int
-        Aggregate byte, entry and UTF-8 name-byte budgets from trusted settings.
+    max_seed_bytes : int
+        Largest size of all seeds together, from trusted settings.
+    max_seed_entries : int
+        Largest number of seeds, from trusted settings.
+    max_manifest_bytes : int
+        Largest size of all names in UTF-8, from trusted settings.
     deadline : float
         One absolute monotonic transfer deadline.
 
@@ -68,13 +72,13 @@ def validate_storage_seed_manifest(
     ------
     ValueError
         Manifest, path, size, limits or deadline shape is invalid.
-    TimeoutError
-        The deadline has already expired.
 
     Notes
     -----
     The service and API client share this path, byte and resource contract.
     Validation does not read a socket or grant admission authority.
+
+    A called function raises ``TimeoutError``: the deadline has already expired.
     """
     if (
         not isinstance(manifest, Mapping)
@@ -134,15 +138,19 @@ def receive_storage_seeds(
     ----------
     channel : socket.socket
         Exclusively owned connected Unix stream.
-    manifest : mapping of str to int
+    manifest : Mapping[str, int]
         Exact relative seed names and declared byte lengths from a bounded
         versioned request; no checksum or path is trusted as an authority.
     expected_api_uid : int
         Service-configured OS identity of the trusted API process.
     frame_max_bytes : int
         Positive maximum payload size of each nonempty frame.
-    max_seed_bytes, max_seed_entries, max_manifest_bytes : int
-        Explicit aggregate seed, entry and UTF-8 name-byte ceilings.
+    max_seed_bytes : int
+        Largest size of all seeds together.
+    max_seed_entries : int
+        Largest number of seeds.
+    max_manifest_bytes : int
+        Largest size of all names in UTF-8.
     deadline : float
         Absolute monotonic deadline shared by every frame in this transfer.
 
@@ -155,14 +163,20 @@ def receive_storage_seeds(
     ------
     ValueError
         Manifest, limits, frame length or deadline is invalid.
-    PermissionError
-        The connected peer does not have the configured API identity.
-    TimeoutError
-        The deadline expires, including a zero-byte transfer.
-    EOFError
-        The peer closes before all declared bytes arrive.
-    OSError
-        The socket transfer fails. Errors after validation close the stream.
+    BaseException
+        On any other failure, after the channel was closed.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: the connected peer does not have the configured
+    API identity.
+
+    A called function raises ``TimeoutError``: the deadline expires, including a zero-byte transfer.
+
+    A called function raises ``EOFError``: the peer closes before all declared bytes arrive.
+
+    A called function raises ``OSError``: the socket transfer fails. Errors after validation close
+    the stream.
     """
     if type(expected_api_uid) is not int or not 0 <= expected_api_uid < 0xFFFFFFFF:
         raise ValueError("invalid storage API UID")
@@ -224,16 +238,20 @@ def send_storage_seeds(
     ----------
     channel : socket.socket
         Exclusively owned connected Unix stream.
-    seed_inputs : mapping of str to bytes
+    seed_inputs : Mapping[str, bytes]
         Immutable seed bytes from the authenticated API request.
-    manifest : mapping of str to int
+    manifest : Mapping[str, int]
         Name/size declarations already sent in the bounded request frame.
     expected_service_uid : int
         Trusted configured service OS identity.
     frame_max_bytes : int
         Positive maximum payload size of each nonempty frame.
-    max_seed_bytes, max_seed_entries, max_manifest_bytes : int
-        Explicit aggregate seed, entry and UTF-8 name-byte ceilings.
+    max_seed_bytes : int
+        Largest size of all seeds together.
+    max_seed_entries : int
+        Largest number of seeds.
+    max_manifest_bytes : int
+        Largest size of all names in UTF-8.
     deadline : float
         Absolute monotonic deadline shared by every frame in this transfer.
 
@@ -241,12 +259,18 @@ def send_storage_seeds(
     ------
     ValueError
         Seeds, limits or deadline are invalid before transfer.
-    PermissionError
-        The connected peer is not the configured service identity.
-    TimeoutError
-        The absolute transfer deadline expires.
-    OSError
-        The socket transfer fails. Ambiguous transfers close the stream.
+    BaseException
+        On any other failure, after the channel was closed.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: the connected peer is not the configured service
+    identity.
+
+    A called function raises ``TimeoutError``: the absolute transfer deadline expires.
+
+    A called function raises ``OSError``: the socket transfer fails. Ambiguous transfers close the
+    stream.
     """
     if not isinstance(seed_inputs, Mapping):
         raise ValueError("storage seed inputs must be named bytes")

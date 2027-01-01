@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio project and network-design routes
@@ -92,21 +92,25 @@ def _project_access(request: Request) -> tuple[str, bool]:
 
     Parameters
     ----------
-    request : starlette.requests.Request
+    request : Request
         The current request; its state carries the authenticated principal and its
         application state the runtime settings.
 
     Returns
     -------
-    tuple of (str, bool)
+    tuple[str, bool]
         The actor id and whether the actor administers every workspace.
 
     Raises
     ------
-    fastapi.HTTPException
-        401 ``missing_principal`` when route policies are enforced, the profile is not
-        ``development``, or the runtime settings are absent, and the request carries no
-        principal.
+    HTTPException
+        With status 401, if the request has no principal.
+
+    Notes
+    -----
+    A called function raises ``fastapi.HTTPException``: 401 ``missing_principal`` when route
+    policies are enforced, the profile is not ``development``, or the runtime settings are absent,
+    and the request carries no principal.
     """
     principal = getattr(request.state, "studio_principal", None)
     if principal is None:

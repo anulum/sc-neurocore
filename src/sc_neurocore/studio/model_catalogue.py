@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio model catalogue metadata
@@ -106,7 +106,7 @@ def _identity_fields(name: str) -> dict[str, Any]:
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``identity_kind``, whether it ``counts_in_source_catalogue``, the
         ``public_label`` it is published under, and its ``aliases``. Empty
         values when the registry does not hold the name, which is stated rather
@@ -637,7 +637,7 @@ def _unreadable_summary(name: str) -> dict[str, Any]:
 
     Returns
     -------
-    dict
+    dict[str, Any]
         A catalogue entry with ``metadata_state`` ``"invalid"``.
     """
     return {
@@ -691,7 +691,7 @@ def corpus_revision(models: list[dict[str, Any]]) -> str:
 
     Parameters
     ----------
-    models : list of dict
+    models : list[dict[str, Any]]
         Catalogue entries as :func:`list_models` returns them.
 
     Returns
@@ -725,7 +725,7 @@ def list_models() -> list[dict[str, Any]]:
 
     Returns
     -------
-    list of dict
+    list[dict[str, Any]]
         One entry per registered model, sorted by identity.
     """
     global _models_cache
@@ -839,7 +839,7 @@ def model_facets() -> dict[str, Any]:
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``total`` registered identities, a ``corpus_revision`` digest, a
         ``metadata_states`` census, the ``invalid_models`` by name, and the
         family, maturity, behaviour and tier facets.
@@ -936,7 +936,7 @@ def documentation_root() -> Path | None:
 
     Returns
     -------
-    pathlib.Path or None
+    Path | None
         The packaged directory when the distribution carries one, otherwise the
         checkout's ``docs/api/models`` when running from a working tree, and
         ``None`` when neither is present.

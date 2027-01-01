@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Execution of generated bit-true kernels under a per-step drive
@@ -69,9 +69,9 @@ class NativeToolUnavailable(RuntimeError):
 
     Parameters
     ----------
-    tools:
+    tools : Sequence[str]
         Names of the missing tools.
-    purpose:
+    purpose : str
         What the tools were needed for, without repository paths.
     """
 
@@ -111,23 +111,25 @@ def require_native_tools(names: Sequence[str], *, purpose: str) -> dict[str, str
 class BitTrueTrace:
     """Integer state words and spikes of one bit-true kernel run.
 
-    Parameters
+    Attributes
     ----------
-    module_name:
+    module_name : str
         Name the kernel was generated under.
-    variables:
+    variables : tuple[str, ...]
         Equation variable names in declaration order (the word columns).
-    words:
+    words : np.ndarray[Any, Any]
         ``(n_steps, len(variables))`` post-step state words.
-    spikes:
+    spikes : np.ndarray[Any, Any]
         ``(n_steps,)`` spike flag of every step.
-    drive_words:
+    drive_words : np.ndarray[Any, Any]
         ``(n_steps,)`` input words the kernel consumed.
-    fraction:
+    fraction : int
         Fractional bits of the word format (for :meth:`decoded`).
-    kernel_sha256, harness_sha256:
-        Digests of the generated kernel source and of the harness ``main``.
-    compiler:
+    kernel_sha256 : str
+        Digest of the source of the generated kernel.
+    harness_sha256 : str
+        Digest of the ``main`` of the harness.
+    compiler : str
         First version line of the C compiler used.
     """
 
@@ -238,20 +240,24 @@ def run_bittrue_kernel(
 
     Parameters
     ----------
-    neuron:
+    neuron : EquationNeuron
         Equation neuron whose equations, parameters, threshold and reset
         rules are lowered (``method`` must be ``euler`` or ``map``).
-    data_width, fraction:
-        Fixed-point word geometry.
-    overflow, rounding:
-        Accumulate overflow and product rounding policies of the kernel.
-    drive_words:
+    data_width : int
+        Width of a fixed-point word in bits.
+    fraction : int
+        Fractional bits of a word.
+    overflow : str
+        What the accumulator of the kernel does on overflow.
+    rounding : str
+        How the kernel rounds a product.
+    drive_words : Sequence[int] | np.ndarray[Any, Any]
         One already-encoded signed input word per step. The caller is
         responsible for representability; a word outside the ``data_width``
         range is rejected here rather than wrapped.
-    module_name:
+    module_name : str, default="sc_studio_bittrue"
         Identifier for the generated kernel.
-    timeout_seconds:
+    timeout_seconds : float, default=120.0
         Budget for each of the compile and the run.
 
     Returns
@@ -261,8 +267,6 @@ def run_bittrue_kernel(
 
     Raises
     ------
-    NativeToolUnavailable
-        When no C compiler is installed.
     NativeExecutionError
         When compilation or execution fails or times out.
     ZeroDivisorError
@@ -271,6 +275,10 @@ def run_bittrue_kernel(
     ValueError
         For an empty or oversized drive, a word outside the format, or a
         kernel configuration the generator rejects.
+
+    Notes
+    -----
+    A called function raises ``NativeToolUnavailable`` when no C compiler is installed.
     """
     words = np.asarray(drive_words, dtype=np.int64)
     if words.ndim != 1 or words.size < 1:

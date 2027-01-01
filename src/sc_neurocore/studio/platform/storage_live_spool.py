@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — live worker directories of this API generation
@@ -91,10 +91,22 @@ def _publish(directory: int, name: str, payload: bytes) -> None:
 
 
 class LiveSpools:
-    """Live worker directories held by this API generation, keyed by job."""
+    """Live worker directories held by this API generation, keyed by job.
+
+    Parameters
+    ----------
+    retain : int
+        Number of finished folders that are kept, not negative.
+    max_seed_bytes : int
+        Largest control file in bytes, positive.
+
+    Raises
+    ------
+    ValueError
+        If one of the two limits lies outside its range.
+    """
 
     def __init__(self, *, retain: int, max_seed_bytes: int) -> None:
-        """Keep ``retain`` finished directories; bound each control seed."""
         if retain < 0 or max_seed_bytes <= 0:
             raise ValueError("live spool bounds must be non-negative and positive")
         self._retain = retain
@@ -117,10 +129,9 @@ class LiveSpools:
 
         A job that finishes again replaces its earlier directory and becomes the newest.
 
-        Raises
-        ------
-        KeyError
-            The job was not attached.
+        Notes
+        -----
+        A called function raises ``KeyError``: the job was not attached.
         """
         closing: list[int] = []
         with self._lock:
@@ -174,12 +185,35 @@ class LiveSpools:
         A job this generation does not hold, or an entry not yet written,
         yields nothing and the same offset, as the embedded manager does.
 
+        Parameters
+        ----------
+        job_id : str
+            Identifier of the job.
+        relative_path : str
+            Path of the file in the folder of the job.
+        offset : int
+            Number of bytes that the caller has.
+        max_bytes : int
+            Largest answer in bytes.
+
+        Returns
+        -------
+        tuple[bytes, int]
+            The new bytes and the next offset.
+
         Raises
         ------
         ValueError
             The offset is negative or the size not positive.
-        StudioJobArtifactUnavailable
-            The path escapes or the entry is a link or not a regular file.
+        StudioJobArtifactRefused
+            If the file cannot be read.
+        artifact_refusal
+            If the path is invalid.
+
+        Notes
+        -----
+        A called function raises ``StudioJobArtifactUnavailable``: the path escapes or the entry is
+        a link or not a regular file.
         """
         if offset < 0:
             raise ValueError("Studio live artifact offset must be non-negative.")
@@ -215,13 +249,13 @@ class LiveSpools:
     def deliver(self, job_id: str, command: bytes, seeds: Mapping[str, bytes]) -> None:
         """Publish control seeds, then the command, into the job's live spool.
 
-        Raises
-        ------
-        StudioJobRejected
-            This generation holds no live directory for the job, a limit is
-            exceeded, or a seed path is not canonical.
-        PermissionError
-            A control directory is no longer the API's own.
+        Notes
+        -----
+        A called function raises ``StudioJobRejected``: this generation holds no live directory for
+        the job, a limit is exceeded, or a seed path is not canonical.
+
+        A called function raises ``PermissionError``: a control directory is no longer the API's
+        own.
         """
         if len(command) > STUDIO_CONTROL_COMMAND_MAX_BYTES:
             raise StudioJobRefused("Studio job control command exceeds configured size limit.")

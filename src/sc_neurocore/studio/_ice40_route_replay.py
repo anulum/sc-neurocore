@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — iCE40 out-of-context routing inputs
@@ -67,20 +67,20 @@ def retain_ice40_replay(
         The finished tool run with the original RTL, merged netlist and raw report.
     output : Path
         Directory that receives the retained files.
-    scripts : Sequence of str
+    scripts : Sequence[str]
         The three Yosys commands executed before routing.
     clock_mhz : int
         Clock constraint passed to nextpnr.
 
     Returns
     -------
-    dict
+    dict[str, object]
         The relative recipe, exact command arguments and per-file digests.
 
-    Raises
-    ------
-    FileExistsError
-        If the replay destination has already been reserved.
+    Notes
+    -----
+    A called function raises ``FileExistsError`` if the replay destination has already been
+    reserved.
     """
     payload = {name: (scratch / name).read_bytes() for name in ICE40_REPLAY_FILES}
     payload.update(

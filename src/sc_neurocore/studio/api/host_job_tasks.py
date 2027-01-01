@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — hosted scientific process adapters
@@ -58,20 +58,23 @@ def run_host_analysis_task(
     ----------
     context : StudioJobContext
         Actual supervised worker's cancellation and artifact custody.
-    payload : Mapping of str to object
+    payload : Mapping[str, object]
         Original envelope text; scientific dictionary order survives transport.
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Existing scientific result, also sealed as ``host/result.json``.
 
     Raises
     ------
     ValueError
         The envelope selects a different task family or invalid input.
-    StudioJobCancelled
-        Cancellation was requested before execution or publication.
+
+    Notes
+    -----
+    A called function raises ``StudioJobCancelled``: cancellation was requested before execution or
+    publication.
     """
     context.check_cancelled()
     request = _request(payload)
@@ -92,20 +95,23 @@ def run_host_compiler_task(
     ----------
     context : StudioJobContext
         Actual supervised worker's cancellation and artifact custody.
-    payload : Mapping of str to object
+    payload : Mapping[str, object]
         Original closed compiler envelope text, preserving exact source inputs.
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Existing accepted/refused compiler envelope and its actual evidence.
 
     Raises
     ------
     ValueError
         The envelope is invalid or selects an analysis task.
-    StudioJobCancelled
-        Cancellation was requested before execution or publication.
+
+    Notes
+    -----
+    A called function raises ``StudioJobCancelled``: cancellation was requested before execution or
+    publication.
     """
     context.check_cancelled()
     request = _request(payload)

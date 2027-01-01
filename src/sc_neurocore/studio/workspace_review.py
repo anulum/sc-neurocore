@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Review comments bound to immutable workspace revisions
@@ -281,17 +281,22 @@ def add_comment(
         The body is empty or longer than :data:`MAX_COMMENT_CHARS`, comment
         text or author is not UTF-8, the reply is not on the same revision, or
         ``submission_key`` is malformed or belongs to another comment of the author.
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
     WorkspaceReviewStateChanged
         The revision holds another state than ``state_sha256``, or than the comment that
         this one answers was written about.
-    WorkspaceReviewStorageError
-        The stored comments are damaged; nothing is appended.
     WorkspaceReviewedRevisionUnreadable
         The revision cannot be read; nothing is appended.
-    OSError
-        The comment could not be stored; the file is as it was before.
+
+    Notes
+    -----
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
+
+    A called function raises ``WorkspaceReviewStorageError``: the stored comments are damaged;
+    nothing is appended.
+
+    A called function raises ``OSError``: the comment could not be stored; the file is as it was
+    before.
     """
     text = body.strip()
     if not text or len(text) > MAX_COMMENT_CHARS:
@@ -354,14 +359,30 @@ def list_comments(
 ) -> dict[str, Any]:
     """Return a workspace's comments, each checked against its revision, and its ``project_id``.
 
+    Parameters
+    ----------
+    store : WorkspaceStore
+        The workspaces.
+    name : str
+        Name of the workspace.
+    revision : int | None, default=None
+        Only the comments on this revision; all without it.
+
+    Returns
+    -------
+    dict[str, Any]
+        The comments and the identity of the project.
+
     Raises
     ------
     WorkspaceReviewMissing
         The workspace does not exist.
-    WorkspaceReviewStorageError
-        The stored comments are damaged.
     WorkspaceReviewedRevisionUnreadable
         A revision that a comment is about cannot be read.
+
+    Notes
+    -----
+    A called function raises ``WorkspaceReviewStorageError``: the stored comments are damaged.
     """
     if not store.exists(name):
         raise WorkspaceReviewMissing(name)

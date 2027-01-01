@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Network simulation for Studio (Rust engine backend)
@@ -72,20 +72,30 @@ def simulate_ei_network(
 
     Parameters
     ----------
-    n_exc, n_inh : int
-        Excitatory and inhibitory population sizes.
-    w_ee, w_ei, w_ie, w_ii : float
-        Membrane jumps in millivolts, named in post-pre order.
-    p_conn : float
+    n_exc : int, default=80
+        Number of excitatory neurons.
+    n_inh : int, default=20
+        Number of inhibitory neurons.
+    w_ee : float, default=0.1
+        Jump of an excitatory membrane for an excitatory spike, in millivolts.
+    w_ei : float, default=0.4
+        Jump of an excitatory membrane for an inhibitory spike, in millivolts.
+    w_ie : float, default=0.1
+        Jump of an inhibitory membrane for an excitatory spike, in millivolts.
+    w_ii : float, default=0.4
+        Jump of an inhibitory membrane for an inhibitory spike, in millivolts.
+    p_conn : float, default=0.2
         Probability of a directed connection between distinct neurons.
-    ext_rate : float
+    ext_rate : float, default=DEFAULT_EXTERNAL_RATE_HZ
         Rate per external Poisson input in hertz.
-    duration, dt : float
-        Requested duration and integration step in milliseconds.
+    duration : float, default=200.0
+        Requested duration in milliseconds.
+    dt : float, default=0.1
+        Integration step in milliseconds.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Spike times and neuron indices, completed rate bins and mean rates.
 
     Raises

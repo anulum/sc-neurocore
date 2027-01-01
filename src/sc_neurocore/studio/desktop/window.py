@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native Studio window and backend lifetime
@@ -70,16 +70,15 @@ class _CloseThread(QThread):
 
 
 class StudioWindow(QMainWindow):
-    """Own one persistent browser profile and the backend serving its interface."""
+    """Own one persistent browser profile and the backend serving its interface.
+
+    Parameters
+    ----------
+    backend : DesktopBackend
+        A fresh owner for this user's desktop profile and child processes.
+    """
 
     def __init__(self, backend: DesktopBackend) -> None:
-        """Show startup immediately and begin actual backend admission asynchronously.
-
-        Parameters
-        ----------
-        backend : DesktopBackend
-            A fresh owner for this user's desktop profile and child processes.
-        """
         super().__init__()
         self.backend = backend
         self.instance: DesktopInstance | None = None
@@ -119,7 +118,7 @@ class StudioWindow(QMainWindow):
 
         Parameters
         ----------
-        event : PySide6.QtGui.QCloseEvent
+        event : QCloseEvent
             Actual window-close event; delayed while process custody remains.
         """
         if self._can_close:

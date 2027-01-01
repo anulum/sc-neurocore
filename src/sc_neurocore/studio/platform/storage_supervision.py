@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — delegated job supervision authority
@@ -82,7 +82,7 @@ def apply_supervision(
     ----------
     ledger : StudioJobLedger
         Existing storage authority.
-    request : SupervisionStartRequest or SupervisionHeartbeatRequest
+    request : SupervisionStartRequest | SupervisionHeartbeatRequest
         Request whose workspace was already matched to ``workspace``.
     supervisor : str
         ``host:pid:token`` of the pidfd-verified API peer.
@@ -181,17 +181,20 @@ def serve_supervision(
         Frame ceiling for request and response.
     deadline : float
         Absolute monotonic wire deadline.
-    initial_frame : bytes or None
+    initial_frame : bytes | None, default=None
         First frame already read by the owning listener, if any.
 
     Raises
     ------
     ValueError
         Configuration, request or workspace is invalid; nothing is written.
-    PermissionError
-        The peer is not the configured API or its generation cannot be proved.
-    TimeoutError, EOFError, OSError
-        Wire transfer fails.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: the peer is not the configured API or its
+    generation cannot be proved.
+
+    A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: wire transfer fails.
     """
     with channel:
         if not isinstance(workspace, str) or not workspace:

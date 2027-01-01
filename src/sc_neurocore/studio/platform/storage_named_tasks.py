@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — named storage process-task authority
@@ -371,8 +371,13 @@ def resolve_named_studio_task(name: str, *, authorized_route: str) -> NamedStudi
 
     Raises
     ------
-    ValueError
-        Name, route or their exact pairing is not in the reviewed catalogue.
+    StudioJobRefused
+        If the name is invalid, or the task does not belong to this route.
+
+    Notes
+    -----
+    A called function raises ``ValueError``: Name, route or their exact pairing is not in the
+    reviewed catalogue.
     """
     if not isinstance(name, str) or not isinstance(authorized_route, str):
         raise StudioJobRefused("invalid named Studio task selection")
@@ -389,10 +394,9 @@ def named_studio_task_for_path(task_path: str, *, authorized_route: str) -> Name
     signature, whose callers name the task by import path; only a path that
     the catalogue names for this exact route becomes a named submission.
 
-    Raises
-    ------
-    ValueError
-        No reviewed task runs that path on this route.
+    Notes
+    -----
+    A called function raises ``ValueError``: no reviewed task runs that path on this route.
     """
     for task in _TASKS:
         if task.task_path == task_path and authorized_route in task.routes:

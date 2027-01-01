@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio browser-user password verifiers
@@ -35,13 +35,18 @@ def make_browser_user_password_verifier(password: str) -> str:
 
     Parameters
     ----------
-    password:
+    password : str
         Raw browser-user password.
 
     Returns
     -------
     str
         Encoded verifier containing algorithm, iteration count, salt, and hash.
+
+    Raises
+    ------
+    StudioIdentityRefused
+        If the password is empty.
     """
     if not password:
         raise StudioIdentityRefused("Studio browser-user password must not be empty.")
@@ -57,11 +62,11 @@ def verify_browser_user_password(
 
     Parameters
     ----------
-    password:
+    password : str
         Supplied password, including a legacy password awaiting rotation.
-    encoded_verifier:
+    encoded_verifier : str
         Stored algorithm, iteration count, salt and expected digest.
-    minimum_iterations:
+    minimum_iterations : int, default=0
         Total hash work required for this attempt. Extra iterations do not
         change the legacy digest or its password acceptance. Zero preserves
         the stored cost for standalone verifier callers.
@@ -70,6 +75,11 @@ def verify_browser_user_password(
     -------
     bool
         Whether the supplied password matches a valid stored verifier.
+
+    Raises
+    ------
+    StudioIdentityRefused
+        If the least amount of work is negative.
     """
     if minimum_iterations < 0:
         raise StudioIdentityRefused("Studio password verifier work floor must be non-negative.")

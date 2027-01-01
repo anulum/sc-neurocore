@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio frontend mounting
@@ -59,7 +59,7 @@ class _DocumentationScripts(HTMLParser):
         ----------
         tag : str
             Parsed lowercase element name.
-        attrs : list of tuple of str and str or None
+        attrs : list[tuple[str, str | None]]
             Element attributes; a source attribute selects an external script.
         """
         if tag == "script":
@@ -159,16 +159,16 @@ def studio_entry(
 
     Parameters
     ----------
-    origin:
+    origin : str
         Scheme, host and port the API serves, without a trailing slash.
-    dist_dir:
+    dist_dir : Path | None
         The built frontend :func:`studio_frontend_dir` found, or ``None``.
-    api_docs_enabled:
+    api_docs_enabled : bool, default=True
         Whether interactive documentation is mounted for this runtime profile.
 
     Returns
     -------
-    tuple
+    tuple[str, tuple[str, ...]]
         The URL to open, and the lines to print before opening it. Without a
         frontend the API documentation opens in development, or the OpenAPI
         schema when interactive documentation is disabled.
@@ -189,9 +189,9 @@ def mount_studio_frontend(app: FastAPI, *, app_module_file: str) -> None:
 
     Parameters
     ----------
-    app:
+    app : FastAPI
         FastAPI application receiving the root redirect and the static mount.
-    app_module_file:
+    app_module_file : str
         Path of the application module, the anchor for the checkout's build.
     """
     dist_dir = studio_frontend_dir(studio_frontend_candidates(app_module_file))

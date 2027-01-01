@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — API client for delegated job supervision
@@ -102,7 +102,7 @@ def exchange_supervision(
     ----------
     channel : socket.socket
         Connected Unix stream to the storage authority, closed on every outcome.
-    request : SupervisionStartRequest or SupervisionHeartbeatRequest
+    request : SupervisionStartRequest | SupervisionHeartbeatRequest
         Request to send.
     expected_service_uid : int
         Configured storage identity, checked before each frame.
@@ -116,14 +116,14 @@ def exchange_supervision(
     StorageSupervisionResponse
         Outcome correlated with ``request``.
 
-    Raises
-    ------
-    ValueError
-        The reply is malformed or answers another request.
-    PermissionError
-        The peer is not the configured storage identity.
-    TimeoutError, EOFError, OSError
-        The exchange failed; whether the authority acted is unknown.
+    Notes
+    -----
+    A called function raises ``ValueError``: the reply is malformed or answers another request.
+
+    A called function raises ``PermissionError``: the peer is not the configured storage identity.
+
+    A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+    whether the authority acted is unknown.
     """
     with channel:
         write_verified_frame(
@@ -149,7 +149,7 @@ def exchange_supervision_request(
     ----------
     configuration : StorageBoundaryConfiguration
         Trusted endpoint, identities, frame ceiling and transfer timeout.
-    request : SupervisionStartRequest or SupervisionHeartbeatRequest
+    request : SupervisionStartRequest | SupervisionHeartbeatRequest
         Request for the configured workspace.
 
     Returns
@@ -161,11 +161,14 @@ def exchange_supervision_request(
     ------
     ValueError
         The request names another workspace, or the reply is malformed.
-    PermissionError
-        This process is not the configured API identity, or the service peer
-        is not the configured storage identity.
-    TimeoutError, EOFError, OSError
-        The exchange failed; whether the authority acted is unknown.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: this process is not the configured API identity,
+    or the service peer is not the configured storage identity.
+
+    A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+    whether the authority acted is unknown.
     """
     if request.workspace != configuration.workspace:
         raise ValueError("storage request does not match configured workspace")

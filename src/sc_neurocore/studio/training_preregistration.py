@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Preregistered acceptance criterion for a training run
@@ -107,7 +107,7 @@ class TrainingPreregistration:
 
         Returns
         -------
-        dict
+        dict[str, object]
             The criterion, its digest, the observed value and whether it
             passed. A non-finite observation never passes and is reported as
             ``None``, because JSON has no representation for it.
@@ -142,15 +142,20 @@ def resolve_training_preregistration(value: object) -> TrainingPreregistration |
 
     Returns
     -------
-    TrainingPreregistration or None
+    TrainingPreregistration | None
         The criterion exactly as it will be judged.
 
     Raises
     ------
-    ValueError
-        Unknown fields, an unknown metric, a bound outside the metric's range,
-        an over-long rationale, another schema version, or a stored digest that
-        does not match the criterion it accompanies.
+    TrainingRefusal
+        If the criterion has unknown fields or another version, names no known metric, its threshold
+        or its reason is invalid, or its digest does not fit it.
+
+    Notes
+    -----
+    A called function raises ``ValueError``: unknown fields, an unknown metric, a bound outside the
+    metric's range, an over-long rationale, another schema version, or a stored digest that does not
+    match the criterion it accompanies.
     """
     if value is None:
         return None

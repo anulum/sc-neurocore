@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio identity store
@@ -61,18 +61,18 @@ class StoredExpiry(Enum):
 class StudioIdentityRecord:
     """Persistent Studio service-account identity.
 
-    Parameters
+    Attributes
     ----------
-    principal_id:
+    principal_id : str
         Stable service-account identifier recorded in policy audit events.
-    roles:
+    roles : frozenset[str]
         Role names granted to the service account.
-    token_sha256:
+    token_sha256 : str
         Lowercase SHA-256 hex digest of the bearer token. Raw tokens are never
         stored in the identity file.
-    expires_at_utc:
+    expires_at_utc : datetime | None, default=None
         Optional UTC expiry instant. Expired records fail authentication.
-    active:
+    active : bool, default=True
         Whether the identity is currently allowed to authenticate.
     """
 
@@ -101,15 +101,15 @@ class StudioIdentityRecord:
 class StudioIdentityPublicRecord:
     """Path-free and token-free service-account record for operators.
 
-    Parameters
+    Attributes
     ----------
-    principal_id:
+    principal_id : str
         Stable service-account identifier.
-    roles:
+    roles : tuple[str, ...]
         Roles granted to the service account.
-    expires_at_utc:
+    expires_at_utc : str | None
         Optional UTC expiry instant formatted as an ISO timestamp.
-    active:
+    active : bool
         Whether the service account can authenticate.
     """
 
@@ -132,19 +132,19 @@ class StudioIdentityPublicRecord:
 class StudioBrowserUserRecord:
     """Persistent browser-login identity for Studio operators.
 
-    Parameters
+    Attributes
     ----------
-    username:
+    username : str
         Stable browser-login username.
-    principal_id:
+    principal_id : str
         Principal identifier recorded in audit events after login.
-    roles:
+    roles : frozenset[str]
         Role names granted to the browser user.
-    password_pbkdf2_sha256:
+    password_pbkdf2_sha256 : str
         Encoded PBKDF2-HMAC-SHA256 password verifier.
-    expires_at_utc:
+    expires_at_utc : datetime | None, default=None
         Optional UTC expiry instant. Expired users cannot log in.
-    active:
+    active : bool, default=True
         Whether the user can currently authenticate.
     """
 
@@ -246,7 +246,7 @@ class StudioIdentityAuthenticator:
 
         Parameters
         ----------
-        authorization:
+        authorization : str | None
             Raw HTTP authorization header value. Missing values return a neutral
             result so callers can fall back to development-preview identities.
 
@@ -287,9 +287,9 @@ class StudioIdentityAuthenticator:
 
         Parameters
         ----------
-        username:
+        username : str
             Browser-login username.
-        password:
+        password : str
             Raw password supplied by the browser login form.
 
         Returns
@@ -344,7 +344,7 @@ def load_studio_identity_store(path: Path) -> StudioIdentityStore:
 
     Parameters
     ----------
-    path:
+    path : Path
         JSON file containing ``sc-neurocore.studio.identity.v1`` service
         account records.
 
@@ -355,8 +355,14 @@ def load_studio_identity_store(path: Path) -> StudioIdentityStore:
 
     Raises
     ------
-    ValueError
-        If the file cannot be parsed into the supported identity schema.
+    StudioIdentityRefused
+        If the file cannot be read, is no JSON object of a supported version, or its accounts are no
+        lists.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if the file cannot be parsed into the supported identity
+    schema.
     """
     try:
         payload = json.loads(read_identity_text(path))
@@ -386,7 +392,7 @@ def list_studio_identity_public_records(path: Path) -> tuple[StudioIdentityPubli
 
     Parameters
     ----------
-    path:
+    path : Path
         Persistent identity JSON file.
 
     Returns
@@ -409,7 +415,7 @@ def list_studio_browser_user_public_records(
 
     Parameters
     ----------
-    path:
+    path : Path
         Persistent identity JSON file.
 
     Returns
@@ -460,8 +466,10 @@ def update_studio_identity_record(
     ------
     KeyError
         If ``principal_id`` is not present in the store.
-    ValueError
-        If replacement metadata is malformed.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if replacement metadata is malformed.
     """
     with identity_store_mutation(path) as path:
         store = load_studio_identity_store(path)
@@ -538,8 +546,10 @@ def update_studio_browser_user_record(
     ------
     KeyError
         If ``username`` is not present in the store.
-    ValueError
-        If replacement metadata is malformed.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if replacement metadata is malformed.
     """
     with identity_store_mutation(path) as path:
         store = load_studio_identity_store(path)
@@ -593,11 +603,11 @@ def rotate_studio_browser_user_password(
 
     Parameters
     ----------
-    path:
+    path : Path
         Persistent identity JSON file.
-    username:
+    username : str
         Existing browser-login username to update.
-    password:
+    password : str
         New raw password supplied through an authenticated admin request.
 
     Returns
@@ -609,8 +619,12 @@ def rotate_studio_browser_user_password(
     ------
     KeyError
         If ``username`` is not present in the store.
-    ValueError
-        If the username or replacement password is malformed.
+    StudioIdentityRefused
+        If the password has fewer than 12 characters.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if the username or replacement password is malformed.
     """
     with identity_store_mutation(path) as path:
         if len(password) < 12:
@@ -658,19 +672,19 @@ def add_studio_browser_user_record(
 
     Parameters
     ----------
-    path:
+    path : Path
         Persistent identity JSON file.
-    username:
+    username : str
         Unique browser-login username.
-    principal_id:
+    principal_id : str
         Stable principal identifier recorded in policy audit events.
-    roles:
+    roles : Sequence[str]
         Non-empty role set granted after login.
-    password:
+    password : str
         Raw password read from an operator-controlled secret channel.
-    active:
+    active : bool, default=True
         Whether the new browser user can authenticate immediately.
-    expires_at_utc:
+    expires_at_utc : str | None, default=None
         Optional UTC expiry timestamp.
 
     Returns
@@ -680,9 +694,15 @@ def add_studio_browser_user_record(
 
     Raises
     ------
-    ValueError
-        If the new user metadata is malformed or conflicts with an existing
-        browser username.
+    StudioIdentityRefused
+        If the password has fewer than 12 characters.
+    StudioIdentityConflict
+        If the user exists, or the principal belongs to a service account.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if the new user metadata is malformed or conflicts with
+    an existing browser username.
     """
     with identity_store_mutation(path) as path:
         if len(password) < 12:
@@ -910,7 +930,7 @@ def restore_studio_identity_text(path: Path, text: str) -> None:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The identity store.
     text : str
         The store's full text as read before the mutation.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio audit quarantine archive contracts
@@ -48,15 +48,15 @@ JsonValue: TypeAlias = JsonScalar | list["JsonValue"] | dict[str, "JsonValue"]
 class StudioAuditQuarantineArchiveResult:
     """Path-free result returned after writing a quarantine archive.
 
-    Parameters
+    Attributes
     ----------
-    archive_id:
+    archive_id : str
         Stable archive identifier derived from the evidence job ID.
-    manifest:
+    manifest : dict[str, JsonValue]
         JSON manifest describing the archive artifacts written by the job.
-    summary:
+    summary : dict[str, JsonValue]
         Path-free aggregate counts for operator review.
-    artifact_paths:
+    artifact_paths : tuple[str, ...]
         Archive-relative artifact paths written through the Studio job context.
     """
 
@@ -80,19 +80,21 @@ class StudioAuditQuarantineArchiveResult:
 class StudioAuditQuarantineArchiveValidation:
     """Path-free validation result for one quarantine archive import candidate.
 
-    Parameters
+    Attributes
     ----------
-    valid:
+    valid : bool
         Whether the supplied archive and optional manifest satisfy the import
         contract.
-    archive_id:
+    archive_id : str | None
         Archive identifier when it can be read safely.
-    summary:
+    summary : dict[str, JsonValue] | None
         Recomputed path-free summary for a valid archive candidate.
-    errors:
+    errors : tuple[str, ...]
         Stable validation error codes for operator remediation.
-    warnings:
+    warnings : tuple[str, ...], default=()
         Stable validation warning codes for non-blocking operator review.
+    schema_version : str, default=STUDIO_AUDIT_QUARANTINE_ARCHIVE_VALIDATION_SCHEMA_VERSION
+        Name and version of this form.
     """
 
     valid: bool
@@ -118,25 +120,25 @@ class StudioAuditQuarantineArchiveValidation:
 class StudioAuditQuarantineArchiveRetentionEntry:
     """Path-free retention disposition for one quarantine archive job.
 
-    Parameters
+    Attributes
     ----------
-    archive_id:
+    archive_id : str
         Stable archive identifier returned by the archive job.
-    job_id:
+    job_id : str
         Studio job identifier that owns the archive artifacts.
-    created_at_utc:
+    created_at_utc : str
         Job creation timestamp from the job manager record.
-    finished_at_utc:
+    finished_at_utc : str | None
         Terminal job timestamp when available.
-    event_count:
+    event_count : int
         Number of quarantined audit rows captured in the archive.
-    retained_event_count:
+    retained_event_count : int
         Number of retained audit rows visible to the source quarantine export.
-    artifact_paths:
+    artifact_paths : tuple[str, ...]
         Path-free artifact identifiers declared by the archive job.
-    disposition:
+    disposition : str
         Operator retention decision for this archive.
-    summary:
+    summary : dict[str, JsonValue]
         Archive summary copied from the validated job result.
     """
 
@@ -169,14 +171,16 @@ class StudioAuditQuarantineArchiveRetentionEntry:
 class StudioAuditQuarantineArchiveRetentionPlan:
     """Path-free retention inventory for quarantine archive jobs.
 
-    Parameters
+    Attributes
     ----------
-    entries:
+    entries : tuple[StudioAuditQuarantineArchiveRetentionEntry, ...]
         Archive job entries sorted newest first.
-    retain_latest:
+    retain_latest : int
         Number of newest archives marked for retention.
-    skipped_record_count:
+    skipped_record_count : int
         Number of archive-owner job records that were incomplete or malformed.
+    schema_version : str, default=STUDIO_AUDIT_QUARANTINE_ARCHIVE_RETENTION_SCHEMA_VERSION
+        Name and version of this form.
     """
 
     entries: tuple[StudioAuditQuarantineArchiveRetentionEntry, ...]
@@ -205,15 +209,15 @@ class StudioAuditQuarantineArchiveRetentionPlan:
 class StudioAuditQuarantineArchiveRestoreResult:
     """Path-free result returned after materializing a restore artifact.
 
-    Parameters
+    Attributes
     ----------
-    archive_id:
+    archive_id : str
         Validated archive identifier restored into job artifacts.
-    manifest:
+    manifest : dict[str, JsonValue]
         JSON manifest describing the restore artifacts written by the job.
-    summary:
+    summary : dict[str, JsonValue]
         Path-free aggregate counts for operator review.
-    artifact_paths:
+    artifact_paths : tuple[str, ...]
         Restore-relative artifact paths written through the Studio job context.
     """
 
@@ -262,17 +266,19 @@ class StudioAuditQuarantineArchiveNotPurged:
 class StudioAuditQuarantineArchivePurgeResult:
     """Path-free result returned after purging archive prune candidates.
 
-    Parameters
+    Attributes
     ----------
-    purged_entries:
+    purged_entries : tuple[StudioAuditQuarantineArchiveRetentionEntry, ...]
         Archive entries removed from the Studio job manager.
-    retained_entries:
+    retained_entries : tuple[StudioAuditQuarantineArchiveRetentionEntry, ...]
         Archive entries kept according to the retention policy.
-    skipped_record_count:
+    skipped_record_count : int
         Number of archive-owner job records that were incomplete or malformed.
-    retain_latest:
+    retain_latest : int
         Number of newest valid archives retained before purging older entries.
-    not_purged:
+    schema_version : str, default=STUDIO_AUDIT_QUARANTINE_ARCHIVE_PURGE_SCHEMA_VERSION
+        Name and version of this form.
+    not_purged : tuple[StudioAuditQuarantineArchiveNotPurged, ...], default=()
         Archives the purge should have removed and did not, each with its reason.
     """
 
@@ -307,12 +313,12 @@ def write_studio_audit_quarantine_archive(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Studio job context that owns the archive artifacts and enforces path
         confinement, byte ceilings, and SHA-256 manifests.
-    quarantine_export:
+    quarantine_export : Mapping[str, object]
         Path-free payload returned by ``JsonlAuditSink.export_quarantine``.
-    clock:
+    clock : Callable[[], datetime] | None, default=None
         Optional UTC clock for deterministic tests.
 
     Returns
@@ -320,10 +326,10 @@ def write_studio_audit_quarantine_archive(
     StudioAuditQuarantineArchiveResult
         Path-free manifest and artifact list for the generated archive.
 
-    Raises
-    ------
-    ValueError
-        If the export payload is malformed or not the quarantine export schema.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the export payload is malformed or not the quarantine
+    export schema.
     """
     now = (clock or _utc_now)().astimezone(UTC).replace(microsecond=0)
     archive_id = f"saqa_{context.job_id}"
@@ -377,10 +383,10 @@ def validate_studio_audit_quarantine_archive(
 
     Parameters
     ----------
-    archive_payload:
+    archive_payload : Mapping[str, object]
         Candidate archive JSON object, normally loaded from
         ``evidence/audit-quarantine/archive.json``.
-    manifest_payload:
+    manifest_payload : Mapping[str, object] | None, default=None
         Optional candidate manifest JSON object, normally loaded from
         ``evidence/audit-quarantine/manifest.json``.
 
@@ -427,9 +433,9 @@ def build_studio_audit_quarantine_archive_retention_plan(
 
     Parameters
     ----------
-    records:
+    records : Sequence[StudioJobRecord]
         Studio job records from the local job manager.
-    retain_latest:
+    retain_latest : int, default=10
         Number of newest valid quarantine archives that should be retained.
 
     Returns
@@ -499,16 +505,16 @@ def write_studio_audit_quarantine_restore(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Studio job context that owns the restore artifacts and enforces path
         confinement, byte ceilings, and SHA-256 manifests.
-    archive_payload:
+    archive_payload : Mapping[str, object]
         Candidate archive JSON object from
         ``evidence/audit-quarantine/archive.json``.
-    manifest_payload:
+    manifest_payload : Mapping[str, object] | None, default=None
         Optional companion manifest JSON object from
         ``evidence/audit-quarantine/manifest.json``.
-    clock:
+    clock : Callable[[], datetime] | None, default=None
         Optional UTC clock for deterministic tests.
 
     Returns
@@ -609,10 +615,9 @@ def purge_studio_audit_quarantine_archive_prune_candidates(
         purge, and the archives that it had not come to are named there too. Such an
         archive is neither purged nor retained, because some of its files may be gone.
 
-    Raises
-    ------
-    ValueError
-        If ``retain_latest`` is not positive.
+    Notes
+    -----
+    A called function raises ``ValueError`` if ``retain_latest`` is not positive.
     """
     retention_plan = build_studio_audit_quarantine_archive_retention_plan(
         records,

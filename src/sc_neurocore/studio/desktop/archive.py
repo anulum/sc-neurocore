@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Reproducible sealed desktop archive export
@@ -118,12 +118,12 @@ def create_bundle_archive(
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Complete existing payload accepted by ``verify_bundle``.
-    destination : pathlib.Path
+    destination : Path
         New archive path in an existing directory outside the input bundle.
         Existing files and symlinks are never replaced.
-    prepare_release : bool, optional
+    prepare_release : bool, default=False
         Seal the Linux distribution permissions and required Qt locale directory
         into the output. The default exports the source seal exactly.
 
@@ -136,9 +136,6 @@ def create_bundle_archive(
     ------
     DesktopStartRefused
         Output placement is invalid, input changes while read, or sealing refuses.
-    OSError
-        Reading, writing or atomic no-replace publication fails. No partial
-        destination is published; this operation owns only its temporary file.
 
     Notes
     -----
@@ -147,6 +144,9 @@ def create_bundle_archive(
     Both modes preserve regular file bodies, internal symlink targets and the
     declared compatibility key. Release preparation operates on archive metadata
     and leaves the source and any hard-linked caches untouched.
+
+    A called function raises ``OSError``: Reading, writing or atomic no-replace publication fails.
+    No partial destination is published; this operation owns only its temporary file.
     """
     root = root.resolve()
     destination = destination.parent.resolve() / destination.name

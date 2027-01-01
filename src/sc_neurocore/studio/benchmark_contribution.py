@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Community benchmark contribution: schema, local run, databank
@@ -290,13 +290,34 @@ def store_contribution(
     40 characters before validation. A rejected submission creates no databank
     directory or file and appends no record.
 
+    Parameters
+    ----------
+    payload : dict[str, Any]
+        The submission.
+    handle : str, default=""
+        Name that the contributor wants to show.
+    path : Path | None, default=None
+        The databank; the default one without it.
+    max_bytes : int, default=DEFAULT_DATABANK_MAX_BYTES
+        Largest size of the databank in bytes.
+    max_records : int, default=DEFAULT_DATABANK_MAX_RECORDS
+        Largest number of its records.
+
+    Returns
+    -------
+    dict[str, Any]
+        The record as it was stored.
+
     Raises
     ------
     BenchmarkSubmissionRefused
         Joined authored violations when schema or privacy validation fails.
         This remains compatible with existing ``ValueError`` handlers.
-    OSError
-        The validated submission could not be appended to the databank.
+
+    Notes
+    -----
+    A called function raises ``OSError``: the validated submission could not be appended to the
+    databank.
     """
     payload = dict(payload)
     payload["contributor"] = {"handle": handle.strip()[:40]}
@@ -357,14 +378,14 @@ def databank_leaderboard(
         ``entries``, the greatest speed-up first and equal ones in the order of arrival, and
         ``count``, how many of them the page holds.
 
-    Raises
-    ------
-    BenchmarkDatabankCapacityError
-        The store is beyond one of its budgets.
-    BenchmarkDatabankDamaged
-        A stored line holds no contribution.
-    ValueError
-        The page is outside its bounds.
+    Notes
+    -----
+    A called function raises ``BenchmarkDatabankCapacityError``: the store is beyond one of its
+    budgets.
+
+    A called function raises ``BenchmarkDatabankDamaged``: a stored line holds no contribution.
+
+    A called function raises ``ValueError``: the page is outside its bounds.
     """
     require_page(limit, offset, max_records)
     entries: list[dict[str, Any]] = []

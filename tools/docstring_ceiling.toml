@@ -428,211 +428,23 @@
 "src/sc_neurocore/spike_codec/waveform_stream.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 2, DOC201 = 2, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/spintronic/spintronic_mapper.py" = { DOC101 = 1, DOC103 = 1, DOC602 = 3, DOC603 = 3 }
 "src/sc_neurocore/stochastic_doctor/diagnostics.py" = { DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/_event_training_runtime.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/_ice40_route_replay.py" = { DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/_training_conversion.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1, DOC605 = 1 }
-"src/sc_neurocore/studio/_training_job.py" = { DOC105 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/_training_live_attach.py" = { DOC105 = 2, DOC203 = 2 }
-"src/sc_neurocore/studio/_training_weight_capture.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/analysis.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 2, DOC109 = 3, DOC110 = 3, DOC203 = 4, DOC301 = 1 }
-"src/sc_neurocore/studio/analysis_contract.py" = { DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/analysis_manifest.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/api/__init__.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
-"src/sc_neurocore/studio/api/analysis_guards.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4 }
-"src/sc_neurocore/studio/api/analysis_jobs.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/api/audit_archive_jobs.py" = { DOC105 = 2 }
-"src/sc_neurocore/studio/api/candidate_jobs.py" = { DOC105 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/api/candidates.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/api/compiler.py" = { DOC203 = 1, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/api/compiler_result.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/api/design.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/api/evidence_jobs.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/api/fits.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/api/frontend.py" = { DOC105 = 3, DOC109 = 2, DOC110 = 2, DOC203 = 1 }
-"src/sc_neurocore/studio/api/host_job_tasks.py" = { DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/studio/_training_job.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/api/host_jobs_schema.py" = { DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/api/model_scan_jobs.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/api/training_weight_jobs.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/benchmark_contribution.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/bit_true_execution.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC109 = 2, DOC110 = 2, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/candidate_catalogue.py" = { DOC503 = 1 }
-"src/sc_neurocore/studio/candidate_diff.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 2 }
-"src/sc_neurocore/studio/candidate_document.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
-"src/sc_neurocore/studio/candidate_expressions.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
-"src/sc_neurocore/studio/candidate_job_contract.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/candidate_job_tasks.py" = { DOC105 = 2 }
-"src/sc_neurocore/studio/candidate_unit_expressions.py" = { DOC105 = 1, DOC301 = 1 }
-"src/sc_neurocore/studio/candidate_unit_functions.py" = { DOC105 = 2 }
-"src/sc_neurocore/studio/candidate_unit_values.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC601 = 2, DOC603 = 2 }
-"src/sc_neurocore/studio/candidate_units.py" = { DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/catalogue_query.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/catalogue_readiness.py" = { DOC105 = 1, DOC203 = 2, DOC301 = 1 }
-"src/sc_neurocore/studio/constructor_buffer_budget.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/dcls.py" = { DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/desktop/archive.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/desktop/bundle.py" = { DOC105 = 2, DOC605 = 1 }
-"src/sc_neurocore/studio/desktop/configuration.py" = { DOC105 = 2, DOC203 = 1, DOC605 = 1 }
-"src/sc_neurocore/studio/desktop/installation.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC301 = 1, DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/desktop/installation.py" = { DOC602 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/desktop/installation_registration.py" = { DOC605 = 1 }
-"src/sc_neurocore/studio/desktop/paths.py" = { DOC105 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/desktop/runtime.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/desktop/webview.py" = { DOC105 = 2, DOC301 = 2 }
-"src/sc_neurocore/studio/desktop/window.py" = { DOC105 = 1, DOC301 = 1 }
-"src/sc_neurocore/studio/equation_hardware_path.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/equation_ir.py" = { DOC101 = 1, DOC103 = 1, DOC601 = 2, DOC602 = 1, DOC603 = 3 }
-"src/sc_neurocore/studio/equation_ir_schema.py" = { DOC601 = 6, DOC603 = 6, DOC605 = 2 }
-"src/sc_neurocore/studio/event_training_budget.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/event_training_contract.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/event_training_data.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC203 = 2 }
-"src/sc_neurocore/studio/evidence_chain.py" = { DOC105 = 1, DOC605 = 2 }
-"src/sc_neurocore/studio/evidence_classification.py" = { D202 = 2, DOC105 = 2, DOC109 = 2, DOC110 = 2 }
-"src/sc_neurocore/studio/evidence_receipt.py" = { DOC105 = 5, DOC203 = 3, DOC605 = 2 }
-"src/sc_neurocore/studio/evidence_scope.py" = { DOC105 = 2, DOC203 = 3 }
-"src/sc_neurocore/studio/evidence_seal.py" = { DOC105 = 3, DOC501 = 2, DOC503 = 2 }
-"src/sc_neurocore/studio/frequency_response.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/frontend_resources.py" = { DOC105 = 1, DOC203 = 2 }
-"src/sc_neurocore/studio/graph_job.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/model_capabilities.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/model_catalogue.py" = { DOC105 = 1, DOC203 = 5 }
-"src/sc_neurocore/studio/model_compile_parameters.py" = { DOC503 = 1, DOC605 = 1 }
+"src/sc_neurocore/studio/equation_ir.py" = { DOC601 = 2, DOC602 = 1, DOC603 = 3 }
+"src/sc_neurocore/studio/equation_ir_schema.py" = { DOC601 = 6, DOC603 = 6 }
 "src/sc_neurocore/studio/model_run_contract.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 3, DOC201 = 3, DOC203 = 6, DOC503 = 1, DOC605 = 2 }
-"src/sc_neurocore/studio/model_scan.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/model_simulate.py" = { DOC104 = 1, DOC105 = 1 }
-"src/sc_neurocore/studio/network.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/network_execution.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/network_graph.py" = { DOC105 = 2, DOC203 = 2, DOC503 = 1 }
-"src/sc_neurocore/studio/network_graph_spec.py" = { DOC203 = 1 }
-"src/sc_neurocore/studio/network_hardware.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/network_hardware_cosim.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/network_nir.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC201 = 1, DOC203 = 2 }
-"src/sc_neurocore/studio/network_notebook.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1 }
-"src/sc_neurocore/studio/nir_compile.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/nir_dependency.py" = { DOC201 = 1, DOC203 = 1, DOC301 = 1 }
-"src/sc_neurocore/studio/notebook_document.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC203 = 3 }
-"src/sc_neurocore/studio/nullclines.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/action_evidence.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
-"src/sc_neurocore/studio/platform/analysis_limits.py" = { DOC105 = 9, DOC109 = 8, DOC110 = 9, DOC601 = 2, DOC603 = 2 }
-"src/sc_neurocore/studio/platform/api_process_lock.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/audit_quarantine_archive.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4, DOC601 = 6, DOC603 = 6 }
-"src/sc_neurocore/studio/platform/auth_throttle.py" = { DOC601 = 2, DOC603 = 2 }
-"src/sc_neurocore/studio/platform/backup_plan.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 2, DOC603 = 2 }
-"src/sc_neurocore/studio/platform/bootstrap.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/platform/capabilities.py" = { DOC101 = 1, DOC103 = 1 }
-"src/sc_neurocore/studio/platform/deployment_profiles.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/platform/equation_ir_process.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 3, DOC602 = 1, DOC603 = 4 }
-"src/sc_neurocore/studio/platform/evidence_bundle.py" = { DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/platform/evidence_limits.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/platform/identity.py" = { DOC105 = 8, DOC109 = 7, DOC110 = 7, DOC503 = 3, DOC601 = 3, DOC603 = 3 }
-"src/sc_neurocore/studio/platform/identity_passwords.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC501 = 2, DOC503 = 2 }
-"src/sc_neurocore/studio/platform/jobs_activity.py" = { DOC301 = 1 }
-"src/sc_neurocore/studio/platform/jobs_admission.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC501 = 1, DOC503 = 1, DOC602 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/platform/jobs_context.py" = { DOC301 = 1 }
-"src/sc_neurocore/studio/platform/jobs_failures.py" = { DOC105 = 2, DOC203 = 1 }
-"src/sc_neurocore/studio/platform/jobs_ledger.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/jobs_ledger_connections.py" = { DOC301 = 1 }
-"src/sc_neurocore/studio/platform/jobs_ledger_creation.py" = { DOC101 = 1, DOC103 = 1, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/jobs_ledger_recovery.py" = { DOC203 = 1 }
-"src/sc_neurocore/studio/platform/jobs_ledger_schema.py" = { DOC101 = 1, DOC103 = 1 }
-"src/sc_neurocore/studio/platform/jobs_ledger_supervisor.py" = { DOC203 = 1 }
-"src/sc_neurocore/studio/platform/jobs_ledger_writes.py" = { DOC101 = 3, DOC103 = 3, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 3 }
-"src/sc_neurocore/studio/platform/jobs_manager.py" = { DOC301 = 1 }
-"src/sc_neurocore/studio/platform/jobs_reaper.py" = { DOC104 = 1, DOC105 = 1, DOC605 = 1 }
-"src/sc_neurocore/studio/platform/jobs_snapshot.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/platform/jobs_worker_limits.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/platform/jobs_worker_refusals.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1 }
+"src/sc_neurocore/studio/platform/equation_ir_process.py" = { DOC601 = 3, DOC602 = 1, DOC603 = 4 }
+"src/sc_neurocore/studio/platform/jobs_admission.py" = { DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/platform/jobs_reaper.py" = { DOC104 = 1 }
 "src/sc_neurocore/studio/platform/model_cosim_process.py" = { D202 = 1 }
 "src/sc_neurocore/studio/platform/operator.py" = { D202 = 7 }
-"src/sc_neurocore/studio/platform/policy_gateway.py" = { D202 = 12, DOC301 = 2 }
-"src/sc_neurocore/studio/platform/policy_models.py" = { DOC301 = 1 }
-"src/sc_neurocore/studio/platform/preflight.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 2, DOC603 = 2 }
-"src/sc_neurocore/studio/platform/process_worker.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/recording_uploads.py" = { DOC301 = 1 }
-"src/sc_neurocore/studio/platform/storage_admission_client.py" = { DOC105 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/storage_admission_digest.py" = { DOC101 = 1, DOC103 = 1 }
-"src/sc_neurocore/studio/platform/storage_admission_response.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/platform/storage_artifact_chunks.py" = { DOC101 = 1, DOC103 = 1 }
-"src/sc_neurocore/studio/platform/storage_artifact_client.py" = { DOC101 = 1, DOC103 = 1 }
-"src/sc_neurocore/studio/platform/storage_artifact_protocol.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 2, DOC203 = 2, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/storage_artifact_read.py" = { DOC101 = 1, DOC103 = 1 }
-"src/sc_neurocore/studio/platform/storage_artifact_seal.py" = { DOC301 = 1, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/storage_cancel.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/platform/storage_cancel_client.py" = { DOC101 = 1, DOC103 = 1 }
-"src/sc_neurocore/studio/platform/storage_cancel_protocol.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 2, DOC203 = 2 }
-"src/sc_neurocore/studio/platform/storage_configuration.py" = { DOC105 = 1, DOC203 = 2 }
-"src/sc_neurocore/studio/platform/storage_event_admission.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 3, DOC501 = 2, DOC503 = 2 }
-"src/sc_neurocore/studio/platform/storage_event_worker_configuration.py" = { DOC203 = 1 }
-"src/sc_neurocore/studio/platform/storage_finish.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 2 }
-"src/sc_neurocore/studio/platform/storage_finish_client.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC201 = 1, DOC203 = 2 }
-"src/sc_neurocore/studio/platform/storage_finish_protocol.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1 }
-"src/sc_neurocore/studio/platform/storage_generation_exchanges.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1, DOC301 = 2 }
-"src/sc_neurocore/studio/platform/storage_generation_supervisor.py" = { DOC301 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/storage_isolated_jobs.py" = { DOC301 = 1 }
-"src/sc_neurocore/studio/platform/storage_isolated_runtime.py" = { DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/platform/storage_isolated_submit.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC301 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/storage_launcher_client.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/platform/storage_launcher_client_settings.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/platform/storage_launcher_endpoint.py" = { DOC301 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/storage_listener.py" = { DOC301 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/storage_live_spool.py" = { DOC101 = 3, DOC103 = 3, DOC201 = 1, DOC203 = 1, DOC301 = 1, DOC503 = 2 }
-"src/sc_neurocore/studio/platform/storage_mode.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
-"src/sc_neurocore/studio/platform/storage_named_admission.py" = { DOC101 = 1, DOC103 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/storage_named_admit.py" = { DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/platform/storage_named_tasks.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1, DOC503 = 2 }
-"src/sc_neurocore/studio/platform/storage_preflight.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2 }
-"src/sc_neurocore/studio/platform/storage_purge.py" = { DOC105 = 1, DOC301 = 1 }
-"src/sc_neurocore/studio/platform/storage_purge_client.py" = { DOC101 = 1, DOC103 = 1 }
-"src/sc_neurocore/studio/platform/storage_purge_protocol.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 2, DOC203 = 2 }
-"src/sc_neurocore/studio/platform/storage_query.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1 }
-"src/sc_neurocore/studio/platform/storage_query_client.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1, DOC201 = 3, DOC203 = 3, DOC301 = 1 }
-"src/sc_neurocore/studio/platform/storage_query_pages.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 2 }
-"src/sc_neurocore/studio/platform/storage_query_protocol.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 2, DOC203 = 2 }
-"src/sc_neurocore/studio/platform/storage_record.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/platform/storage_record_client.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/platform/storage_recording_client.py" = { DOC301 = 1 }
-"src/sc_neurocore/studio/platform/storage_requester.py" = { DOC101 = 1, DOC103 = 1, DOC402 = 1, DOC404 = 1 }
-"src/sc_neurocore/studio/platform/storage_seed_ingress.py" = { DOC101 = 3, DOC103 = 3, DOC503 = 2 }
-"src/sc_neurocore/studio/platform/storage_spool_staging.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC503 = 2 }
-"src/sc_neurocore/studio/platform/storage_supervision.py" = { DOC105 = 2 }
-"src/sc_neurocore/studio/platform/storage_supervision_client.py" = { DOC105 = 2 }
-"src/sc_neurocore/studio/platform/storage_supervision_protocol.py" = { DOC105 = 2, DOC203 = 1 }
-"src/sc_neurocore/studio/platform/storage_transport.py" = { DOC503 = 2 }
-"src/sc_neurocore/studio/platform/storage_view_content.py" = { DOC105 = 3 }
-"src/sc_neurocore/studio/platform/storage_worker_bootstrap.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/storage_worker_grant.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC301 = 2, DOC503 = 1, DOC602 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/platform/storage_worker_launcher.py" = { DOC301 = 1 }
-"src/sc_neurocore/studio/platform/storage_worker_spawn.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1 }
-"src/sc_neurocore/studio/platform/storage_worker_tree.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1, DOC301 = 1, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/training_config_storage.py" = { DOC105 = 2, DOC203 = 2 }
-"src/sc_neurocore/studio/platform/training_evidence.py" = { D202 = 13, DOC105 = 2, DOC109 = 2, DOC110 = 2 }
-"src/sc_neurocore/studio/platform/training_process.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/training_weights.py" = { DOC105 = 9, DOC109 = 9, DOC110 = 9, DOC503 = 6, DOC601 = 3, DOC603 = 3 }
-"src/sc_neurocore/studio/precision_compare.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/presets.py" = { DOC203 = 2 }
-"src/sc_neurocore/studio/project.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1, DOC503 = 2 }
-"src/sc_neurocore/studio/project_dataset_export.py" = { DOC105 = 3, DOC203 = 1 }
-"src/sc_neurocore/studio/project_manifest.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/project_paths.py" = { DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/replay_notebook.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1 }
-"src/sc_neurocore/studio/resource_feedback.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 3, DOC201 = 1, DOC203 = 3 }
-"src/sc_neurocore/studio/runtime_state_packet.py" = { DOC105 = 1, DOC203 = 2, DOC605 = 2 }
-"src/sc_neurocore/studio/simulation.py" = { DOC503 = 1 }
-"src/sc_neurocore/studio/spike_log_evidence.py" = { DOC503 = 1 }
-"src/sc_neurocore/studio/state_layout.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC201 = 2, DOC203 = 3, DOC601 = 3, DOC603 = 3 }
-"src/sc_neurocore/studio/synthesis_capacity.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/synthesis_cell_costs.py" = { DOC203 = 1 }
-"src/sc_neurocore/studio/synthesis_profiles.py" = { DOC203 = 1 }
-"src/sc_neurocore/studio/synthesis_provenance.py" = { D202 = 9, DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC601 = 2, DOC603 = 2 }
-"src/sc_neurocore/studio/trace_import.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/trace_projection.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/training.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 6, DOC201 = 1, DOC203 = 1, DOC403 = 1, DOC404 = 1 }
-"src/sc_neurocore/studio/training_contract.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 1, DOC601 = 1, DOC602 = 1, DOC603 = 2 }
-"src/sc_neurocore/studio/training_preregistration.py" = { DOC203 = 2, DOC503 = 1 }
-"src/sc_neurocore/studio/training_refusals.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/workspace_lifecycle.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/workspace_lock.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC201 = 1, DOC203 = 1, DOC503 = 1, DOC602 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/workspace_review.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/studio/workspace_schema.py" = { DOC105 = 2, DOC203 = 1, DOC503 = 1 }
-"src/sc_neurocore/studio/workspace_store.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 3, DOC201 = 1, DOC203 = 1, DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/platform/storage_worker_grant.py" = { DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/training.py" = { DOC201 = 1, DOC203 = 1, DOC403 = 1, DOC404 = 1 }
+"src/sc_neurocore/studio/training_contract.py" = { DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/workspace_lock.py" = { DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/workspace_store.py" = { DOC602 = 1, DOC603 = 1 }
 "src/sc_neurocore/swarm/agent.py" = { DOC203 = 1 }
 "src/sc_neurocore/training/sc_weight_export.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/training/snn_modules.py" = { DOC101 = 11, DOC103 = 11, DOC105 = 13, DOC203 = 13 }

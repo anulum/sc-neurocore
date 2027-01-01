@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — delegated job finish wire contract
@@ -143,8 +143,10 @@ def validate_artifact_budget(
         Declared artefacts, from a request or a worker's own manifest.
     frame_max_bytes : int
         Positive ceiling for each chunk frame; artefacts may span frames.
-    max_artifact_bytes, max_artifact_entries : int
-        Aggregate byte and entry budgets from trusted configuration.
+    max_artifact_bytes : int
+        Largest size of all artefacts together, from trusted settings.
+    max_artifact_entries : int
+        Largest number of artefacts, from trusted settings.
 
     Raises
     ------
@@ -168,10 +170,10 @@ def validate_finish_manifest(
 ) -> None:
     """Hold a request's manifest to the trusted artefact budgets.
 
-    Raises
-    ------
-    ValueError
-        The manifest exceeds a budget; see :func:`validate_artifact_budget`.
+    Notes
+    -----
+    A called function raises ``ValueError``: the manifest exceeds a budget; see
+    :func:`validate_artifact_budget`.
     """
     validate_artifact_budget(
         request.artifacts,
@@ -212,7 +214,7 @@ def encode_finish_message(message: StorageFinishRequest | StorageFinishResponse)
 
     Parameters
     ----------
-    message : StorageFinishRequest or StorageFinishResponse
+    message : StorageFinishRequest | StorageFinishResponse
         Already validated message.
 
     Returns
@@ -240,11 +242,10 @@ def decode_finish_request(payload: bytes, *, max_bytes: int) -> StorageFinishReq
     StorageFinishRequest
         Strictly typed request; not an ownership decision.
 
-    Raises
-    ------
-    ValueError
-        Size, encoding, duplicate names, unknown fields or any field shape is
-        invalid.
+    Notes
+    -----
+    A called function raises ``ValueError``: Size, encoding, duplicate names, unknown fields or any
+    field shape is invalid.
     """
     return StorageFinishRequest.model_validate_json(_checked_text(payload, max_bytes), strict=True)
 

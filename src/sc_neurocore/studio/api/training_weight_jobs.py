@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Training weight restore process adapter
@@ -42,7 +42,7 @@ def execute_training_weight_restore_task(
     ----------
     context : StudioJobContext
         Registered worker context holding bounded metadata and checkpoint seeds.
-    payload : mapping
+    payload : Mapping[str, object]
         Exactly ``restore_plan`` and ``source_status`` from the source job.
         The original materializer validates lengths and digests before loading.
 
@@ -52,12 +52,12 @@ def execute_training_weight_restore_task(
         Restore evidence also written as the canonical JSON artifact. Loaded
         tensor state remains inside this worker and is not returned.
 
-    Raises
-    ------
-    ValueError
-        Envelope, plan, seed integrity or restricted checkpoint loading fails.
-    StudioJobArtifactUnavailable
-        A required submission seed is absent.
+    Notes
+    -----
+    A called function raises ``ValueError``: Envelope, plan, seed integrity or restricted checkpoint
+    loading fails.
+
+    A called function raises ``StudioJobArtifactUnavailable``: a required submission seed is absent.
     """
     request = _RestoreRequest.model_validate(dict(payload))
     materialization = materialize_training_weight_payload(

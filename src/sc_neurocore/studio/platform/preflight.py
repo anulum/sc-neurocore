@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio release preflight
@@ -174,19 +174,19 @@ _REQUIRED_ROUTE_POLICIES: tuple[tuple[str, str, RouteVisibility, str], ...] = (
 class StudioPreflightCheck:
     """One secret-free Studio release-preflight check result.
 
-    Parameters
+    Attributes
     ----------
-    check_id:
+    check_id : str
         Stable machine-readable identifier for the checked release invariant.
-    status:
+    status : StudioPreflightStatus
         ``"pass"`` when the invariant holds, ``"fail"`` when it is violated and
         blocks release, or ``"warn"`` for a non-blocking advisory the operator
         should resolve before production use.
-    message:
+    message : str
         Operator-facing summary that does not include local paths or secrets.
-    evidence:
+    evidence : Mapping[str, StudioPreflightEvidenceValue], default=field(default_factory=dict)
         Small scalar evidence fields suitable for JSON reports.
-    remediation:
+    remediation : tuple[str, ...], default=()
         Operator actions that can resolve a failed or warned check. Entries
         must not expose local filesystem paths or secret material.
     """
@@ -212,13 +212,13 @@ class StudioPreflightCheck:
 class StudioPreflightReport:
     """Machine-readable Studio release-preflight report.
 
-    Parameters
+    Attributes
     ----------
-    checks:
+    checks : tuple[StudioPreflightCheck, ...]
         Ordered release-readiness checks.
-    deployment_profile:
+    deployment_profile : str | None
         Parsed Studio deployment profile when runtime settings were valid.
-    schema_version:
+    schema_version : str, default=STUDIO_PREFLIGHT_SCHEMA_VERSION
         Stable report schema identifier.
     """
 
@@ -257,12 +257,12 @@ def run_studio_preflight(
 
     Parameters
     ----------
-    env:
+    env : Mapping[str, str] | None, default=None
         Optional environment mapping. When omitted, ``os.environ`` is used by
         the runtime settings builder.
-    clock:
+    clock : datetime | None, default=None
         Optional UTC timestamp used for expiry-sensitive identity checks.
-    os_name:
+    os_name : str | None, default=None
         Operating system the EDA ceilings are judged for, as ``os.name`` gives
         it. Defaults to this host's.
 

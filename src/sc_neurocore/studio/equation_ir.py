@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Authored equation native compiler adapter
@@ -44,6 +44,15 @@ T = TypeVar("T")
 class EquationIRRefusal(ValueError):
     """A controlled compiler refusal without generated exception diagnostics.
 
+    Parameters
+    ----------
+    stage : IRStage
+        Where the compiler stopped.
+    code : IRRefusalCode
+        Stable name of the reason.
+    message : str
+        Explanation for the caller.
+
     Attributes
     ----------
     stage : str
@@ -85,25 +94,37 @@ class EquationIRResult(BaseModel):
 
     Attributes
     ----------
-    operation : str
+    operation : IROperation
         Completed compiler action.
-    ir_text, graph_name : str
-        Canonical native graph and its actual module name.
-    n_ops, n_inputs, n_outputs : int
-        Actual graph operation and data-port counts; implicit clocks are not inputs.
-    valid, errors : bool and list of str
-        Structural verification only, never a hardware qualification.
+    ir_text : str
+        The native graph in its normal form.
+    graph_name : str
+        Name of its module.
+    n_ops : int
+        Number of operations in the graph.
+    n_inputs : int
+        Number of data inputs; an implicit clock is none.
+    n_outputs : int
+        Number of data outputs.
+    valid : bool
+        Whether the structure was verified, which says nothing about a device.
+    errors : list[str], default=Field(default_factory=list)
+        What the verification found.
     source_present : bool
         Whether the native graph contains a source payload.
-    source_replay : str
+    source_replay : Literal["passed", "unavailable", "not_requested"]
         Semantic replay was passed, unavailable, or not requested.
-    source_sha256, source_graph_sha256 : str or None
-        Native source-binding hashes, without an authentication claim.
-    clocks_per_timestep, pipeline_registers : int or None
-        Actual compiler output contract, absent on structure-only inspection.
-    output_widths : list of EquationIRPort or None
+    source_sha256 : str | None
+        Digest of the source, without a claim about its author.
+    source_graph_sha256 : str | None
+        Digest of the graph of the source.
+    clocks_per_timestep : int | None, default=None
+        Clocks for one time step, as the compiler states; None when only the structure was read.
+    pipeline_registers : int | None, default=None
+        Number of pipeline registers, as the compiler states; None when only the structure was read.
+    output_widths : list[EquationIRPort] | None, default=None
         Ordered physical output widths when a model has been compiled or replayed.
-    systemverilog : str or None
+    systemverilog : str | None, default=None
         Actual native emitted RTL for the emission operation.
     """
 
@@ -139,10 +160,10 @@ def build_equation_ir(request: EquationIRRequest) -> EquationIRResult:
     EquationIRResult
         Actual graph, source digests, cadence and output contract.
 
-    Raises
-    ------
-    EquationIRRefusal
-        Source, profile or native dependency cannot be admitted.
+    Notes
+    -----
+    A called function raises ``EquationIRRefusal``: Source, profile or native dependency cannot be
+    admitted.
     """
     neuron = _admit("model", lambda: equation_model(request.model))
     profile = request.profile
@@ -218,10 +239,9 @@ def verify_equation_ir(request: EquationIRTextRequest) -> EquationIRResult:
     EquationIRResult
         Structural diagnostics and source availability, without replayed metadata.
 
-    Raises
-    ------
-    EquationIRRefusal
-        Native parsing or dependency admission fails.
+    Notes
+    -----
+    A called function raises ``EquationIRRefusal``: native parsing or dependency admission fails.
     """
     graph = _admit("structure", lambda: _parse(request.ir_text))
     return _result("verify", graph)
@@ -240,10 +260,10 @@ def replay_equation_ir(request: EquationIRTextRequest) -> EquationIRResult:
     EquationIRResult
         Semantic source consistency and actual reconstructed output contract.
 
-    Raises
-    ------
-    EquationIRRefusal
-        Source is missing, malformed, inconsistent or unsupported.
+    Notes
+    -----
+    A called function raises ``EquationIRRefusal``: source is missing, malformed, inconsistent or
+    unsupported.
     """
     graph = _admit("structure", lambda: _parse(request.ir_text))
     _require_source(graph)

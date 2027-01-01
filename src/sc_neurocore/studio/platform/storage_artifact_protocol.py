@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — sealed artefact read wire contract
@@ -120,10 +120,10 @@ def encode_artifact_message(message: StorageArtifactRequest | StorageArtifactRes
 def decode_artifact_request(payload: bytes, *, max_bytes: int) -> StorageArtifactRequest:
     """Decode one exact request frame.
 
-    Raises
-    ------
-    ValueError
-        Size, encoding, duplicate names, unknown fields, route or field is invalid.
+    Notes
+    -----
+    A called function raises ``ValueError``: Size, encoding, duplicate names, unknown fields, route
+    or field is invalid.
     """
     return StorageArtifactRequest.model_validate_json(
         _checked_text(payload, max_bytes), strict=True
@@ -135,6 +135,20 @@ def decode_artifact_response(
 ) -> StorageArtifactResponse:
     """Decode a response that must answer ``request`` and name its artefact.
 
+    Parameters
+    ----------
+    payload : bytes
+        The received bytes.
+    request : StorageArtifactRequest
+        The request that is sent or answered.
+    max_bytes : int
+        Largest frame in bytes.
+
+    Returns
+    -------
+    StorageArtifactResponse
+        The checked answer.
+
     Raises
     ------
     ValueError
@@ -143,8 +157,13 @@ def decode_artifact_response(
         The route's policy denied the requester.
     KeyError
         The job or the declared artefact is not in the workspace.
-    StudioJobArtifactUnavailable
-        The sealed bytes are missing or failed their integrity check.
+    StudioJobArtifactRefused
+        If the service has no such artefact.
+
+    Notes
+    -----
+    A called function raises ``StudioJobArtifactUnavailable``: the sealed bytes are missing or
+    failed their integrity check.
     """
     response = StorageArtifactResponse.model_validate_json(
         _checked_text(payload, max_bytes), strict=True

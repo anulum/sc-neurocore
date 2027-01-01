@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio network graph lowered to the hardware network compiler
@@ -106,13 +106,29 @@ class LoweredNetwork:
 def lower_graph(graph: object, *, data_width: int = 16, fraction: int = 8) -> LoweredNetwork:
     """Lower a Studio network graph to the hardware compiler's graph.
 
+    Parameters
+    ----------
+    graph : object
+        The graph of the Studio.
+    data_width : int, default=16
+        Width of a word in bits.
+    fraction : int, default=8
+        Fractional bits of a word.
+
+    Returns
+    -------
+    LoweredNetwork
+        The graph of the hardware compiler.
+
     Raises
     ------
-    GraphRejected
-        When the graph does not validate.
     HardwareLoweringRefused
         When any population, drive or projection cannot be reproduced exactly;
         the exception lists every reason.
+
+    Notes
+    -----
+    A called function raises ``GraphRejected`` when the graph does not validate.
     """
     spec = resolve_graph(graph)
     q = Q88(data_width=data_width, fraction=fraction)

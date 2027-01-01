@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio synchronous analysis execution budget
@@ -51,14 +51,14 @@ class AnalysisBudgetError(ValueError):
 
     Parameters
     ----------
-    limit:
+    limit : AnalysisBudgetLimit
         Which budget dimension was violated.
-    projected:
+    projected : int
         Projected value for the violated dimension (integration steps or
         simulation count) computed from the request.
-    allowed:
+    allowed : int
         Maximum value permitted for the violated dimension.
-    message:
+    message : str
         Operator-facing summary that must not include local paths or secrets.
     """
 
@@ -89,15 +89,15 @@ class AnalysisBudgetError(ValueError):
 class AnalysisBudget:
     """Ceilings that bound synchronous Studio analysis execution.
 
-    Parameters
+    Attributes
     ----------
-    max_steps_per_simulation:
+    max_steps_per_simulation : int, default=DEFAULT_STUDIO_MAX_SYNC_ANALYSIS_STEPS_PER_SIMULATION
         Maximum integration steps (``ceil(duration / dt)``) for any single
         simulation in a request.
-    max_total_steps:
+    max_total_steps : int, default=DEFAULT_STUDIO_MAX_SYNC_ANALYSIS_TOTAL_STEPS
         Maximum summed integration steps across every simulation a request
         drives (``simulation_count * steps_per_simulation`` for a sweep).
-    max_simulations:
+    max_simulations : int, default=DEFAULT_STUDIO_MAX_SYNC_ANALYSIS_SIMULATIONS
         Maximum number of simulations a single request may drive, independent
         of per-simulation cost.
     """
@@ -128,14 +128,14 @@ class AnalysisBudget:
 class AnalysisCost:
     """Projected synchronous integration cost of an analysis request.
 
-    Parameters
+    Attributes
     ----------
-    simulation_count:
+    simulation_count : int
         Number of simulations the request drives.
-    steps_per_simulation:
+    steps_per_simulation : int
         Largest single-simulation integration-step count among the request's
         simulations.
-    total_steps:
+    total_steps : int
         Summed integration steps across every simulation in the request.
     """
 
@@ -157,9 +157,9 @@ def simulation_step_count(duration: float, dt: float) -> int:
 
     Parameters
     ----------
-    duration:
+    duration : float
         Simulated time span in milliseconds. Must be finite and positive.
-    dt:
+    dt : float
         Integration timestep in milliseconds. Must be finite and positive.
 
     Returns
@@ -200,7 +200,7 @@ def resolve_request_timestep(dt: float | None) -> float:
 
     Parameters
     ----------
-    dt:
+    dt : float | None
         Caller-supplied timestep in milliseconds, or ``None`` when the request
         defers to the named model's default timestep.
 
@@ -271,10 +271,10 @@ def resolve_model_cost_factors(
     ----------
     name : str
         Catalogue model name.
-    dt : float, optional
+    dt : float | None
         Requested timestep, or ``None`` to take the model's own default.
 
-    params:
+    params : Mapping[str, object] | None, default=None
         Constructor overrides, including a model's integration clock alias.
 
     Returns
@@ -333,13 +333,13 @@ def evaluate_analysis_cost(
 
     Parameters
     ----------
-    simulation_count:
+    simulation_count : int
         Number of simulations the request drives. Must be positive.
-    duration:
+    duration : float
         Shared simulated time span in milliseconds.
-    dt:
+    dt : float
         Shared integration timestep in milliseconds.
-    work_per_step:
+    work_per_step : int, default=1
         Arithmetic weight of one step, from
         :meth:`ModelCostFactors.work_per_step`. The default of ``1`` projects a
         scalar single-substep model, which is what a request with no resolvable
@@ -381,10 +381,10 @@ def evaluate_multi_config_cost(
 
     Parameters
     ----------
-    configs:
+    configs : Sequence[tuple[float, float] | tuple[float, float, int]]
         One ``(duration, dt)`` pair for a scalar simulation or
         ``(duration, dt, work_per_step)`` for a weighted catalogue simulation.
-    step_cap:
+    step_cap : int | None, default=None
         Optional maximum number of samples the runner can actually execute
         per simulation. Applied before weighting each sample.
 
@@ -430,9 +430,9 @@ def evaluate_nullcline_grid_cost(*, grid_size: int, equation_count: int) -> Anal
 
     Parameters
     ----------
-    grid_size:
+    grid_size : int
         Number of points per axis in the square nullcline grid.
-    equation_count:
+    equation_count : int
         Number of ODE right-hand-side expressions evaluated at each grid point.
 
     Returns
@@ -469,11 +469,11 @@ def evaluate_model_scan_cost(*, model_count: int, duration: float, dt: float) ->
 
     Parameters
     ----------
-    model_count:
+    model_count : int
         Number of catalogue models the scan will simulate.
-    duration:
+    duration : float
         Shared simulated time span in milliseconds.
-    dt:
+    dt : float
         Shared timestep in milliseconds. Use :func:`evaluate_multi_config_cost`
         when scans use different model clocks or work weights.
 
@@ -508,10 +508,10 @@ def enforce_analysis_budget(cost: AnalysisCost, budget: AnalysisBudget) -> None:
 
     Parameters
     ----------
-    cost:
+    cost : AnalysisCost
         Projected request cost from :func:`evaluate_analysis_cost` or
         :func:`evaluate_multi_config_cost`.
-    budget:
+    budget : AnalysisBudget
         Active synchronous analysis ceilings.
 
     Raises

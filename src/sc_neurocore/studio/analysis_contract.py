@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Metric contracts of Studio analysis results
@@ -36,26 +36,26 @@ _DOMAIN_STATUSES: frozenset[str] = frozenset({"complete", "partial", "empty"})
 class MetricContract:
     """What one analysis computed, in which units, and where it is valid.
 
-    Parameters
+    Attributes
     ----------
-    kind:
+    kind : str
         Stable identifier of the metric family (``"fi-curve"``,
         ``"precision-compare"``, ``"nullclines"``, …).
-    definition:
+    definition : str
         One-sentence statement of how the reported numbers are computed.
-    units:
+    units : Mapping[str, str]
         Unit of every reported quantity, keyed by the payload field or the
         quantity name; ``"model-defined"`` when the equation system carries no
         declared unit.
-    applicability:
+    applicability : tuple[str, ...]
         Conditions under which the metric is meaningful.
-    limitations:
+    limitations : tuple[str, ...], default=()
         Known limits of the computation (resolution, transients, protocol).
-    domain:
+    domain : DomainStatus, default="complete"
         ``complete`` when every requested point was evaluated, ``partial``
         when some points were invalid and are reported, ``empty`` when no
         point could be evaluated.
-    domain_detail:
+    domain_detail : Mapping[str, Any], default=field(default_factory=dict)
         Path-free detail of the invalid part (counts, fractions, reasons).
     """
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — delegated job supervision wire contract
@@ -136,7 +136,7 @@ def encode_supervision_message(
 
     Parameters
     ----------
-    message : SupervisionStartRequest, SupervisionHeartbeatRequest or StorageSupervisionResponse
+    message : SupervisionStartRequest | SupervisionHeartbeatRequest | StorageSupervisionResponse
         Already validated message.
 
     Returns
@@ -161,15 +161,15 @@ def decode_supervision_request(payload: bytes, *, max_bytes: int) -> StorageSupe
 
     Returns
     -------
-    SupervisionStartRequest or SupervisionHeartbeatRequest
+    StorageSupervisionRequest
+        ``SupervisionStartRequest`` or ``SupervisionHeartbeatRequest``.
         Strictly typed request selected by ``operation``; not an ownership
         decision.
 
-    Raises
-    ------
-    ValueError
-        Size, encoding, duplicate names, unknown fields or any field shape is
-        invalid.
+    Notes
+    -----
+    A called function raises ``ValueError``: Size, encoding, duplicate names, unknown fields or any
+    field shape is invalid.
     """
     text = _checked_text(payload, max_bytes)
     return _REQUEST_ADAPTER.validate_json(text, strict=True)
@@ -187,7 +187,7 @@ def decode_supervision_response(
     ----------
     payload : bytes
         Complete frame payload from the verified storage peer.
-    request : SupervisionStartRequest or SupervisionHeartbeatRequest
+    request : SupervisionStartRequest | SupervisionHeartbeatRequest
         The request this response must answer.
     max_bytes : int
         Configured frame ceiling.

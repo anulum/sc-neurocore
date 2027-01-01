@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — API client for the worker launcher
@@ -43,7 +43,8 @@ def new_launcher_request(
 
     Parameters
     ----------
-    operation : {"launch", "stop", "status"}
+    operation : LauncherOperation
+        One of "launch", "stop", "status".
         Requested launcher operation.
     job_id : str
         Admitted job ID, ``sj_`` plus 16 lowercase hexadecimal digits.
@@ -55,10 +56,10 @@ def new_launcher_request(
     LauncherRequest
         Validated request.
 
-    Raises
-    ------
-    pydantic.ValidationError
-        An identifier does not match the wire grammar.
+    Notes
+    -----
+    A called function raises ``pydantic.ValidationError``: an identifier does not match the wire
+    grammar.
     """
     return LauncherRequest(
         version=LAUNCHER_PROTOCOL_VERSION,
@@ -96,17 +97,20 @@ def exchange_launcher_request(
 
     Raises
     ------
-    PermissionError
-        The endpoint is not owned by the configured launcher identity; no
-        request bytes were sent.
     TimeoutError
         The deadline expired; whether the launcher acted is unknown.
-    EOFError
-        The launcher closed without a reply; whether it acted is unknown.
-    ValueError
-        The reply is malformed or does not answer this request.
-    OSError
-        The endpoint is missing or the transfer failed.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: the endpoint is not owned by the configured
+    launcher identity; no request bytes were sent.
+
+    A called function raises ``EOFError``: the launcher closed without a reply; whether it acted is
+    unknown.
+
+    A called function raises ``ValueError``: the reply is malformed or does not answer this request.
+
+    A called function raises ``OSError``: the endpoint is missing or the transfer failed.
     """
     remaining = deadline - time.monotonic()
     if remaining <= 0:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Private job diagnostics and public failure messages
@@ -82,11 +82,11 @@ def job_failure(
     error : BaseException
         Original fault. Its message is public only for AuthoredRefusal, and the
         ``sentence`` in place of the message where the refusal has one.
-    fallback : str
+    fallback : str, default=GENERIC_JOB_FAILURE
         Fixed caller-facing reason when the original type is unmarked.
-    prefix : str
+    prefix : str, default=""
         Private diagnostic context prepended to the original fault.
-    suffix : str
+    suffix : str, default=""
         Private diagnostic lifecycle or cleanup facts appended to the fault.
 
     Returns
@@ -105,12 +105,12 @@ def public_job_error(error: str | None) -> str | None:
 
     Parameters
     ----------
-    error : str or None
+    error : str | None
         Retained error; a plain or historical string carries no public provenance.
 
     Returns
     -------
-    str or None
+    str | None
         Explicit public message, the fixed failure fallback, or no error.
     """
     if error is None:

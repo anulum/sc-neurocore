@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Static dimensions through all candidate expression branches
@@ -135,13 +135,12 @@ class UnitExpression:
 
     Parameters
     ----------
-    symbols : mapping
-        State, parameter and input units, and dimensionless namespace constants.
-        Function names are handled only as callees, never as numeric quantities.
+    symbols : Mapping[str, Unit]
+        State, parameter and input units, and dimensionless namespace constants. Function names are
+        handled only as callees, never as numeric quantities.
     """
 
     def __init__(self, symbols: Mapping[str, Unit]) -> None:
-        """Copy the symbol declarations so later caller mutations cannot alter admission."""
         self._symbols = dict(symbols)
 
     def infer(self, expression: str) -> Unit:
@@ -157,13 +156,13 @@ class UnitExpression:
         Unit
             The inferred scalar dimensions and scale.
 
-        Raises
-        ------
-        CandidateUnitRefused
-            A path has incompatible dimensions, scales or quantity shapes, or
-            its units cannot be established without a runtime value.
-        EquationRefusal
-            The existing equation safety gate refuses the expression syntax.
+        Notes
+        -----
+        A called function raises ``CandidateUnitRefused``: a path has incompatible dimensions,
+        scales or quantity shapes, or its units cannot be established without a runtime value.
+
+        A called function raises ``EquationRefusal``: the existing equation safety gate refuses the
+        expression syntax.
         """
         tree = ExpressionSafetyValidator().checked_tree(expression)
         validate_candidate_calls(tree)

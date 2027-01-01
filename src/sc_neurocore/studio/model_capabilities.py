@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — What each silicon operation can do for one catalogue model, and why not
@@ -60,17 +60,17 @@ def model_capabilities(
 
     Parameters
     ----------
-    name:
+    name : str
         A registered catalogue model.
-    tool_status:
+    tool_status : Mapping[str, Mapping[str, object]] | None, default=None
         An EDA tool snapshot as :func:`~sc_neurocore.studio.synthesis.check_tools`
         returns; taken now when omitted.
-    formal_inventory:
+    formal_inventory : Path, default=FORMAL_INVENTORY
         The catalogue's formal-job inventory.
 
     Returns
     -------
-    dict or None
+    dict[str, Any] | None
         ``None`` for a name the catalogue does not hold.
     """
     descriptor = validated_model_descriptor(name)

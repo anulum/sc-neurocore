@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — worker launcher endpoint
@@ -22,10 +22,14 @@ class LauncherEndpoint:
     traversal, so only the configured socket group (the API) can reach it.
     An existing entry is never adopted; shutdown unlinks only the unchanged
     inode this endpoint created.
+
+    Parameters
+    ----------
+    socket_path : Path
+        Path of the socket.
     """
 
     def __init__(self, socket_path: Path) -> None:
-        """Retain the configured endpoint path; nothing is bound yet."""
         self._socket_path = socket_path
         self._parent_fd: int | None = None
         self._identity: tuple[int, int] | None = None
@@ -44,8 +48,12 @@ class LauncherEndpoint:
             The parent is not private to the launcher.
         FileExistsError
             An entry with the endpoint name already exists.
-        OSError
-            Bind, mode change or listen fails.
+        BaseException
+            On any other failure, after the socket was closed and its path removed.
+
+        Notes
+        -----
+        A called function raises ``OSError``: Bind, mode change or listen fails.
         """
         name = self._socket_path.name
         parent = os.open(

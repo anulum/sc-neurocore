@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio versioned workspace store
@@ -97,6 +97,13 @@ class WorkspaceAccessDenied(PermissionError):
 
 class WorkspaceConflict(ValueError):
     """Raised when a save is made from a revision that is not the current one.
+
+    Parameters
+    ----------
+    expected : int | None
+        Revision that the save started from.
+    actual : int
+        The present revision.
 
     Attributes
     ----------
@@ -278,7 +285,7 @@ def _owner_allowed(owner: str, *, actor: str | None, is_admin: bool) -> bool:
     ----------
     owner : str
         The workspace's recorded owner, or :data:`UNOWNED_OWNER`.
-    actor : str or None
+    actor : str | None
         The acting principal, or None for an internal call.
     is_admin : bool
         Whether the actor administers every workspace.
@@ -324,7 +331,7 @@ def recorded_owner(head: Mapping[str, Any]) -> str:
 
     Parameters
     ----------
-    head : mapping
+    head : Mapping[str, Any]
         The parsed head document.
 
     Returns
@@ -341,11 +348,11 @@ class WorkspaceStore:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Directory holding one subdirectory per workspace.
-    clock : callable, optional
+    clock : Any, default=None
         Returns the current Unix timestamp; defaults to :func:`time.time`.
-    lock_timeout : float, optional
+    lock_timeout : float, default=DEFAULT_LOCK_TIMEOUT
         How long an operation waits for another writer of the same workspace
         before being refused with
         :class:`~sc_neurocore.studio.workspace_lock.WorkspaceLockTimeout`.
@@ -409,6 +416,11 @@ class WorkspaceStore:
         not raised over: it stays on disk and the name behaves as unused. Neither
         is a file beside revisions of its own name that no head names: it is not
         known to be their first one, so nothing there is written over.
+
+        Parameters
+        ----------
+        name : str
+            Name of the workspace.
 
         Returns
         -------
@@ -706,17 +718,19 @@ class WorkspaceStore:
         WorkspaceRevision
             The revision that was written.
 
-        Raises
-        ------
-        WorkspaceAccessDenied
-            A non-admin attempted to write to a workspace owned by another actor, or to one
-            that lost the record of its owner.
-        WorkspaceReplaced
-            The name does not hold the project ``project_id`` any more.
-        WorkspaceConflict
-            The workspace has moved on since ``expected_revision``.
-        WorkspaceRecoveryNeeded
-            Revisions are stored beside a pre-revision file, and no head names one.
+        Notes
+        -----
+        A called function raises ``WorkspaceAccessDenied``: a non-admin attempted to write to a
+        workspace owned by another actor, or to one that lost the record of its owner.
+
+        A called function raises ``WorkspaceReplaced``: the name does not hold the project
+        ``project_id`` any more.
+
+        A called function raises ``WorkspaceConflict``: the workspace has moved on since
+        ``expected_revision``.
+
+        A called function raises ``WorkspaceRecoveryNeeded``: revisions are stored beside a
+        pre-revision file, and no head names one.
         """
         with self.lock(name):
             return self._save_held(
@@ -804,17 +818,19 @@ class WorkspaceStore:
 
         See :meth:`load_project`, which also says which project it belongs to.
 
-        Raises
-        ------
-        KeyError
-            The workspace or the requested revision does not exist or is not
-            accessible to ``actor``.
-        WorkspaceReplaced
-            The name does not hold the project ``project_id`` any more.
-        WorkspaceSchemaError
-            The stored revision cannot be read as a workspace.
-        WorkspaceRecoveryNeeded
-            No revision was named, and revisions are stored without a head.
+        Notes
+        -----
+        A called function raises ``KeyError``: the workspace or the requested revision does not
+        exist or is not accessible to ``actor``.
+
+        A called function raises ``WorkspaceReplaced``: the name does not hold the project
+        ``project_id`` any more.
+
+        A called function raises ``WorkspaceSchemaError``: the stored revision cannot be read as a
+        workspace.
+
+        A called function raises ``WorkspaceRecoveryNeeded``: no revision was named, and revisions
+        are stored without a head.
         """
         document, _ = self.load_project(
             name, revision=revision, actor=actor, is_admin=is_admin, project_id=project_id
@@ -857,12 +873,16 @@ class WorkspaceStore:
         KeyError
             The workspace or the requested revision does not exist or is not
             accessible to ``actor``.
-        WorkspaceReplaced
-            The name does not hold the project ``project_id`` any more.
-        WorkspaceSchemaError
-            The stored revision cannot be read as a workspace.
         WorkspaceRecoveryNeeded
             No revision was named, and revisions are stored without a head.
+
+        Notes
+        -----
+        A called function raises ``WorkspaceReplaced``: the name does not hold the project
+        ``project_id`` any more.
+
+        A called function raises ``WorkspaceSchemaError``: the stored revision cannot be read as a
+        workspace.
         """
         if not self._may_exist_unlocked(name):
             raise KeyError(name)

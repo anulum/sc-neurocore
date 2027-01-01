@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio NIR installation contract
@@ -23,7 +23,6 @@ class NIRDependencyUnavailable(RuntimeError):
     """The Python NIR runtime could not be imported in this installation."""
 
     def __init__(self) -> None:
-        """Report the remedy for an incomplete Studio installation."""
         super().__init__(NIR_INSTALL_GUIDANCE)
 
     def to_public_detail(self) -> dict[str, str]:
@@ -33,6 +32,11 @@ class NIRDependencyUnavailable(RuntimeError):
 
 def require_studio_nir() -> ModuleType:
     """Import the NIR package that every supported Studio installation includes.
+
+    Returns
+    -------
+    ModuleType
+        The package.
 
     Raises
     ------

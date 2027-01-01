@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio identity bootstrap
@@ -36,25 +36,25 @@ UTC = timezone.utc
 class StudioIdentityBootstrapResult:
     """Result returned after creating a Studio service-account identity file.
 
-    Parameters
+    Attributes
     ----------
-    identity_file_path:
+    identity_file_path : Path
         Destination JSON identity file path.
-    principal_id:
+    principal_id : str
         Service-account principal written to the identity file.
-    roles:
+    roles : tuple[str, ...]
         Roles granted to the bootstrap service account.
-    bearer_token:
+    bearer_token : str
         One-time bearer token returned to the operator. It is never written to
         disk by the bootstrap routine.
-    token_sha256:
+    token_sha256 : str
         SHA-256 digest persisted in the identity file.
-    expires_at_utc:
+    expires_at_utc : str | None
         Optional UTC expiry timestamp written to the identity file.
-    file_permissions_hardened:
+    file_permissions_hardened : bool
         Whether the routine successfully applied owner-only file permissions on
         platforms that expose POSIX file modes.
-    parent_directory_created:
+    parent_directory_created : bool
         Whether the routine created the identity file parent directory.
     """
 
@@ -95,22 +95,22 @@ def bootstrap_studio_admin_identity(
 
     Parameters
     ----------
-    identity_file_path:
+    identity_file_path : Path
         Destination for the JSON identity file consumed by
         ``SC_NEUROCORE_STUDIO_IDENTITY_FILE``.
-    principal_id:
+    principal_id : str, default=DEFAULT_STUDIO_ADMIN_PRINCIPAL_ID
         Stable service-account principal recorded in audit rows.
-    roles:
+    roles : Sequence[str], default=DEFAULT_STUDIO_ADMIN_ROLES
         Non-empty role set granted to the service account.
-    token_bytes:
+    token_bytes : int, default=MIN_BOOTSTRAP_TOKEN_BYTES
         Entropy bytes requested from ``token_factory``. Values below
         ``MIN_BOOTSTRAP_TOKEN_BYTES`` are rejected.
-    expires_at_utc:
+    expires_at_utc : str | None, default=None
         Optional ISO-8601 timestamp. Values are normalised to UTC with a ``Z``
         suffix before being written.
-    overwrite:
+    overwrite : bool, default=False
         Whether an existing identity file may be replaced atomically.
-    token_factory:
+    token_factory : Callable[[int], str], default=secrets.token_urlsafe
         Token generator hook. Production callers use ``secrets.token_urlsafe``;
         tests may inject a deterministic generator.
 
@@ -125,8 +125,10 @@ def bootstrap_studio_admin_identity(
         If the destination exists and ``overwrite`` is false.
     ValueError
         If identity metadata is malformed.
-    OSError
-        If the destination cannot be written.
+
+    Notes
+    -----
+    A called function raises ``OSError`` if the destination cannot be written.
     """
     destination = identity_file_path.expanduser()
     if destination.exists() and not overwrite:

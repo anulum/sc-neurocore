@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — bounded storage wire framing
@@ -84,12 +84,17 @@ def read_frame(channel: socket.socket, *, max_bytes: int, deadline: float) -> by
     ------
     ValueError
         Invalid arguments or an empty/oversized declared payload.
-    TimeoutError
-        The absolute deadline expires.
-    EOFError
-        The peer closes before the complete frame arrives.
-    OSError
-        Socket transfer fails. Transfer failures close the connection.
+    BaseException
+        On any other failure, after the channel was closed.
+
+    Notes
+    -----
+    A called function raises ``TimeoutError``: the absolute deadline expires.
+
+    A called function raises ``EOFError``: the peer closes before the complete frame arrives.
+
+    A called function raises ``OSError``: socket transfer fails. Transfer failures close the
+    connection.
     """
     _validate(channel, max_bytes, deadline)
     previous = channel.gettimeout()
@@ -124,15 +129,19 @@ def write_frame(channel: socket.socket, payload: bytes, *, max_bytes: int, deadl
     ------
     ValueError
         Arguments or payload type/size are invalid; no transfer is attempted.
-    TimeoutError
-        The total transfer deadline expires, including sender backpressure.
-    OSError
-        Socket transfer fails. Transfer failures close the connection.
+    BaseException
+        On any other failure, after the channel was closed.
 
     Notes
     -----
     Header and body use separate sends to avoid a combined payload allocation.
     Success restores the caller's timeout. Failure never retries a mutation.
+
+    A called function raises ``TimeoutError``: the total transfer deadline expires, including sender
+    backpressure.
+
+    A called function raises ``OSError``: socket transfer fails. Transfer failures close the
+    connection.
     """
     _validate(channel, max_bytes, deadline)
     if not isinstance(payload, bytes) or not 0 < len(payload) <= max_bytes:

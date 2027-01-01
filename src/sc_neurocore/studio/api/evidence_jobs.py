@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Evidence bundle process ingress
@@ -91,9 +91,9 @@ class EvidenceSeedInputs(Mapping[str, bytes]):
 
     Parameters
     ----------
-    records : sequence of StudioJobRecord
+    records : Sequence[StudioJobRecord]
         Captured records whose ordered artifacts define deterministic seed names.
-    reader : callable
+    reader : StudioArtifactReader
         Trusted API-side artifact reader. Each lookup verifies returned metadata,
         size and digest; construction does not read payloads or write files.
     """
@@ -127,14 +127,17 @@ class EvidenceSeedInputs(Mapping[str, bytes]):
 
         Raises
         ------
-        KeyError
-            The seed name is unknown.
         ValueError
             Reader metadata or bytes disagree with the captured declaration.
-        StudioJobArtifactUnavailable
-            The source reader cannot supply an intact declared artifact.
-        OSError
-            Reading the source file fails.
+
+        Notes
+        -----
+        A called function raises ``KeyError``: the seed name is unknown.
+
+        A called function raises ``StudioJobArtifactUnavailable``: the source reader cannot supply
+        an intact declared artefact.
+
+        A called function raises ``OSError``: reading the source file fails.
         """
         job_id, artifact = self._entries[name]
         result = self._reader(job_id, artifact.relative_path)
@@ -170,14 +173,16 @@ def prepare_evidence_process_payload(
     dict[str, object]
         Validated JSON-compatible envelope for the named process task.
 
-    Raises
-    ------
-    EvidenceInputLimitExceeded
-        Aggregate metadata and declared binary bytes exceed the configured cap.
-    EvidenceRecordRefused
-        A supplied record cannot go into a bundle, or records contradict each other.
-    ValueError
-        The limit, JSON input envelope or declared sizes are invalid.
+    Notes
+    -----
+    A called function raises ``EvidenceInputLimitExceeded``: aggregate metadata and declared binary
+    bytes exceed the configured cap.
+
+    A called function raises ``EvidenceRecordRefused``: a supplied record cannot go into a bundle,
+    or records contradict each other.
+
+    A called function raises ``ValueError``: the limit, JSON input envelope or declared sizes are
+    invalid.
     """
     limit = validate_evidence_input_limit(max_input_bytes)
     payload: dict[str, object] = {
@@ -213,8 +218,10 @@ def execute_evidence_bundle_task(
     EvidenceRefusal
         The evidence of a selected job is damaged or contradicts a supplied record.
         The supplied records alone have been checked before the job was admitted.
-    ValueError
-        Envelope, record, byte budget or seed integrity fails.
+
+    Notes
+    -----
+    A called function raises ``ValueError``: Envelope, record, byte budget or seed integrity fails.
     """
     envelope = _Envelope.model_validate(dict(payload))
     limit = validate_evidence_input_limit(envelope.max_input_bytes)

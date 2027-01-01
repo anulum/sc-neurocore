@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Quarantine archive process adapters
@@ -43,7 +43,7 @@ def execute_quarantine_archive_task(
     ----------
     context : StudioJobContext
         Registered worker's bounded artefact context.
-    payload : mapping
+    payload : Mapping[str, object]
         Exactly ``quarantine_export`` containing the path-free JSON export.
         No audit sink, ledger path, clock override or callable is accepted.
 
@@ -53,10 +53,10 @@ def execute_quarantine_archive_task(
         Existing archive receipt, manifest and summary. Artefact bytes and
         digests are produced by the original writer in this job's directory.
 
-    Raises
-    ------
-    ValueError
-        Envelope, export schema or artefact byte limits are invalid.
+    Notes
+    -----
+    A called function raises ``ValueError``: Envelope, export schema or artefact byte limits are
+    invalid.
     """
     request = _ArchiveRequest.model_validate(dict(payload))
     return dict(
@@ -75,7 +75,7 @@ def execute_quarantine_restore_task(
     ----------
     context : StudioJobContext
         Registered worker's bounded artefact context.
-    payload : mapping
+    payload : Mapping[str, object]
         Exactly ``archive`` and ``manifest``; the latter may be null. The
         existing writer revalidates their schema and digest relationship.
 
@@ -84,10 +84,10 @@ def execute_quarantine_restore_task(
     dict[str, object]
         Existing restore receipt naming generated JSONL and manifest artefacts.
 
-    Raises
-    ------
-    ValueError
-        Envelope or archive/manifest validation fails, or artefacts exceed limits.
+    Notes
+    -----
+    A called function raises ``ValueError``: envelope or archive/manifest validation fails, or
+    artefacts exceed limits.
     """
     request = _RestoreRequest.model_validate(dict(payload))
     return dict(

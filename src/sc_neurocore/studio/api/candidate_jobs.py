@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Requester-owned candidate job admission and recovery routes
@@ -60,7 +60,8 @@ def submit_candidate_job(
         Existing job, settings and policy collaborators.
     body : CandidateRequest
         Complete scientific request, validated before capacity allocation.
-    operation : {"simulate", "review"}
+    operation : CandidateOperation
+        One of "simulate", "review".
         Registered candidate task selected by the route.
     request : Request
         Policy-authenticated principal and middleware request trace.
@@ -75,6 +76,8 @@ def submit_candidate_job(
     HTTPException
         Located 422 for an invalid candidate, 422 for byte admission, or 503
         when the existing manager refuses capacity or process admission.
+    StudioJobQueueFull
+        If no job can wait any more.
     """
     try:
         admitted = prepare_candidate_job(

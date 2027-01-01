@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio QCFS conversion training route
@@ -42,18 +42,18 @@ class ConversionOutcome:
 
     Attributes
     ----------
-    model : torch.nn.Module
+    model : Any
         The trained QCFS source network.
     architecture : str
         Layer sizes, input to output.
-    model_info : dict
+    model_info : dict[str, Any]
         Parameter counts and cell summary of the source.
-    observed : dict
+    observed : dict[str, float]
         Unrounded terminal metrics; the job rounds them for publication and
         judges a preregistered criterion on them as they are.
-    report : dict
+    report : dict[str, Any]
         The sealed conversion loss report.
-    target_report : dict or None
+    target_report : dict[str, Any] | None, default=None
         The sealed target calibration, when a target profile was named.
     """
 
@@ -68,10 +68,10 @@ class ConversionOutcome:
 def _evaluate(model: Any, loader: Any, device: Any) -> tuple[float, float, Any, Any]:
     """Return source loss and accuracy on a loader, with the samples it served.
 
-    Raises
-    ------
-    TrainingRefusal
-        The loader served no samples, so there is nothing to judge a conversion on.
+    Notes
+    -----
+    A called function raises ``TrainingRefusal``: the loader served no samples, so there is nothing
+    to judge a conversion on.
     """
     import torch
 

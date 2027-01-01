@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Static candidate quantity dimensions and scales
@@ -37,16 +37,16 @@ class CandidateUnitRefused(AuthoredRefusal):
 class Unit:
     """Base dimensions, numeric scale and an optional static dimensionless value.
 
-    Parameters
+    Attributes
     ----------
-    dimensions : tuple of pairs
+    dimensions : tuple[tuple[str, Fraction], ...], default=()
         Sorted base-dimension names and rational powers, omitting zero powers.
-    scale : float
+    scale : float, default=1.0
         Positive multiplier from the declared unit to its base units.
-    constant : fractions.Fraction, optional
+    constant : Fraction | None, default=None
         Known dimensionless literal or immutable parameter value. State and
         input samples never receive a constant, even when initially zero.
-    literal : bool
+    literal : bool, default=False
         Whether the constant comes solely from numeric literals. Only a
         literal zero, rather than a named zero parameter, is an additive
         identity that may take the other operand's physical unit.
@@ -67,7 +67,7 @@ class Unit:
 
         Parameters
         ----------
-        exponent : fractions.Fraction
+        exponent : Fraction
             Power established without evaluating state or input expressions.
 
         Returns
@@ -96,11 +96,11 @@ class Unit:
 class UnitSequence:
     """An authored sequence or a unit-wise array-function result.
 
-    Parameters
+    Attributes
     ----------
-    items : tuple
+    items : tuple[UnitValue, ...]
         Unit descriptions of all elements, including unselected elements.
-    array : bool
+    array : bool, default=False
         Whether an array function produced this value. Plain Python sequences
         retain the runtime's refusal of numeric sequence arithmetic.
     """
@@ -201,8 +201,10 @@ def coherent(first: Unit, second: Unit) -> Unit:
 
     Parameters
     ----------
-    first, second : Unit
-        Quantities joined by addition, comparison, a branch or an assignment.
+    first : Unit
+        First quantity of an addition, a comparison, a branch or an assignment.
+    second : Unit
+        Second quantity of it.
 
     Returns
     -------
@@ -241,10 +243,10 @@ def dimensionless(value: Unit) -> None:
     None
         No unit or numeric value is changed.
 
-    Raises
-    ------
-    CandidateUnitRefused
-        The argument is physical or uses a scale such as percent or degrees.
+    Notes
+    -----
+    A called function raises ``CandidateUnitRefused``: the argument is physical or uses a scale such
+    as percent or degrees.
     """
     coherent(value, Unit())
 
@@ -254,9 +256,11 @@ def product(first: Unit, second: Unit, *, divide: bool = False) -> Unit:
 
     Parameters
     ----------
-    first, second : Unit
-        Inferred scalar operands.
-    divide : bool
+    first : Unit
+        First inferred factor.
+    second : Unit
+        Second inferred factor.
+    divide : bool, default=False
         Subtract the second operand's powers and divide its scale when true.
 
     Returns

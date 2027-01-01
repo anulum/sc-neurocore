@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio raw trace custody and display projection
@@ -42,11 +42,11 @@ ProjectionMethod = Literal["identity", "bucket-extrema"]
 class DisplayProjection:
     """The sample-index set of the viewport projection.
 
-    Parameters
+    Attributes
     ----------
-    sample_index : numpy.ndarray
+    sample_index : np.ndarray[Any, Any]
         Sorted raw step indices the projection shows.
-    method : {"identity", "bucket-extrema"}
+    method : ProjectionMethod
         ``identity`` when the run fits the point budget, otherwise per-bucket
         extrema of every series on a shared index set.
     bucket_count : int
@@ -78,10 +78,10 @@ def display_sample_indices(
     ----------
     n_steps : int
         Number of raw steps.
-    series : sequence of numpy.ndarray
+    series : Sequence[np.ndarray[Any, Any]]
         Every scalar trace whose extrema must survive (states and drive), each
         of length ``n_steps`` and finite.
-    max_points : int
+    max_points : int, default=MAX_PLOT_POINTS
         Hard upper bound on the number of display points.
 
     Returns
@@ -98,6 +98,8 @@ def display_sample_indices(
         When ``n_steps`` is not positive, ``max_points < 2`` or a series has
         the wrong length, contains non-finite values, or the point budget
         cannot guarantee the endpoints and every series' extrema.
+    AssertionError
+        If more indices were chosen than the limit allows.
     """
     if n_steps < 1:
         raise ValueError("n_steps must be positive")
@@ -179,25 +181,27 @@ def raw_block(
 
     Parameters
     ----------
-    dt, n_steps : float, int
-        Step and number of executed steps.
-    scalar_traces : mapping
+    dt : float
+        Time step.
+    n_steps : int
+        Number of steps that were executed.
+    scalar_traces : Mapping[str, np.ndarray[Any, Any]]
         Per-step float64 arrays of length ``n_steps`` for every scalar state.
-    vector_traces : mapping
+    vector_traces : Mapping[str, np.ndarray[Any, Any]]
         Per-step arrays of shape ``(n_steps, *shape)`` for vector states that
         fit the element budget.
-    vector_omitted : sequence of str
+    vector_omitted : Sequence[str]
         Vector states recorded in snapshots only.
-    drive : numpy.ndarray
+    drive : np.ndarray[Any, Any]
         The injected drive sample of every step.
-    spikes : sequence of int
+    spikes : Sequence[int]
         Raw step indices at which the model reported a spike.
-    element_budget : int
+    element_budget : int, default=RAW_ELEMENT_BUDGET
         Raw element budget the block was built against.
 
     Returns
     -------
-    dict
+    dict[str, object]
         ``included`` is ``False`` only when the scalar traces alone exceed the
         budget; nothing is shortened silently, the reason is stated instead.
     """

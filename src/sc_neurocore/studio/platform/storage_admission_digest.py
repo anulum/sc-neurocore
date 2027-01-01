@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — storage admission content digest
@@ -98,19 +98,31 @@ def derive_storage_admission_replay(
         UTF-8 process object bounded by metadata plus the event custody ceiling.
         Large event declarations are validated and represented by their complete
         SHA and byte reference in the canonical replay identity.
-    seed_inputs : mapping of str to bytes or ReceivedStorageSeedFile
+    seed_inputs : Mapping[str, bytes | ReceivedStorageSeedFile]
         Actual received seed bytes or private staged files. Staged files are
         rehashed in bounded chunks; their declared digests are not trusted.
-    execution_timeout_seconds, queue_wait_seconds : float or None
+    execution_timeout_seconds : float
         Worker deadline and distinct admission queue deadline.
-    admission, training_config : mapping or None
+    queue_wait_seconds : float | None
+        Worker deadline and distinct admission queue deadline.
+    admission : Mapping[str, object] | None
         Existing job admission and validated training snapshot controls.
-    experiment_sha256 : str or None
+    training_config : Mapping[str, object] | None
+        Existing job admission and validated training snapshot controls.
+    experiment_sha256 : str | None
         Effective experiment digest, when one exists.
-    max_metadata_bytes, max_seed_bytes, max_seed_entries : int
-        Explicit service limits for small canonical controls and received seeds.
-        Previously admitted inline event controls retain their legacy digest;
-        large declarations use the separately bounded event content identity.
+    max_metadata_bytes : int
+        Explicit service limits for small canonical controls and received seeds. Previously admitted
+        inline event controls retain their legacy digest; large declarations use the separately
+        bounded event content identity.
+    max_seed_bytes : int
+        Explicit service limits for small canonical controls and received seeds. Previously admitted
+        inline event controls retain their legacy digest; large declarations use the separately
+        bounded event content identity.
+    max_seed_entries : int
+        Explicit service limits for small canonical controls and received seeds. Previously admitted
+        inline event controls retain their legacy digest; large declarations use the separately
+        bounded event content identity.
 
     Returns
     -------

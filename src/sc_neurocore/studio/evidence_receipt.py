@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio evidence receipts
@@ -71,7 +71,7 @@ class EvidenceDependency:
 
     Attributes
     ----------
-    lane : str
+    lane : StudioEvidenceClassification
         Evidence class of the input, such as ``simulation``.
     key : str
         Scope field that identifies the input, such as ``experiment_sha256``.
@@ -98,21 +98,21 @@ class EvidenceReceipt:
         Content address ``<lane>.<first 32 characters of the seal>``. It names
         the sealed artefact, so the same artefact exported from any session
         carries the same identifier; the run behind it is named by ``scope``.
-    lane : str
+    lane : StudioEvidenceClassification
         Controlled evidence class.
-    status : str
+    status : StudioEvidenceStatus
         Terminal status of the action that produced the subject.
-    binding : str
+    binding : EvidenceBinding
         Whether the receipt attests production or only export; see
         :data:`EvidenceBinding`.
     seal_algorithm : str
         Digest algorithm of ``seal_sha256``.
     seal_sha256 : str
         Cross-runtime seal of the subject without its receipt.
-    scope : mapping of str to str
+    scope : Mapping[str, str]
         Identity the subject was produced under — model class, descriptor and
         schema digests, numerical profile, experiment digest.
-    depends_on : tuple of EvidenceDependency
+    depends_on : tuple[EvidenceDependency, ...]
         Inputs this evidence rests on.
     produced_at_utc : str
         Second-precision UTC timestamp, ``Z``-suffixed.
@@ -149,12 +149,12 @@ def subject_of(payload: Mapping[str, object]) -> dict[str, object]:
 
     Parameters
     ----------
-    payload : mapping
+    payload : Mapping[str, object]
         A payload that may already carry a receipt.
 
     Returns
     -------
-    dict
+    dict[str, object]
         The payload without :data:`EVIDENCE_RECEIPT_KEY`.
     """
     return {key: value for key, value in payload.items() if key != EVIDENCE_RECEIPT_KEY}
@@ -174,7 +174,7 @@ def build_evidence_receipt(
 
     Parameters
     ----------
-    payload : mapping
+    payload : Mapping[str, object]
         The evidence payload. Any receipt already present is excluded from the
         seal, so re-sealing an exported payload reproduces the same receipt.
     lane : str
@@ -183,9 +183,9 @@ def build_evidence_receipt(
         Terminal status of the producing action.
     binding : str
         ``produced`` or ``exported``; see :data:`EvidenceBinding`.
-    scope : mapping of str to str
+    scope : Mapping[str, str]
         Identity fields the subject was produced under.
-    depends_on : sequence of EvidenceDependency
+    depends_on : Sequence[EvidenceDependency], default=()
         Inputs this evidence rests on.
     produced_at_utc : str
         Second-precision UTC timestamp, ``Z``-suffixed.
@@ -195,12 +195,12 @@ def build_evidence_receipt(
     EvidenceReceipt
         The receipt for this payload.
 
-    Raises
-    ------
-    EvidenceReceiptError
-        If the lane, status or timestamp is not valid.
-    EvidenceSealError
-        If the payload cannot be sealed identically in both runtimes.
+    Notes
+    -----
+    A called function raises ``EvidenceReceiptError`` if the lane, status or timestamp is not valid.
+
+    A called function raises ``EvidenceSealError`` if the payload cannot be sealed identically in
+    both runtimes.
     """
     validated_lane = validate_lane(lane)
     validated_status = validate_status(status)
@@ -234,7 +234,7 @@ def attach_evidence_receipt(
 
     Parameters
     ----------
-    payload : mapping
+    payload : Mapping[str, object]
         The evidence payload.
     lane : str
         Controlled evidence class.
@@ -242,16 +242,16 @@ def attach_evidence_receipt(
         Terminal status of the producing action.
     binding : str
         ``produced`` or ``exported``; see :data:`EvidenceBinding`.
-    scope : mapping of str to str
+    scope : Mapping[str, str]
         Identity fields the subject was produced under.
-    depends_on : sequence of EvidenceDependency
+    depends_on : Sequence[EvidenceDependency], default=()
         Inputs this evidence rests on.
-    now : datetime, optional
+    now : datetime | None, default=None
         Production time; the current UTC time when omitted.
 
     Returns
     -------
-    dict
+    dict[str, object]
         A new payload carrying :data:`EVIDENCE_RECEIPT_KEY`.
     """
     receipt = build_evidence_receipt(
@@ -273,12 +273,12 @@ def read_evidence_receipt(payload: Mapping[str, object]) -> EvidenceReceipt | No
 
     Parameters
     ----------
-    payload : mapping
+    payload : Mapping[str, object]
         A payload that may carry a receipt.
 
     Returns
     -------
-    EvidenceReceipt or None
+    EvidenceReceipt | None
         The parsed receipt, or ``None`` for a payload written before receipts
         existed.
 
@@ -328,7 +328,7 @@ def utc_timestamp(now: datetime | None = None) -> str:
 
     Parameters
     ----------
-    now : datetime, optional
+    now : datetime | None, default=None
         Moment to render; the current UTC time when omitted.
 
     Returns

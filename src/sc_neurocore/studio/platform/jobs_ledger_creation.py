@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio job creation
@@ -62,26 +62,30 @@ def create_job(
         The ledger to write to.
     job_id : str
         Generated identifier for the new job.
-    kind, actor, workspace : str
-        What is running, for whom, and in which workspace. Actor and workspace
-        scope every later read.
-    request_id : str, optional
+    kind : str
+        What is running.
+    actor : str
+        For whom it runs; every later read is limited to this actor.
+    workspace : str
+        Workspace in which it runs; every later read is limited to it.
+    request_id : str | None
         The caller's request correlation id.
-    idempotency_key : str, optional
+    idempotency_key : str | None
         When given, a second submission with the same key by the same actor and
         workspace returns the first job instead of starting another.
-    experiment_sha256 : str, optional
+    experiment_sha256 : str | None
         Digest of the effective experiment this job runs, when it has one.
-    admission : mapping, optional
+    admission : Mapping[str, Any] | None
         The admission decision recorded with the job.
-    training_config : mapping, optional
-        Canonical, bounded training configuration stored with admission.
-    execution_model : {"thread", "process"}
+    execution_model : StudioJobExecutionModel
+        One of "thread", "process".
         How the job is supervised.
-    connection : sqlite3.Connection, optional
+    training_config : Mapping[str, object] | None, default=None
+        Canonical, bounded training configuration stored with admission.
+    connection : sqlite3.Connection | None, default=None
         This ledger's already active transaction, used by shared admission to
         commit reservation and job together. Other connections are rejected.
-    lease_owner : str, optional
+    lease_owner : str | None, default=None
         Process generation verified by the storage service for a delegated
         admission. The ordinary in-process path uses this ledger's supervisor.
 
@@ -89,6 +93,12 @@ def create_job(
     -------
     StudioJobSubmission
         The stored record and whether it was already there.
+
+    Raises
+    ------
+    ValueError
+        If the connection has no active transaction of this ledger, the owner of the lease is empty,
+        or a job that trains nothing has training settings.
     """
     training_config_json: str | None = None
     training_event_data: str | None = None

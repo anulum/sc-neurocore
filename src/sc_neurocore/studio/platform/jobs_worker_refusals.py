@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Worker job refusal codes
@@ -176,10 +176,15 @@ _CODES = {message: code for code, message in _MESSAGES.items()}
 
 
 class SpikeLogWireRefused(StudioJobRefused):
-    """Signal a wire-reader refusal with its observed bounded byte position."""
+    """Signal a wire-reader refusal with its observed bounded byte position.
+
+    Parameters
+    ----------
+    offset : int
+        Position in the bytes at which reading stopped.
+    """
 
     def __init__(self, offset: int) -> None:
-        """Retain the position from the native wire cursor."""
         super().__init__(SPIKE_LOG_WIRE_FAILED)
         self.offset = offset
 
@@ -214,7 +219,7 @@ def worker_refusal_code(error: BaseException) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         Finite refusal code, or no code for an unmarked or cross-domain fault.
     """
     if isinstance(error, WorkerStartLate):
@@ -234,7 +239,7 @@ def worker_job_error(payload: dict[object, object], *, diagnostic: str) -> Studi
 
     Parameters
     ----------
-    payload : dict
+    payload : dict[object, object]
         Untrusted worker fields. Only the expected schema and a known code select
         source-owned wording; their presence does not prove the incident.
     diagnostic : str

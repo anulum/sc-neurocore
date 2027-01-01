@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Event training input contracts
@@ -30,14 +30,16 @@ class EventTrainingContract:
 
     Attributes
     ----------
-    manifest:
+    manifest : EventDatasetManifest
         Every dataset file, sample, label, group and publisher declaration.
-    split:
+    split : SplitPlan
         Complete partition of one published source split by whole groups.
-    encoder:
+    encoder : EventBinning
         Explicit event window, channel layout and late-event semantics.
-    train_split, evaluation_split:
-        Distinct non-empty parts of the plan used for optimisation and scoring.
+    train_split : str
+        Part of the plan that is trained on, not empty.
+    evaluation_split : str
+        Part of the plan that is scored, not empty and another one.
     """
 
     manifest: EventDatasetManifest
@@ -98,11 +100,11 @@ def resolve_event_training_contract(
 
     Parameters
     ----------
-    payload:
+    payload : object
         Portable manifest, split, encoder and selected part names.
-    dataset:
+    dataset : str
         Dataset requested by the training configuration.
-    timesteps:
+    timesteps : int
         Training window; must equal the declared encoder window.
 
     Returns
@@ -113,9 +115,14 @@ def resolve_event_training_contract(
 
     Raises
     ------
-    ValueError
-        If the declaration, groups, geometry, polarity, time window or
-        selected optimisation/evaluation parts cannot be honoured.
+    TrainingRefusal
+        If the declaration has other fields than the contract, does not belong to the dataset, its
+        split or its encoder, or does not fit the training settings.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if the declaration, groups, geometry, polarity, time
+    window or selected optimisation/evaluation parts cannot be honoured.
     """
     fields = {
         "schema",

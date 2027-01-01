@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded authored equation compiler tasks
@@ -55,9 +55,13 @@ class EquationIRFailure(BaseModel):
 
     Attributes
     ----------
-    stage, code, message : str
-        Authored compiler boundary, stable reason and caller-facing explanation.
-    status_code : int
+    stage : IRStage
+        Where the compiler stopped.
+    code : IRRefusalCode
+        Stable name of the reason.
+    message : str
+        Explanation for the caller.
+    status_code : Literal[422, 503]
         Input refusal or unavailable dependency; never a success status.
     """
 
@@ -81,7 +85,7 @@ class EquationIRWorkerSuccess(BaseModel):
 
     Attributes
     ----------
-    accepted : bool
+    accepted : Literal[True]
         Always true for this envelope.
     result : EquationIRResult
         Validated graph and compiler evidence.
@@ -100,7 +104,7 @@ class EquationIRWorkerRefusal(BaseModel):
 
     Attributes
     ----------
-    accepted : bool
+    accepted : Literal[False]
         Always false for this envelope.
     result : None
         A refused operation has no compiler graph result.
@@ -176,15 +180,20 @@ def run_equation_ir_process_task(
     ----------
     context : StudioJobContext
         Admitted worker sandbox and artifact writer.
-    payload : Mapping of str to object
+    payload : Mapping[str, object]
         Discriminated operation and versioned request from the public caller.
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Successful graph result or controlled refusal. A completed worker is not
         necessarily a successful compilation; accepted and evidence status carry
         the compiler outcome separately from the job transport status.
+
+    Raises
+    ------
+    EquationIRRefusal
+        If the request is invalid.
 
     Notes
     -----

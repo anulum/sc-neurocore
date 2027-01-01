@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Live weight attach into a running training job
@@ -35,18 +35,18 @@ def poll_live_attach(
     ----------
     context : StudioJobContext
         Running job whose control channel is polled.
-    model : torch.nn.Module
+    model : Any
         The model being trained.
     epoch : int
         Epoch boundary at which the command is considered.
     job_id : str
         The running job, recorded in the attach evidence.
-    emit : callable
+    emit : Emit
         The job's event emitter.
 
     Returns
     -------
-    dict or None
+    dict[str, JsonValue] | None
         The written attach evidence, or None when nothing was attached.
     """
     try:
@@ -74,20 +74,20 @@ def apply_live_attach(
     ----------
     context : StudioJobContext
         Running job holding the control seeds.
-    model : torch.nn.Module
+    model : Any
         The model being trained; loaded strictly.
-    command : mapping
+    command : Mapping[str, object]
         The attach command with its restore plan, fingerprint and seed paths.
     epoch : int
         Epoch boundary at which the attach happens.
     job_id : str
         The running job, recorded in the attach evidence.
-    emit : callable
+    emit : Emit
         The job's event emitter.
 
     Returns
     -------
-    dict or None
+    dict[str, JsonValue] | None
         The written attach evidence, or None when the attach was rejected.
     """
     from sc_neurocore.studio.platform.training_weight_loader import (

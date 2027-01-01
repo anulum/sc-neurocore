@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio training process task
@@ -44,9 +44,9 @@ def run_training_process_task(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Job sandbox used to write path-confined status and evidence artifacts.
-    payload:
+    payload : Mapping[str, object]
         JSON object matching the public ``/api/training/start`` configuration
         contract.
 
@@ -57,9 +57,13 @@ def run_training_process_task(
 
     Raises
     ------
-    ValueError
-        If ``payload`` is not a JSON object suitable for a training
-        configuration.
+    TrainingConfigError
+        If the settings of the job are invalid.
+
+    Notes
+    -----
+    A called function raises ``ValueError`` if ``payload`` is not a JSON object suitable for a
+    training configuration.
     """
     config = _training_config_from_payload(payload)
     try:
@@ -98,9 +102,9 @@ def run_training_attach_process_task(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Job sandbox holding the confined seed inputs and artifact outputs.
-    payload:
+    payload : Mapping[str, object]
         JSON object with ``config`` (the target training configuration),
         ``restore_plan`` (the path-free restore plan), and
         ``architecture_fingerprint``.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — A tutorial notebook that rebuilds a Studio network step by step
@@ -63,7 +63,7 @@ def spike_events_sha256(result: Mapping[str, Any]) -> str:
 
     Parameters
     ----------
-    result:
+    result : Mapping[str, Any]
         A ``studio.network-graph-result.v1`` payload.
 
     Returns
@@ -272,19 +272,18 @@ def network_notebook(spec: GraphSpec) -> dict[str, Any]:
 
     Parameters
     ----------
-    spec:
+    spec : GraphSpec
         A graph resolved by :func:`~sc_neurocore.studio.network_graph_spec.resolve_graph`.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         An nbformat 4 notebook. Its metadata carries the graph digest and the
         sealed spike and connectivity digests of the Studio run.
 
-    Raises
-    ------
-    GraphExecutionFailure
-        When the graph fails while running.
+    Notes
+    -----
+    A called function raises ``GraphExecutionFailure`` when the graph fails while running.
     """
     result = simulate_graph_spec(spec)
     public = result["spec"]

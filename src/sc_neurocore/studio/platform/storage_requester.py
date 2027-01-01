@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — authenticated requester of the current HTTP request
@@ -47,12 +47,19 @@ def delegated(
 
     Parameters
     ----------
-    principal : Principal or None
+    principal : Principal | None
         The gateway-authenticated principal; ``None`` for a public route.
-    method, route : str
-        The HTTP method and route template the gateway authorised.
+    method : str
+        The HTTP method that the gateway authorised.
+    route : str
+        The template of the route that the gateway authorised.
     request_id : str
         The request's trace identifier.
+
+    Yields
+    ------
+    Delegation
+        The delegation, which ends with the block.
     """
     requester = (
         None

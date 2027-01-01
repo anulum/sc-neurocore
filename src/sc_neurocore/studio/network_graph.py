@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Network graph builder for Studio
@@ -134,7 +134,7 @@ def population_model_contract(name: str) -> dict[str, Any] | None:
 
     Returns
     -------
-    dict or None
+    dict[str, Any] | None
         ``None`` when the model is not admissible for a population; otherwise
         ``schema_version``, ``model``, the ``parameters`` a population may
         override with their kind and default, the ``unsupported`` fields with
@@ -183,13 +183,13 @@ def available_models(*, candidates: Iterable[str] | None = None) -> list[str]:
 
     Parameters
     ----------
-    candidates : iterable of str, optional
+    candidates : Iterable[str] | None, default=None
         Limit discovery to exact model names supported by a host. A single
         string names one model. Omit this argument to use the full catalogue.
 
     Returns
     -------
-    list of str
+    list[str]
         Admissible names in catalogue order, independent of input order and
         duplicates. Unknown names do not match.
 
@@ -280,10 +280,9 @@ def simulate_graph(graph: object) -> dict[str, Any]:
         specification, or ``{"success": False, "errors": [...]}`` with every
         validation message on refusal.
 
-    Raises
-    ------
-    GraphExecutionFailure
-        When a resolved graph fails while running.
+    Notes
+    -----
+    A called function raises ``GraphExecutionFailure`` when a resolved graph fails while running.
     """
     issues, spec = analyse_graph(graph)
     if spec is None:
@@ -389,7 +388,7 @@ def envelope_to_graph(nir_data: object, *, notes: list[str] | None = None) -> di
     ----------
     nir_data : object
         The decoded envelope document.
-    notes : list of str, optional
+    notes : list[str] | None, default=None
         Receives one line for every generated id, naming the key it replaces.
 
     Returns
@@ -402,6 +401,8 @@ def envelope_to_graph(nir_data: object, *, notes: list[str] | None = None) -> di
     GraphEnvelopeRefusal
         On a malformed payload, a node type that is not a catalogue model, or
         an assembled graph that does not validate.
+    GraphEnvelopeFormatTypeError
+        If the name of the format is no text.
     """
     if not isinstance(nir_data, Mapping):
         raise GraphEnvelopeRefusal("Network graph payload must be an object")

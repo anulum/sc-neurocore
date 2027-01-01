@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Immutable candidate job request admission
@@ -64,9 +64,10 @@ def prepare_candidate_job(
     ----------
     request : CandidateRequest
         Complete candidate; simulation additionally carries current and steps.
-    operation : {"simulate", "review"}
+    operation : CandidateOperation
+        One of "simulate", "review".
         Selected registered operation, never an import path from the caller.
-    max_request_bytes : int
+    max_request_bytes : int, default=MAX_CANDIDATE_REQUEST_BYTES
         Submission ceiling, further restricted by the configured artifact limit.
 
     Returns
@@ -76,10 +77,13 @@ def prepare_candidate_job(
 
     Raises
     ------
-    CandidateRejected
-        Candidate admission fails with located diagnostics.
     CandidateRunRefused
         Operation, request shape or encoded byte budget is invalid.
+
+    Notes
+    -----
+    A called function raises ``CandidateRejected``: candidate admission fails with located
+    diagnostics.
     """
     if operation not in {"simulate", "review"} or (
         operation == "simulate" and not isinstance(request, CandidateSimulateRequest)

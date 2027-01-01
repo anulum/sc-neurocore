@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — API client for storage authority views
@@ -56,10 +56,9 @@ def query_request(
 ) -> StorageQueryRequest:
     """Build a query with a fresh random request ID.
 
-    Raises
-    ------
-    pydantic.ValidationError
-        A field does not match the wire grammar.
+    Notes
+    -----
+    A called function raises ``pydantic.ValidationError``: a field does not match the wire grammar.
     """
     return StorageQueryRequest(
         schema_version=QUERY_SCHEMA_VERSION,
@@ -88,14 +87,16 @@ def exchange_query(
     ``max_content_bytes``, defaulting to the event custody ceiling plus one
     frame. All frames share the original absolute deadline and peer identity.
 
-    Raises
-    ------
-    PermissionError
-        The peer is not the configured storage identity, or policy denied.
-    ValueError
-        The reply is malformed, answers another request or refused the cursor.
-    TimeoutError, EOFError, OSError
-        The exchange failed; reading again is safe.
+    Notes
+    -----
+    A called function raises ``PermissionError``: the peer is not the configured storage identity,
+    or policy denied.
+
+    A called function raises ``ValueError``: the reply is malformed, answers another request or
+    refused the cursor.
+
+    A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+    reading again is safe.
     """
     with channel:
         write_verified_frame(
@@ -120,7 +121,23 @@ def exchange_query(
 
 
 class QueryReader:
-    """Read whole views through a connection factory and bounded exchanges."""
+    """Read whole views through a connection factory and bounded exchanges.
+
+    Parameters
+    ----------
+    connect : Callable[[], socket.socket]
+        Opens a connection to the storage service.
+    workspace : str
+        The configured workspace.
+    storage_uid : int
+        Configured identity of the storage service.
+    max_bytes : int
+        Largest frame in bytes.
+    timeout_seconds : float
+        Largest duration in seconds.
+    max_content_bytes : int | None, default=None
+        Largest complete record in bytes; the limit of event custody and one frame without it.
+    """
 
     def __init__(
         self,
@@ -132,7 +149,6 @@ class QueryReader:
         timeout_seconds: float,
         max_content_bytes: int | None = None,
     ) -> None:
-        """Keep the trusted endpoint settings; nothing is sent yet."""
         self._connect = connect
         self._workspace = workspace
         self._storage_uid = storage_uid
@@ -166,11 +182,11 @@ class QueryReader:
 
         Parameters
         ----------
-        requester : StorageRequester or None
+        requester : StorageRequester | None
             Authenticated principal delegated by the verified API.
-        candidate_only : bool
+        candidate_only : bool, default=False
             Select only this actor's candidate summaries under their own policy.
-        graph_only : bool
+        graph_only : bool, default=False
             Select only this actor's graph summaries. The two scoped families
             cannot both be selected. Leaving both false retains the existing
             administrator records view and its policy.
@@ -214,10 +230,10 @@ class QueryReader:
     def status(self, requester: StorageRequester | None) -> StatusSummary:
         """Return the authority's aggregate summary for the workspace.
 
-        Raises
-        ------
-        pydantic.ValidationError
-            The summary does not have the authority's exact shape.
+        Notes
+        -----
+        A called function raises ``pydantic.ValidationError``: the summary does not have the
+        authority's exact shape.
         """
         summary = self._query("status", requester, limit=1, after=None).summary
         return StatusSummary.model_validate(summary, strict=True)

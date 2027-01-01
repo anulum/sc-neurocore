@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Validation and analysis of an imported voltage trace
@@ -54,13 +54,13 @@ def import_voltage_trace(data: Mapping[str, object]) -> dict[str, Any]:
 
     Parameters
     ----------
-    data:
+    data : Mapping[str, object]
         Voltage samples, optional millisecond timestamps, and the fallback
         millisecond spacing for a trace without timestamps.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Time, voltage, threshold crossings and descriptive statistics.
 
     Raises

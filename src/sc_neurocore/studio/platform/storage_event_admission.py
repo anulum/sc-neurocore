@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded event contract admission transport
@@ -48,12 +48,14 @@ def compact_event_admission(
 
     Parameters
     ----------
-    payload, training_config : dict or None
-        Full process payload and the corresponding training snapshot.
+    payload : dict[str, object]
+        The whole payload of the process.
+    training_config : dict[str, object] | None
+        The training snapshot that belongs to it.
 
     Returns
     -------
-    tuple
+    tuple[dict[str, object], dict[str, object] | None, bytes | None]
         Small payload, small snapshot and canonical event bytes, when present.
 
     Raises
@@ -93,8 +95,13 @@ def encode_event_admission(
 
     Returns
     -------
-    tuple
+    tuple[bytes, bytes | None]
         Exact metadata frame and optional canonical event content.
+
+    Raises
+    ------
+    ValueError
+        If the metadata is larger than the limit.
     """
     payload, config, events = compact_event_admission(request.payload, request.training_config)
     if events is None:
@@ -146,8 +153,13 @@ def decode_event_admission(
 
     Returns
     -------
-    tuple
+    tuple[StorageNamedAdmissionRequest, EventAdmissionEnvelope | None]
         Small request and optional bounded event transfer declaration.
+
+    Raises
+    ------
+    ValueError
+        If the metadata is larger than the limit.
     """
     if not 0 < len(metadata) <= max_metadata_bytes:
         raise ValueError("storage admission metadata exceeds byte limit")
@@ -172,7 +184,7 @@ def send_event_admission_content(
     ----------
     channel : socket.socket
         Exclusively owned authority connection.
-    content : bytes, optional
+    content : bytes | None
         Canonical declaration returned by the admission encoder.
     expected_uid : int
         Configured storage identity.
@@ -209,7 +221,7 @@ def receive_event_admission_content(
         Authorized API connection.
     request : StorageNamedAdmissionRequest
         Small request decoded from its first frame.
-    envelope : EventAdmissionEnvelope, optional
+    envelope : EventAdmissionEnvelope | None
         Typed declaration bounded by the existing 64 MiB event custody limit.
     expected_uid : int
         Configured API identity.

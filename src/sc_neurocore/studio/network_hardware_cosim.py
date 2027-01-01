@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio network RTL run beside its bit-true model and the Studio run
@@ -128,17 +128,24 @@ def cosimulate(
 
     Parameters
     ----------
-    lowered:
+    lowered : LoweredNetwork
         The lowering of ``graph``.
-    graph:
+    graph : object
         The Studio graph the lowering came from; the Studio's run uses it.
-    workdir:
+    workdir : Path
         An empty directory the sources, executables and outputs are written to.
-    steps:
+    steps : int | None, default=None
         Steps to run; the graph's own step count when omitted.
-    compiled:
+    timeout_seconds : float, default=300.0
+        Time limit of each external tool.
+    compiled : NetworkCompilationResult | None, default=None
         The lowering already compiled by :func:`compile_lowered`; compiled here
         when omitted.
+
+    Returns
+    -------
+    NetworkCosim
+        The spikes of the three runs.
 
     Raises
     ------

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded storage view response content
@@ -46,7 +46,7 @@ def view_content_limit(frame_max_bytes: int, maximum: int | None = None) -> int:
     ----------
     frame_max_bytes : int
         Positive uint32 per-frame ceiling.
-    maximum : int, optional
+    maximum : int | None, default=None
         Trusted operator content ceiling; defaults to the existing event custody
         ceiling plus one frame of controls, within uint32.
 
@@ -88,9 +88,9 @@ def send_view_content(
         Peer-verified connection whose read policy already allowed the response.
     content : bytes
         Complete serialized inner record or query response.
-    content_schema : str
+    content_schema : ViewSchema
         Inner response grammar, bound again by the receiver.
-    request_id : str, optional
+    request_id : str | None
         Correlation from the original read request.
     expected_uid : int
         Configured API peer identity.
@@ -98,7 +98,7 @@ def send_view_content(
         Unchanged individual frame ceiling.
     deadline : float
         Absolute deadline shared by every response frame.
-    max_content_bytes : int, optional
+    max_content_bytes : int | None, default=None
         Independent trusted total response ceiling.
 
     Raises
@@ -173,9 +173,9 @@ def read_view_content(
     ----------
     channel : socket.socket
         Same exclusively owned authority connection as the original request.
-    content_schema : str
+    content_schema : ViewSchema
         Expected inner grammar; a chunk header cannot select another one.
-    request_id : str, optional
+    request_id : str | None
         Original correlation checked before allocating content.
     expected_uid : int
         Configured storage authority identity, checked on every frame.
@@ -183,7 +183,7 @@ def read_view_content(
         Unchanged positive uint32 frame ceiling.
     deadline : float
         One absolute request/response deadline.
-    max_content_bytes : int, optional
+    max_content_bytes : int | None, default=None
         Independent trusted total response ceiling checked before content receipt.
 
     Returns

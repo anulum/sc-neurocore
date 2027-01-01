@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio synthesis target provenance
@@ -44,17 +44,17 @@ CapacityMap: TypeAlias = Mapping[str, Mapping[str, int]]
 class StudioSynthesisToolProvenance:
     """Version and availability evidence for one synthesis-related tool.
 
-    Parameters
+    Attributes
     ----------
-    key:
+    key : str
         Stable API key for the tool status entry.
-    executable:
+    executable : str
         Command name used by the Studio backend.
-    role:
+    role : str
         Tool role in the synthesis workflow.
-    available:
+    available : bool
         Whether the tool was detected by the backend.
-    version:
+    version : str | None
         First version line returned by the tool, when available.
     """
 
@@ -66,7 +66,6 @@ class StudioSynthesisToolProvenance:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return a path-free public tool provenance payload."""
-
         return {
             "available": self.available,
             "executable": self.executable,
@@ -80,23 +79,23 @@ class StudioSynthesisToolProvenance:
 class StudioSynthesisTargetProvenance:
     """Path-free provenance for one Studio synthesis target.
 
-    Parameters
+    Attributes
     ----------
-    target:
+    target : str
         Studio target identifier.
-    capacity:
+    capacity : dict[str, int]
         Static capacity metadata used for resource utilisation.
-    synthesis_command:
+    synthesis_command : str
         Yosys synthesis command selected for the target.
-    pnr_tool:
+    pnr_tool : str | None
         Place-and-route command for the target, when one is configured.
-    device:
+    device : str | None
         Device selector passed to the PnR tool, when configured.
-    tools:
+    tools : tuple[StudioSynthesisToolProvenance, ...]
         Required tool provenance records for this target.
-    evidence_classification:
+    evidence_classification : StudioEvidenceClassification, default="synthesis"
         Stable evidence lane label for synthesis target provenance.
-    status:
+    status : StudioEvidenceStatus, default="completed"
         Terminal status for this synthesis target provenance object.
     """
 
@@ -118,14 +117,12 @@ class StudioSynthesisTargetProvenance:
         evidence. Otherwise ``"unverified"`` (missing tool, missing version, or
         no required tools), which must not be presented as release-grade.
         """
-
         if self.tools and all(tool.available and bool(tool.version) for tool in self.tools):
             return "tool_backed"
         return "unverified"
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return the public, path-free target provenance payload."""
-
         tools = [tool.to_public_dict() for tool in self.tools]
         return {
             "capacity": cast(dict[str, JsonValue], self.capacity),
@@ -160,13 +157,13 @@ def build_synthesis_target_provenance(
 
     Parameters
     ----------
-    target:
+    target : str
         Studio target identifier.
-    target_config:
+    target_config : TargetConfig
         Target configuration containing synthesis, PnR, and device selectors.
-    capacity:
+    capacity : Mapping[str, int]
         Static target capacity metadata.
-    tool_status:
+    tool_status : ToolStatusMap
         Path-free tool detection payload from ``check_tools``.
 
     Returns
@@ -179,7 +176,6 @@ def build_synthesis_target_provenance(
     ValueError
         If the target configuration lacks a synthesis command.
     """
-
     synthesis_command = target_config.get("synth_cmd")
     if synthesis_command is None:
         raise ValueError(f"Synthesis target '{target}' has no synthesis command.")
@@ -221,11 +217,11 @@ def build_synthesis_target_provenance_matrix(
 
     Parameters
     ----------
-    targets:
+    targets : TargetConfigMap
         Mapping of target identifiers to backend target configuration.
-    capacities:
+    capacities : CapacityMap
         Mapping of target identifiers to static capacity metadata.
-    tool_status:
+    tool_status : ToolStatusMap
         Path-free tool detection payload from ``check_tools``.
 
     Returns
@@ -233,7 +229,6 @@ def build_synthesis_target_provenance_matrix(
     dict[str, JsonValue]
         Matrix payload keyed by target with a stable SHA-256 digest.
     """
-
     provenances = {
         target: build_synthesis_target_provenance(
             target,
@@ -271,7 +266,6 @@ def _tool_provenance(
     tool_status: ToolStatusMap,
 ) -> StudioSynthesisToolProvenance:
     """Build one tool provenance record from path-free tool status."""
-
     status = tool_status.get(key, {})
     return StudioSynthesisToolProvenance(
         key=key,
@@ -284,19 +278,16 @@ def _tool_provenance(
 
 def _pnr_tool_status_key(executable: str) -> str:
     """Return the Studio tool-status key for a PnR executable."""
-
     return executable.replace("-", "_")
 
 
 def _optional_str(value: object) -> str | None:
     """Return a string value or ``None`` for public JSON output."""
-
     return value if isinstance(value, str) else None
 
 
 def _sha256_json(payload: Mapping[str, JsonValue]) -> str:
     """Return a stable SHA-256 digest over canonical JSON."""
-
     encoded = json.dumps(
         payload,
         allow_nan=False,

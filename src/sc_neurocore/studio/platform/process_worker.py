@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio isolated process worker
@@ -37,7 +37,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv:
+    argv : Sequence[str] | None, default=None
         Optional command-line argument sequence. ``None`` reads process
         arguments from ``sys.argv`` through ``argparse``.
 
@@ -47,6 +47,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         ``0`` when the imported task completed and wrote a result; ``1`` when
         the task failed and the result file retains private diagnostics with a
         finite refusal code for the supervisor's public projection.
+
+    Raises
+    ------
+    ValueError
+        If a grant or the limits of the worker are given only in part.
+    RuntimeError
+        If the guard of the worker ended before the task began.
     """
     args = _parse_args(argv)
     result_path = Path(args.result)

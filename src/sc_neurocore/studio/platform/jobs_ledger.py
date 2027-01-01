@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio durable job ledger
@@ -72,16 +72,21 @@ class StudioJobLedger:
 
     Parameters
     ----------
-    root : pathlib.Path
-        The job root. The ledger file is created inside it, beside the per-job
-        sandbox directories it describes.
-    clock : callable, optional
+    root : Path
+        The job root. The ledger file is created inside it, beside the per-job sandbox directories
+        it describes.
+    clock : Callable[[], datetime] | None, default=None
         Returns the current time; defaults to the system UTC clock.
-    supervisor : str, optional
+    supervisor : str | None, default=None
         Identity of the supervisor in this process; defaults to
         :func:`~sc_neurocore.studio.platform.jobs_ledger_supervisor.supervisor_identity`.
-    lease_seconds : float
+    lease_seconds : float, default=DEFAULT_LEASE_SECONDS
         Finite positive seconds a lease stays valid without a heartbeat.
+
+    Raises
+    ------
+    ValueError
+        If the duration of a lease is not positive and finite.
     """
 
     def __init__(

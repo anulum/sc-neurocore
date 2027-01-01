@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — direct-spawn worker launcher
@@ -83,10 +83,14 @@ class WorkerLauncher:
     replies resolve to the same outcome. Between two requests the launcher
     removes the spool of generations that have stopped and that the API holds
     no longer, also those of an earlier launcher.
+
+    Parameters
+    ----------
+    configuration : LauncherConfiguration
+        Settings of the launcher.
     """
 
     def __init__(self, configuration: LauncherConfiguration) -> None:
-        """Retain configuration; nothing is bound or spawned yet."""
         self._config = configuration
         self._records: dict[str, _Generation] = {}
         self._listener: socket.socket | None = None
@@ -123,13 +127,15 @@ class WorkerLauncher:
             The compute identity differs from this process but it is not
             privileged, a privileged launcher finds processes of the compute
             identity it does not own, or the socket parent is unsafe.
-        WorkerInterpreterRefused
-            The configured interpreter cannot import the worker bootstrap as a worker
-            will run it.
-        FileExistsError
-            The endpoint already exists.
-        OSError
-            Subreaper setup, bind or listen fails.
+
+        Notes
+        -----
+        A called function raises ``WorkerInterpreterRefused``: the configured interpreter cannot
+        import the worker bootstrap as a worker will run it.
+
+        A called function raises ``FileExistsError``: the endpoint already exists.
+
+        A called function raises ``OSError``: subreaper setup, bind or listen fails.
         """
         if self._listener is not None:
             raise RuntimeError("worker launcher is already started")
@@ -184,13 +190,16 @@ class WorkerLauncher:
         ------
         RuntimeError
             The launcher has not started.
-        PermissionError
-            The connecting peer is not the configured API identity; the
-            connection is closed without a response.
-        ValueError
-            The request frame is malformed; no response is sent.
-        TimeoutError
-            The peer did not complete its frame in time.
+
+        Notes
+        -----
+        A called function raises ``PermissionError``: the connecting peer is not the configured API
+        identity; the connection is closed without a response.
+
+        A called function raises ``ValueError``: the request frame is malformed; no response is
+        sent.
+
+        A called function raises ``TimeoutError``: the peer did not complete its frame in time.
         """
         listener = self._listener
         if listener is None:

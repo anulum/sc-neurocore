@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio training configuration contract
@@ -114,6 +114,15 @@ _DEFAULTS: Mapping[str, object] = {
 class TrainingConfigError(TrainingRefusal):
     """Raised when a training request names something the Studio cannot run.
 
+    Parameters
+    ----------
+    field : str
+        Name of the setting.
+    reason : str
+        Why it is refused.
+    supported : Sequence[str], default=()
+        The values that are possible.
+
     Attributes
     ----------
     field : str
@@ -153,29 +162,37 @@ class ResolvedTrainingConfig:
     ----------
     dataset : str
         One of :data:`SUPPORTED_DATASETS`.
-    epochs, batch_size, timesteps : int
-        Positive integers.
-    learning_rate, max_grad_norm : float
-        Positive finite floats.
-    hidden_widths : tuple of int
+    epochs : int
+        Number of passes over the data, positive.
+    batch_size : int
+        Samples of one update, positive.
+    learning_rate : float
+        Learning rate, positive and finite.
+    hidden_widths : tuple[int, ...]
         One width per hidden layer, in order, each honoured as given.
+    timesteps : int
+        Time steps of one sample, positive.
     surrogate : str
         One of :data:`SUPPORTED_SURROGATES`.
-    learn_beta, learn_threshold : bool
-        Whether the cell parameters are learned.
+    learn_beta : bool
+        Whether the decay of the cells is learned.
+    learn_threshold : bool
+        Whether the threshold of the cells is learned.
+    max_grad_norm : float
+        Largest norm of a gradient, positive and finite.
     seed : int
         Seed applied to every relevant generator, so a run is replayable.
-    event_data : EventTrainingContract or None
+    event_data : EventTrainingContract | None, default=None
         Manifest-bound temporal input for an event dataset; absent for static data.
-    preregistration : TrainingPreregistration or None
+    preregistration : TrainingPreregistration | None, default=None
         The acceptance criterion declared before the run; stored with the
         configuration at submission and judged on the finished run.
-    model_kind : str
+    model_kind : str, default="spiking"
         One of :data:`SUPPORTED_MODEL_KINDS`. On ``qcfs_conversion``,
         ``timesteps`` is the QCFS step budget and the converted network's
         timestep budget, and the surrogate and cell flags keep their unused
         defaults.
-    target_profile : str or None
+    target_profile : str | None, default=None
         A registered hardware profile the converted network is calibrated
         for; only on ``qcfs_conversion``.
     """
@@ -201,8 +218,10 @@ class ResolvedTrainingConfig:
 
         Parameters
         ----------
-        n_inputs, n_outputs : int
-            Sizes fixed by the dataset.
+        n_inputs : int
+            Number of inputs, fixed by the dataset.
+        n_outputs : int
+            Number of outputs, fixed by the dataset.
 
         Returns
         -------
@@ -366,7 +385,7 @@ def list_target_profiles() -> list[dict[str, object]]:
 
     Returns
     -------
-    list of dict
+    list[dict[str, object]]
         Name, vendor, family, class and fixed-point format of every
         registered profile, ordered by name.
     """

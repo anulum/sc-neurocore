@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Nullclines of a two-variable drift field with validity masks
@@ -86,28 +86,28 @@ def nullclines_2d(
 
     Parameters
     ----------
-    equations:
+    equations : Sequence[str]
         Equation strings of the system (``dx/dt = f(x, …)`` or map updates).
-    params:
+    params : Mapping[str, float]
         Parameter values.
-    var_names:
+    var_names : Sequence[str]
         The two swept variables ``(x, y)``; both must be equation variables.
         Every name is taken as an equation reads it, so a micro sign and the
         Greek mu are one letter here, in ``ranges`` and in ``held``.
-    ranges:
+    ranges : Mapping[str, tuple[float, float]]
         Inclusive ``(low, high)`` range per swept variable; a missing range
         falls back to :data:`DEFAULT_RANGES`.
-    grid_size:
+    grid_size : int, default=80
         Samples per axis.
-    current:
+    current : float, default=0.0
         Input current ``I`` the field is evaluated at (held constant).
-    held:
+    held : Mapping[str, float] | None, default=None
         Values at which every other equation variable is held; an
         unlisted variable is held at its equation-builder default (``0``).
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``var_names``, ``nullcline_0`` / ``nullcline_1`` (contour cell
         corners and the contour cell count), the grid axes, one validity
         mask per component (``1`` valid, ``0`` invalid; rows follow ``y``,
@@ -116,11 +116,16 @@ def nullclines_2d(
 
     Raises
     ------
-    ModelInputError
-        When fewer than two variables are given, a swept variable is not an
-        equation variable, a held name is not an equation variable, an equation
-        reads two names of ``held`` or of ``ranges`` as one, a range is
-        degenerate, or an expression references an unknown symbol.
+    _input_error
+        If the section names other variables than the equations have, sweeps or holds one twice, has
+        a grid below 2 or a range that does not rise, or an equation uses an unknown symbol.
+
+    Notes
+    -----
+    A called function raises ``ModelInputError`` when fewer than two variables are given, a swept
+    variable is not an equation variable, a held name is not an equation variable, an equation reads
+    two names of ``held`` or of ``ranges`` as one, a range is degenerate, or an expression
+    references an unknown symbol.
     """
     if len(var_names) < 2:
         raise _input_error("var_names", "nullclines need two swept variables")

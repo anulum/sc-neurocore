@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Durable graph request and worker contract
@@ -83,7 +83,7 @@ def prepare_graph_job(
     ----------
     graph : object
         Existing network graph request, including its scientific settings.
-    max_request_bytes : int
+    max_request_bytes : int, default=DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES
         Operator-owned seed-input limit, never a graph request field.
 
     Returns
@@ -93,10 +93,13 @@ def prepare_graph_job(
 
     Raises
     ------
-    GraphRejected
-        The graph cannot execute within the asynchronous work profile.
     GraphJobRefused
         Input JSON cannot be represented portably or exceeds its byte allowance.
+
+    Notes
+    -----
+    A called function raises ``GraphRejected``: the graph cannot execute within the asynchronous
+    work profile.
     """
     request_bytes = _json_bytes(graph, max_bytes=max_request_bytes)
     spec = resolve_graph(graph, execution_mode="async_job")
@@ -130,10 +133,14 @@ def run_graph_job(context: StudioJobContext, payload: Mapping[str, object]) -> d
     ------
     GraphJobRefused
         The seed binding or bounded complete-result contract cannot be met.
-    GraphRejected
-        The stored request no longer meets the graph contract.
-    StudioJobCancelled
-        Cancellation was requested before execution or result publication.
+
+    Notes
+    -----
+    A called function raises ``GraphRejected``: the stored request no longer meets the graph
+    contract.
+
+    A called function raises ``StudioJobCancelled``: cancellation was requested before execution or
+    result publication.
     """
     context.check_cancelled()
     if set(payload) != {"graph_sha256", "request_sha256"}:

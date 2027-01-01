@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio training weight-checkpoint capture
@@ -57,17 +57,17 @@ def capture_weight_checkpoint(
 
     Parameters
     ----------
-    model : torch.nn.Module
+    model : Any
         The trained network.
     architecture : str
         Layer sizes, as the checkpoint records them.
-    model_info : dict
+    model_info : dict[str, Any]
         Architecture summary published alongside the weights.
-    config : dict
+    config : dict[str, Any]
         The resolved configuration the run executed.
-    final_metrics : dict or None
+    final_metrics : dict[str, Any] | None
         Terminal metrics, when the run reached them.
-    resume_state : TrainingResumeState or None, optional
+    resume_state : TrainingResumeState | None, default=None
         The position the run reached. Present, a later run can continue this
         one exactly; absent, the weights support a warm start and nothing more.
 

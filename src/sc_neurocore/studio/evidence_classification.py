@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio evidence classification contracts
@@ -48,7 +48,7 @@ def validate_studio_evidence_classification(value: str) -> StudioEvidenceClassif
 
     Parameters
     ----------
-    value:
+    value : str
         Candidate evidence class supplied by a Studio manifest.
 
     Returns
@@ -61,7 +61,6 @@ def validate_studio_evidence_classification(value: str) -> StudioEvidenceClassif
     ValueError
         If ``value`` is not one of the supported Studio evidence classes.
     """
-
     if value not in STUDIO_EVIDENCE_CLASSIFICATIONS:
         raise ValueError("Studio evidence classification is invalid.")
     return cast(StudioEvidenceClassification, value)
@@ -72,7 +71,7 @@ def validate_studio_evidence_status(value: str) -> StudioEvidenceStatus:
 
     Parameters
     ----------
-    value:
+    value : str
         Candidate terminal status supplied by a Studio manifest.
 
     Returns
@@ -85,7 +84,6 @@ def validate_studio_evidence_status(value: str) -> StudioEvidenceStatus:
     ValueError
         If ``value`` is not a supported terminal evidence status.
     """
-
     if value not in STUDIO_EVIDENCE_TERMINAL_STATUSES:
         raise ValueError("Studio evidence status is invalid.")
     return cast(StudioEvidenceStatus, value)

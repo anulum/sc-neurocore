@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — delegated job finish authority
@@ -132,7 +132,7 @@ def decide_finish(
 
     Returns
     -------
-    tuple
+    _Answer
         ``("ready", None)`` to receive artefacts, or a final reply and reason.
     """
     row = _observe(ledger, request)
@@ -173,7 +173,7 @@ def commit_finish(
 
     Returns
     -------
-    tuple
+    _Answer
         ``sealed``, or the answer for a job that became terminal meanwhile.
     """
     try:
@@ -264,23 +264,30 @@ def serve_finish(
         Configured API identity.
     frame_max_bytes : int
         Ceiling for every frame, including one artefact.
-    max_artifact_bytes, max_artifact_entries : int
-        Trusted aggregate artefact budgets.
+    max_artifact_bytes : int
+        Largest size of all artefacts together.
+    max_artifact_entries : int
+        Largest number of artefacts.
     deadline : float
         Absolute monotonic deadline for the whole exchange.
-    initial_frame : bytes or None
+    initial_frame : bytes | None, default=None
         First frame already read by the owning listener, if any.
+    recording_max_bytes : int | None, default=None
+        Largest recording in bytes; none is taken without it.
 
     Raises
     ------
     ValueError
         Configuration, request, workspace or manifest is invalid; nothing is
         answered or sealed.
-    PermissionError
-        The peer is not the configured API or its generation cannot be proved.
-    TimeoutError, EOFError, OSError
-        Wire transfer fails; bytes sealed before the failure are only retained
-        for an identical retry.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: the peer is not the configured API or its
+    generation cannot be proved.
+
+    A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: wire transfer fails;
+    bytes sealed before the failure are only retained for an identical retry.
     """
     with channel:
         if not isinstance(workspace, str) or not workspace:

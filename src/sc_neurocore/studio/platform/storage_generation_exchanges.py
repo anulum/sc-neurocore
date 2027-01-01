@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — API exchanges for one launched worker generation
@@ -104,20 +104,36 @@ class GenerationJob:
 
 
 class StartRefused(Exception):
-    """The authority did not register the worker; carries the finish verdict."""
+    """The authority did not register the worker; carries the finish verdict.
+
+    Parameters
+    ----------
+    outcome : FinishOutcome
+        The outcome.
+    error : str | None
+        The error, when there is one.
+    """
 
     def __init__(self, outcome: FinishOutcome, error: str | None) -> None:
-        """Keep the outcome and error the job must finish with."""
         super().__init__(outcome)
         self.outcome: FinishOutcome = outcome
         self.error = error
 
 
 class GenerationExchanges:
-    """Bounded exchanges of one API generation for one exact job generation."""
+    """Bounded exchanges of one API generation for one exact job generation.
+
+    Parameters
+    ----------
+    runtime : GenerationRuntime
+        The settings and services that every generation uses.
+    job_id : str
+        Identifier of the job.
+    generation : str
+        Random name of this run of the job, 128 bits.
+    """
 
     def __init__(self, runtime: GenerationRuntime, *, job_id: str, generation: str) -> None:
-        """Bind the runtime to the job and its 128-bit generation."""
         self._runtime = runtime
         self._job_id = job_id
         self._generation = generation
@@ -182,6 +198,11 @@ class GenerationExchanges:
     def register(self, worker: str) -> None:
         """Have the authority register the verified worker before its grant.
 
+        Parameters
+        ----------
+        worker : str
+            Identity of the worker.
+
         Raises
         ------
         StartRefused
@@ -230,6 +251,18 @@ class GenerationExchanges:
 
         A registered worker the authority still sees alive is stopped again
         before the next attempt.
+
+        Parameters
+        ----------
+        request : StorageFinishRequest
+            The end of the job.
+        payloads : tuple[FinishPayload, ...]
+            The artefacts, in the order of the request.
+
+        Returns
+        -------
+        StorageFinishResponse
+            The answer of the service.
 
         Raises
         ------

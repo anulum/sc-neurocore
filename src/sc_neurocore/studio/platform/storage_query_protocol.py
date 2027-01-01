@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — storage query wire contract
@@ -132,10 +132,10 @@ def encode_query_message(message: StorageQueryRequest | StorageQueryResponse) ->
 def decode_query_request(payload: bytes, *, max_bytes: int) -> StorageQueryRequest:
     """Decode one exact request frame.
 
-    Raises
-    ------
-    ValueError
-        Size, encoding, duplicate names, unknown fields or any field is invalid.
+    Notes
+    -----
+    A called function raises ``ValueError``: Size, encoding, duplicate names, unknown fields or any
+    field is invalid.
     """
     return StorageQueryRequest.model_validate_json(_checked_text(payload, max_bytes), strict=True)
 
@@ -144,6 +144,20 @@ def decode_query_response(
     payload: bytes, *, request: StorageQueryRequest, max_bytes: int
 ) -> StorageQueryResponse:
     """Decode a response and require that it answers ``request``.
+
+    Parameters
+    ----------
+    payload : bytes
+        The received bytes.
+    request : StorageQueryRequest
+        The request that is sent or answered.
+    max_bytes : int
+        Largest frame in bytes.
+
+    Returns
+    -------
+    StorageQueryResponse
+        The checked answer.
 
     Raises
     ------

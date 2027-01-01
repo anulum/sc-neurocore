@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Frequency response and discrete sampling limits
@@ -184,25 +184,28 @@ def frequency_response(
 
     Parameters
     ----------
-    simulate_fn : callable
+    simulate_fn : Callable[..., dict[str, Any]]
         Runs the supplied sine drive and returns spike indices, the observed
         step duration in milliseconds, and number of steps.
-    base_config : dict
+    base_config : dict[str, Any]
         Common simulation inputs. The sweep sets the current modulation,
         bias, protocol and frequency for each run.
-    freq_min, freq_max : float
-        Positive frequency bounds in Hz, including a fixed-frequency sweep.
-    n_freqs : int
+    freq_min : float, default=1.0
+        Lowest frequency in Hz, positive.
+    freq_max : float, default=100.0
+        Highest frequency in Hz; equal to the lowest one for a single frequency.
+    n_freqs : int, default=20
         Number of logarithmically spaced observations.
-    bias, depth : float
-        Nonzero current operating point and fractional modulation depth in
-        the open interval from zero to one.
-    effective_step_ms : float or None
+    bias : float, default=10.0
+        Current of the operating point, not zero.
+    depth : float, default=FREQUENCY_RESPONSE_DEPTH
+        Share of the current that is modulated, between zero and one.
+    effective_step_ms : float | None, default=None
         Optional clock resolved from the request before entering the simulator.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Sweep columns, the stated phase reference, and the metric contract.
 
     Raises

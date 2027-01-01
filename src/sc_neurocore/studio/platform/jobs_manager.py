@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio job manager
@@ -59,6 +59,52 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
 
     Reading what those jobs did is the custody surface this inherits from
     :class:`~sc_neurocore.studio.platform.jobs_manager_custody.StudioJobCustody`.
+
+    Parameters
+    ----------
+    root : Path | None
+        Folder of the ledger and the jobs; a temporary one without it.
+    allowed_kinds : frozenset[str]
+        Kinds of jobs that may run.
+    default_timeout_seconds : float
+        Time limit of a job that names none.
+    max_artifact_bytes : int, default=DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES
+        Largest artefact in bytes.
+    configured : bool, default=True
+        Whether the operator set the service up.
+    clock : Callable[[], datetime] | None, default=None
+        Source of the time; the system clock without it.
+    workspace : str, default="default"
+        Name of the workspace.
+    lease_seconds : float, default=DEFAULT_LEASE_SECONDS
+        Duration of a lease in seconds, positive and finite.
+    reconcile : bool, default=True
+        Whether jobs of an ended process are settled at the start.
+    max_concurrent_jobs : int, default=DEFAULT_MAX_CONCURRENT_JOBS
+        Largest number of running jobs.
+    max_queued_jobs : int, default=DEFAULT_MAX_QUEUED_JOBS
+        Largest number of waiting jobs.
+    worker_limits : StudioWorkerLimits | None, default=None
+        Limits of each worker process.
+    recording_limits : RecordingLimits | None, default=None
+        Limits for recordings.
+
+    Raises
+    ------
+    ValueError
+        If no kind is allowed, or a time limit or the size limit is not positive and finite.
+
+    Notes
+    -----
+    When ``root`` is None, the process owns a temporary job directory and stops its local work
+    before removing it at normal exit. A configured directory retains its ledger and job sandboxes
+    across restarts and makes them visible to a second process. Unless ``reconcile`` is disabled,
+    construction resolves the jobs an earlier supervisor left alive. ``max_concurrent_jobs`` and
+    ``max_queued_jobs`` bound what runs. Execution timeouts are finite positive seconds; invalid
+    defaults raise ``ValueError`` before creating the root or opening its ledger. ``worker_limits``
+    applies POSIX kernel ceilings to each embedded process worker before it imports task code. When
+    omitted, host defaults are used; thread jobs and the isolated storage worker keep their own
+    resource contracts.
     """
 
     def __init__(
@@ -78,21 +124,6 @@ class StudioJobManager(StudioJobCustody, StudioJobSupervision):
         worker_limits: StudioWorkerLimits | None = None,
         recording_limits: RecordingLimits | None = None,
     ) -> None:
-        """Configure bounded execution over the durable job ledger.
-
-        When ``root`` is None, the process owns a temporary job directory and
-        stops its local work before removing it at normal exit.
-        A configured directory retains its ledger and job sandboxes across
-        restarts and makes them visible to a second process. Unless ``reconcile`` is
-        disabled, construction resolves the jobs an earlier supervisor left
-        alive. ``max_concurrent_jobs`` and ``max_queued_jobs`` bound what runs.
-        Execution timeouts are finite positive seconds; invalid defaults raise
-        ``ValueError`` before creating the root or opening its ledger.
-        ``worker_limits`` applies POSIX kernel ceilings to each embedded
-        process worker before it imports task code. When omitted, host defaults
-        are used; thread jobs and the isolated storage worker keep their own
-        resource contracts.
-        """
         if not allowed_kinds:
             raise ValueError("Studio job manager requires at least one allowed job kind.")
         if not math.isfinite(default_timeout_seconds) or default_timeout_seconds <= 0:

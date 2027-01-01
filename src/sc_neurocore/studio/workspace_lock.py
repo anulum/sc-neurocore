@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — One writer at a time per Studio workspace
@@ -62,6 +62,13 @@ DEFAULT_LOCK_TIMEOUT = 10.0
 
 class WorkspaceLockTimeout(TimeoutError):
     """Raised when another writer held a workspace for longer than the wait.
+
+    Parameters
+    ----------
+    name : str
+        Name of the workspace.
+    timeout : float
+        Number of seconds that were waited.
 
     Attributes
     ----------
@@ -183,10 +190,15 @@ def lock_path(root: Path, name: str) -> Path:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         The project root holding the workspaces.
     name : str
         Workspace name, one non-hidden path segment.
+
+    Returns
+    -------
+    Path
+        Its path.
 
     Raises
     ------
@@ -279,11 +291,11 @@ def workspace_lock(
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         The project root holding the workspaces.
     name : str
         Workspace name.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_LOCK_TIMEOUT
         How long to wait for another writer before refusing.
 
     Yields
@@ -296,10 +308,15 @@ def workspace_lock(
     WorkspaceLockTimeout
         Another thread or process held the workspace for the whole wait.
         Nothing was written.
-    WorkspaceLockUnavailable
-        The lock cannot be written, on a full disk for example. Nothing was written.
-    ValueError
-        The name is not a single path segment.
+    BaseException
+        On any other failure, after the lock was given back.
+
+    Notes
+    -----
+    A called function raises ``WorkspaceLockUnavailable``: the lock cannot be written, on a full
+    disk for example. Nothing was written.
+
+    A called function raises ``ValueError``: the name is not a single path segment.
     """
     path = lock_path(root, name)
     key, holding = _acquire_holding(path)

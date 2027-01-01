@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio deployment profiles
@@ -25,30 +25,30 @@ StudioDeploymentPackageName: TypeAlias = Literal["local", "lab", "server"]
 class StudioDeploymentProfilePackage:
     """Machine-readable Studio deployment profile package.
 
-    Parameters
+    Attributes
     ----------
-    name:
+    name : StudioDeploymentPackageName
         Operator-facing deployment package name.
-    runtime_profile:
+    runtime_profile : StudioDeploymentProfile
         Studio runtime profile value exported through
         ``SC_NEUROCORE_STUDIO_DEPLOYMENT_PROFILE``.
-    summary:
+    summary : str
         Short profile summary for operator dashboards and release notes.
-    environment:
+    environment : Mapping[str, str]
         Environment variables required by this package. Values are placeholders
         or concrete safe defaults and must not contain secrets.
-    required_operator_inputs:
+    required_operator_inputs : tuple[str, ...]
         Secret or path values that the operator must provide outside the
         repository before launching Studio.
-    security_controls:
+    security_controls : tuple[str, ...]
         Controls that are active or required for the profile.
-    backup_items:
+    backup_items : tuple[str, ...]
         Durable state that must be included in local backup/restore plans.
-    preflight_command:
+    preflight_command : str
         Command that validates the profile from the target launch environment.
-    launch_command:
+    launch_command : str
         Command used to launch the Studio process after environment setup.
-    schema_version:
+    schema_version : str, default=STUDIO_DEPLOYMENT_PROFILE_SCHEMA_VERSION
         Stable JSON schema identifier.
     """
 
@@ -93,7 +93,7 @@ def build_studio_deployment_profile_package(
 
     Parameters
     ----------
-    name:
+    name : StudioDeploymentPackageName
         Deployment package name. ``local`` targets single-operator loopback
         use, ``lab`` targets an authenticated single-operator loopback service,
         and ``server`` targets reverse-proxied service deployment.

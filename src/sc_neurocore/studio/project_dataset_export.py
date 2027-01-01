@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — supervised export of approved DVS datasets
@@ -201,7 +201,7 @@ def require_provider_target(
     ----------
     target : DatasetBlobRef
         The provider's declaration of the recording it wrote.
-    inventory : mapping of str to tuple of int and bytes
+    inventory : Mapping[str, tuple[int, bytes]]
         Length and SHA-256 digest of each evidence member, from
         :func:`inventory_dataset_evidence`.
     recording : str
@@ -231,17 +231,17 @@ def inventory_dataset_evidence(
     ----------
     evidence : Path
         Directory holding exactly the export's evidence roots.
-    roots : tuple of str
+    roots : tuple[str, ...]
         The expected top-level names. A name starting with ``recording.`` is one
         regular file; every other root is a directory of regular files.
     limit : int
         Decoded byte budget shared by every member.
-    checkpoint : callable
+    checkpoint : Callable[[], None]
         Called between reads; it raises to cancel the inventory.
 
     Returns
     -------
-    dict of str to tuple of int and bytes
+    dict[str, tuple[int, bytes]]
         Length and SHA-256 digest of every member, keyed by its relative POSIX path.
 
     Raises
@@ -288,9 +288,9 @@ def verify_dataset_archive(
     ----------
     archive : Path
         The closed dataset ZIP.
-    expected : mapping of str to tuple of int and bytes
+    expected : Mapping[str, tuple[int, bytes]]
         Length and SHA-256 digest of each member, from :func:`inventory_dataset_evidence`.
-    checkpoint : callable
+    checkpoint : Callable[[], None]
         Called between members; it raises to cancel the verification.
 
     Raises
@@ -298,8 +298,10 @@ def verify_dataset_archive(
     ValueError
         The member names or their count differ, or a member's length or content
         differs from ``expected``.
-    zipfile.BadZipFile
-        The archive is not a readable ZIP.
+
+    Notes
+    -----
+    A called function raises ``zipfile.BadZipFile``: the archive is not a readable ZIP.
     """
     checkpoint()
     with ZipFile(archive) as package:

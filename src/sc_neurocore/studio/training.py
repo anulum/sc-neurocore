@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Historical Studio training compatibility facade
@@ -98,7 +98,7 @@ def start_training(
     ----------
     config : dict[str, Any]
         Training Monitor configuration.
-    job_manager : StudioJobService or None, optional
+    job_manager : StudioJobService | None, default=None
         Bounded job manager used by the Studio HTTP route.
 
     Returns
@@ -150,11 +150,10 @@ def start_training_attach(
         Job metadata including the mode, or a stable ``error`` code when a
         source precondition is unavailable.
 
-    Raises
-    ------
-    ValueError
-        If source checkpoint metadata or its expected digest is invalid, or an
-        exact resume has no epoch left.
+    Notes
+    -----
+    A called function raises ``ValueError`` if source checkpoint metadata or its expected digest is
+    invalid, or an exact resume has no epoch left.
     """
     return _start_training_attach(
         source_job_id,
@@ -186,7 +185,7 @@ def request_live_training_weight_attach(
         Completed source training job that published model weights.
     job_manager : StudioJobService
         Manager owning artifact reads and control-command delivery.
-    expected_config_sha256 : str or None, optional
+    expected_config_sha256 : str | None, default=None
         Optional digest that the source configuration must match.
 
     Returns
@@ -195,10 +194,10 @@ def request_live_training_weight_attach(
         Attach-request metadata, or a stable ``error`` code for a failed
         precondition.
 
-    Raises
-    ------
-    ValueError
-        If source checkpoint metadata or its expected digest is invalid.
+    Notes
+    -----
+    A called function raises ``ValueError`` if source checkpoint metadata or its expected digest is
+    invalid.
     """
     return _request_live_training_weight_attach(
         target_job_id,
@@ -218,7 +217,7 @@ def stop_training(
     ----------
     job_id : str
         Training Monitor job identifier.
-    job_manager : StudioJobService or None, optional
+    job_manager : StudioJobService | None, default=None
         Manager used to propagate cancellation into a process worker.
 
     Returns
@@ -239,7 +238,7 @@ def get_training_status(
     ----------
     job_id : str
         Training Monitor job identifier.
-    job_manager : StudioJobService or None, optional
+    job_manager : StudioJobService | None, default=None
         Manager used to reconcile process state and verified evidence.
 
     Returns
@@ -258,12 +257,12 @@ def stream_metrics(job_id: str, job_manager: StudioJobService | None = None) -> 
     ----------
     job_id : str
         Training Monitor job identifier.
-    job_manager : StudioJobService or None, optional
+    job_manager : StudioJobService | None, default=None
         Manager used to tail process-worker JSONL events.
 
     Yields
     ------
-    str
+    Any
         One SSE-formatted metric, heartbeat, terminal, or error event.
     """
     yield from _stream_metrics(job_id, job_manager)
@@ -271,6 +270,11 @@ def stream_metrics(job_id: str, job_manager: StudioJobService | None = None) -> 
 
 def list_jobs(job_manager: StudioJobService | None = None) -> list[dict[str, Any]]:
     """Return path-free summaries for known Studio training jobs.
+
+    Parameters
+    ----------
+    job_manager : StudioJobService | None, default=None
+        The service of the jobs; the one of this process without it.
 
     Returns
     -------
@@ -293,7 +297,7 @@ def export_training_checkpoint(
     ----------
     job_id : str
         Training Monitor job identifier.
-    job_manager : StudioJobService or None, optional
+    job_manager : StudioJobService | None, default=None
         Manager used to attach verified terminal worker evidence.
 
     Returns
@@ -319,9 +323,9 @@ def import_training_checkpoint(data: dict[str, Any]) -> dict[str, Any]:
         Validated source metadata, configuration, and optional weight-restore
         plan.
 
-    Raises
-    ------
-    ValueError
-        If the checkpoint schema or any protected digest is invalid.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the checkpoint schema or any protected digest is
+    invalid.
     """
     return _import_training_checkpoint(data)

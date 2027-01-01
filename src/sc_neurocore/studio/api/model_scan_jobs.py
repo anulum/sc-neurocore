@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Named catalogue scan worker
@@ -34,7 +34,7 @@ def execute_model_scan_process_task(
     context : StudioJobContext
         Registered worker context. Process cancellation is enforced by the
         supervisor; the scan also retains its cooperative stop callback.
-    payload : mapping
+    payload : Mapping[str, object]
         Exactly ``current`` (finite, model-native input units) and ``duration``
         (finite positive milliseconds). The HTTP route supplies these values.
 
@@ -44,12 +44,13 @@ def execute_model_scan_process_task(
         Complete ``studio.model-scan.v1`` response with configuration/result
         digests and explicit per-model failures. No catalogue subset is used.
 
-    Raises
-    ------
-    ValueError
-        The envelope has missing/extra fields or invalid numeric values.
-    StudioJobCancelled
-        The cooperative callback requests cancellation before a model runs.
+    Notes
+    -----
+    A called function raises ``ValueError``: the envelope has missing/extra fields or invalid
+    numeric values.
+
+    A called function raises ``StudioJobCancelled``: the cooperative callback requests cancellation
+    before a model runs.
     """
     request = _ScanRequest.model_validate(dict(payload))
     return dict(

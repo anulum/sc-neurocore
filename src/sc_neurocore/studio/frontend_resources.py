@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio interface resource discovery
@@ -24,7 +24,7 @@ def studio_frontend_candidates(app_module_file: str) -> tuple[Path, ...]:
 
     Returns
     -------
-    tuple of pathlib.Path
+    tuple[Path, ...]
         Packaged interface followed by the checkout candidates that have ancestor paths.
     """
     anchor = Path(app_module_file).resolve().parent
@@ -40,12 +40,12 @@ def studio_frontend_dir(candidates: Sequence[Path]) -> Path | None:
 
     Parameters
     ----------
-    candidates : sequence of pathlib.Path
+    candidates : Sequence[Path]
         Ordered installation or checkout locations.
 
     Returns
     -------
-    pathlib.Path or None
+    Path | None
         First built interface, or no interface when every candidate is absent.
     """
     for candidate in candidates:

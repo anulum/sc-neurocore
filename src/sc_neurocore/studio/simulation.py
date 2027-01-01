@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — ODE simulation engine for Studio Equation Playground
@@ -136,11 +136,10 @@ def _spike_stats(
         milliseconds, its relative variation and the histogram require
         at least two spikes and are otherwise absent (``None``).
 
-    Raises
-    ------
-    ModelInputError
-        If the observation has no positive finite duration or its rate
-        cannot be represented as a finite number.
+    Notes
+    -----
+    A called function raises ``ModelInputError`` if the observation has no positive finite duration
+    or its rate cannot be represented as a finite number.
     """
     rate = _firing_rate_hz(len(spike_indices), n_steps, dt, model=model)
     if len(spike_indices) < 2:
@@ -405,13 +404,17 @@ def simulate(
     ValueError
         When the step limit or the timebase is invalid, the duration yields
         no complete step or the equations are invalid.
-    ModelInputError
-        When the requested waveform is invalid or the observation interval
-        cannot express its measured firing rate.
-    ModelSimulationFailure
-        When a step raises or a state variable becomes non-finite (reported
-        with the step index and the time that step started, never as a NaN
-        trace).
+    _run_failure
+        If a step fails; it names the time of the step.
+
+    Notes
+    -----
+    A called function raises ``ModelInputError`` when the requested waveform is invalid or the
+    observation interval cannot express its measured firing rate.
+
+    A called function raises ``ModelSimulationFailure`` when a step raises or a state variable
+    becomes non-finite (reported with the step index and the time that step started, never as a NaN
+    trace).
     """
     max_steps = _step_limit(max_steps)
     if not math.isfinite(duration) or not math.isfinite(dt) or dt <= 0.0:

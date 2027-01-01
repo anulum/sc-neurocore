@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio training evidence summaries
@@ -58,7 +58,6 @@ class TrainingEvidenceSummary:
 
     def to_public_dict(self) -> dict[str, object]:
         """Return the JSON-serializable evidence summary."""
-
         return {
             "action_kind": self.action_kind,
             "evidence_artifact": self.evidence_artifact.to_public_dict(),
@@ -82,10 +81,10 @@ def build_training_evidence_summary(
 
     Parameters
     ----------
-    record:
+    record : StudioJobRecord
         Path-free Studio job record that may declare the Training Monitor
         evidence artifact.
-    artifact_reader:
+    artifact_reader : ArtifactReader
         Verified artifact reader, normally ``StudioJobManager.read_artifact``.
 
     Returns
@@ -94,7 +93,6 @@ def build_training_evidence_summary(
         Public evidence summary for terminal training records, or ``None`` when
         the record does not declare a Training Monitor evidence artifact.
     """
-
     artifact = _training_evidence_artifact(record)
     if artifact is None:
         return None
@@ -128,7 +126,7 @@ def validate_training_evidence_summary(payload: Mapping[str, object]) -> dict[st
 
     Parameters
     ----------
-    payload:
+    payload : Mapping[str, object]
         Candidate ``studio.training.evidence-summary.v1`` object, normally
         embedded in a portable Training Monitor checkpoint.
 
@@ -143,7 +141,6 @@ def validate_training_evidence_summary(payload: Mapping[str, object]) -> dict[st
         If the summary is not verified training evidence, uses an unsupported
         status or classification, or contains malformed artifact metadata.
     """
-
     summary = _json_object(payload, "Training evidence summary must be JSON.")
     if summary.get("schema_version") != TRAINING_EVIDENCE_SUMMARY_SCHEMA_VERSION:
         raise ValueError("Training evidence summary schema is unsupported.")
@@ -178,7 +175,6 @@ def validate_training_evidence_summary(payload: Mapping[str, object]) -> dict[st
 
 def _training_evidence_artifact(record: StudioJobRecord) -> StudioJobArtifact | None:
     """Return the declared Training Monitor evidence artifact, if present."""
-
     for artifact in record.artifacts:
         if artifact.relative_path == TRAINING_EVIDENCE_ARTIFACT_PATH:
             return artifact
@@ -187,7 +183,6 @@ def _training_evidence_artifact(record: StudioJobRecord) -> StudioJobArtifact | 
 
 def _training_evidence_payload(payload: bytes) -> dict[str, object]:
     """Decode and validate a Training Monitor evidence payload."""
-
     decoded = json.loads(payload.decode("utf-8"))
     if not isinstance(decoded, dict):
         raise ValueError("Studio training evidence payload must be a JSON object.")
@@ -211,7 +206,6 @@ def _training_evidence_payload(payload: bytes) -> dict[str, object]:
 
 def _required_string(payload: Mapping[str, object], key: str) -> str:
     """Return a required string field from an evidence payload."""
-
     value = payload.get(key)
     if not isinstance(value, str) or not value:
         raise ValueError(f"Studio training evidence payload requires string field {key!r}.")
@@ -220,7 +214,6 @@ def _required_string(payload: Mapping[str, object], key: str) -> str:
 
 def _result_artifacts(payload: Mapping[str, object]) -> tuple[dict[str, JsonValue], ...]:
     """Return path-free result artifact metadata from an evidence payload."""
-
     artifacts = payload.get("artifacts")
     if not isinstance(artifacts, list):
         raise ValueError("Studio training evidence payload requires artifacts.")
@@ -234,13 +227,11 @@ def _result_artifacts(payload: Mapping[str, object]) -> tuple[dict[str, JsonValu
 
 def _json_object(payload: Mapping[str, object], error_message: str) -> dict[str, JsonValue]:
     """Return a JSON object after recursively validating portable values."""
-
     return cast(dict[str, JsonValue], _json_value(dict(payload), error_message))
 
 
 def _json_value(value: object, error_message: str) -> JsonValue:
     """Return a portable JSON value or raise ``ValueError``."""
-
     if value is None or isinstance(value, str | bool):
         return value
     if isinstance(value, int):
@@ -263,7 +254,6 @@ def _json_value(value: object, error_message: str) -> JsonValue:
 
 def _required_json_string(payload: Mapping[str, JsonValue], field_name: str) -> str:
     """Return a required non-empty string field from a summary payload."""
-
     value = payload.get(field_name)
     if not isinstance(value, str) or not value:
         raise ValueError(f"Training evidence summary requires {field_name}.")
@@ -277,7 +267,6 @@ def _validate_artifact_metadata(
     field_name: str,
 ) -> None:
     """Validate one path-free artifact manifest entry."""
-
     if not isinstance(value, dict):
         raise ValueError(f"Training evidence summary requires {field_name}.")
     artifact = _json_object(value, f"Training evidence summary {field_name} must be JSON.")
@@ -296,7 +285,6 @@ def _validate_artifact_metadata(
 
 def _safe_relative_artifact_path(relative_path: str) -> bool:
     """Return whether an artifact path is relative and traversal-free."""
-
     path = PurePosixPath(relative_path)
     return (
         not path.is_absolute()
@@ -310,7 +298,6 @@ def _unavailable_summary(
     artifact: StudioJobArtifact,
 ) -> dict[str, object]:
     """Return a path-free summary for an unreadable declared evidence artifact."""
-
     return {
         "evidence_artifact": artifact.to_public_dict(),
         "job_id": record.job_id,

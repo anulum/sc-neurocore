@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio catalogue query: indexed filtering and drill-down facets
@@ -226,9 +226,14 @@ def _tier_counts(names: frozenset[str], tier_of: Callable[[str], int | None]) ->
 def query_catalogue(query: CatalogueQuery) -> dict[str, Any]:
     """Return the identities ``query`` admits and the facet counts around them.
 
+    Parameters
+    ----------
+    query : CatalogueQuery
+        What is asked for.
+
     Returns
     -------
-    dict
+    dict[str, Any]
         ``schema_version``, the ``corpus_revision`` the answer was computed on,
         ``total`` registered identities, ``matched`` count, the matching
         ``models`` (names, sorted) and ``facets``: for each facet, the count per

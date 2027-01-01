@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — API supervision of one launched worker generation
@@ -68,12 +68,21 @@ _Verdict = tuple[FinishOutcome | None, str | None, int | None]
 
 
 class GenerationSupervisor:
-    """Supervise one job generation from spool staging to its finish reply."""
+    """Supervise one job generation from spool staging to its finish reply.
+
+    Parameters
+    ----------
+    runtime : GenerationRuntime
+        The settings and services that every generation uses.
+    job : GenerationJob
+        The admitted job.
+    cancel : threading.Event
+        Set when the job has to stop.
+    """
 
     def __init__(
         self, runtime: GenerationRuntime, job: GenerationJob, *, cancel: threading.Event
     ) -> None:
-        """Choose the generation; nothing is staged, launched or sent yet."""
         self._runtime = runtime
         self._job = job
         self._cancel = cancel
@@ -313,8 +322,13 @@ class GenerationSupervisor:
 
         Raises
         ------
-        TimeoutError
-            The finish was never answered; custody stays with the authority.
+        ValueError
+            If a recording job has no admitted requester.
+
+        Notes
+        -----
+        A called function raises ``TimeoutError``: the finish was never answered; custody stays with
+        the authority.
         """
         runtime, job = self._runtime, self._job
         descriptor = WorkerDescriptor(
@@ -385,10 +399,9 @@ def supervise_generation(
     StorageFinishResponse
         The authority's final reply.
 
-    Raises
-    ------
-    TimeoutError
-        The finish was never answered.
+    Notes
+    -----
+    A called function raises ``TimeoutError``: the finish was never answered.
     """
     return GenerationSupervisor(runtime, job, cancel=cancel).run()
 

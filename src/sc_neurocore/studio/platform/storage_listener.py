@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — bounded storage record listener
@@ -55,6 +55,21 @@ class StorageRecordListener:
     handler that establishes worker custody before returning a durable outcome.
     A caller owns the service loop and calls :meth:`serve_once` repeatedly;
     this class does not claim a deployed isolated profile.
+
+    Parameters
+    ----------
+    configuration : StorageBoundaryConfiguration
+        The configured boundary of the storage service.
+    ledger : StudioJobLedger
+        The ledger of the jobs.
+    gateway : PolicyGateway
+        Decides about each request and writes it down.
+    admit_named : NamedAdmissionHandler | None, default=None
+        Admits named jobs; they are refused without it.
+    admission : SharedJobAdmission | None, default=None
+        Places for running and waiting jobs.
+    recording_limits : RecordingLimits | None, default=None
+        Limits for recordings; those of the environment without them.
     """
 
     def __init__(
@@ -67,7 +82,6 @@ class StorageRecordListener:
         admission: SharedJobAdmission | None = None,
         recording_limits: RecordingLimits | None = None,
     ) -> None:
-        """Retain explicit configuration and existing authority collaborators."""
         self._configuration = configuration
         self._ledger = ledger
         self._gateway = gateway
@@ -155,8 +169,15 @@ class StorageRecordListener:
             The endpoint already exists, including a stale or occupied socket.
         ValueError
             The endpoint path or transfer timeout cannot be used safely.
-        OSError
-            Descriptor acquisition, bind, mode change or listen fails.
+        RuntimeError
+            If it has been started before.
+        BaseException
+            On any other failure, after the socket was closed and its path removed.
+
+        Notes
+        -----
+        A called function raises ``OSError``: descriptor acquisition, bind, mode change or listen
+        fails.
         """
         if self._listener is not None:
             raise RuntimeError("storage listener is already started")
@@ -242,17 +263,20 @@ class StorageRecordListener:
         ------
         RuntimeError
             The listener has not started.
-        TimeoutError
-            No client arrives within the configured transfer timeout.
-        PermissionError
-            Endpoint substitution, peer identity or route policy refuses.
-        ValueError
-            A workspace mismatch, malformed frame or response limit refuses.
 
         Notes
         -----
         The accept timeout and subsequent wire deadline are separate. Policy
         audit and SQLite work retain their own existing execution bounds.
+
+        A called function raises ``TimeoutError``: no client arrives within the configured transfer
+        timeout.
+
+        A called function raises ``PermissionError``: endpoint substitution, peer identity or route
+        policy refuses.
+
+        A called function raises ``ValueError``: a workspace mismatch, malformed frame or response
+        limit refuses.
         """
         listener, directories = self._listener, self._directories
         # Both are set together by start() and cleared together by stop().

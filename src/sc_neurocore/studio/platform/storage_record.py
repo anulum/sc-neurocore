@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — one-shot storage record read
@@ -63,10 +63,10 @@ def serve_record_read(
     deadline : float
         Absolute monotonic wire deadline. Audit/SQLite execution has separate
         bounds; this is not a service-wide scheduling deadline.
-    initial_frame : bytes or None
+    initial_frame : bytes | None, default=None
         Optional first frame already read through the same peer-verified channel
         by the owning listener. Direct callers leave this unset.
-    max_content_bytes : int, optional
+    max_content_bytes : int | None, default=None
         Independent total response ceiling; defaults to the event custody
         ceiling plus one frame.
 
@@ -74,22 +74,24 @@ def serve_record_read(
     ------
     ValueError
         Configuration or wire request is invalid, or response exceeds its limit.
-    PermissionError
-        The connection peer is not the configured trusted API.
-    TimeoutError
-        A wire transfer exceeds the deadline.
-    EOFError
-        Peer disconnects during a frame.
-    OSError
-        Socket transfer fails.
-    AuditSinkError
-        Existing policy audit cannot persist its decision; no record is sent.
 
     Notes
     -----
     Denied/missing reads return path-free outcomes, not internal exception text.
     Admin access remains cross-owner within the server-bound workspace. No job
     state, reservation, lease or transition is changed by this operation.
+
+    A called function raises ``PermissionError``: the connection peer is not the configured trusted
+    API.
+
+    A called function raises ``TimeoutError``: a wire transfer exceeds the deadline.
+
+    A called function raises ``EOFError``: peer disconnects during a frame.
+
+    A called function raises ``OSError``: socket transfer fails.
+
+    A called function raises ``AuditSinkError``: existing policy audit cannot persist its decision;
+    no record is sent.
     """
     with channel:
         if not isinstance(workspace, str) or not workspace:

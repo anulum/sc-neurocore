@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — storage authority sealed artefact reads
@@ -244,23 +244,29 @@ def serve_artifact_read(
         Configured API identity.
     max_bytes : int
         Frame ceiling for metadata and each content chunk.
-    max_artifact_bytes : int
-        Independent complete-content ceiling, checked before opening a seal.
     deadline : float
         Absolute monotonic wire deadline.
-    initial_frame : bytes or None
+    initial_frame : bytes | None, default=None
         First frame already read by the owning listener, if any.
+    max_artifact_bytes : int, default=64 * 1024 * 1024
+        Independent complete-content ceiling, checked before opening a seal.
+    max_recording_bytes : int | None, default=None
+        Largest recording in bytes; none is read without it.
 
     Raises
     ------
     ValueError
         Configuration, request or workspace is invalid; nothing is answered.
-    PermissionError
-        The peer is not the configured API.
-    TimeoutError, EOFError, OSError
-        Wire transfer fails; reading again is safe.
-    AuditSinkError
-        The policy audit cannot persist its decision; nothing is read.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: the peer is not the configured API.
+
+    A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: wire transfer fails;
+    reading again is safe.
+
+    A called function raises ``AuditSinkError``: the policy audit cannot persist its decision;
+    nothing is read.
     """
     with channel:
         if type(max_artifact_bytes) is not int or max_artifact_bytes <= 0:

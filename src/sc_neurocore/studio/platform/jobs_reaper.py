@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio worker process-group reaping
@@ -40,17 +40,18 @@ class ReapReport:
 
     Attributes
     ----------
-    outcome : {"exited", "terminated", "killed", "unreaped"}
+    outcome : ReapOutcome
+        One of "exited", "terminated", "killed", "unreaped".
         ``exited`` when the worker had already finished, ``terminated`` when it
         stopped on SIGTERM, ``killed`` when SIGKILL was needed, and
         ``unreaped`` when cleanup could not be confirmed.
-    group_id : int or None
+    group_id : int | None
         The process group signalled, when one could be resolved.
-    returncode : int or None
+    returncode : int | None
         The direct worker's exit status, when it was collected.
     duration_seconds : float
         Wall-clock time the reap took.
-    survivors : tuple of int
+    survivors : tuple[int, ...], default=()
         Possible survivors include members with unreadable thread state.
         An empty tuple on an unreaped group means the count is unknown.
     """
@@ -131,15 +132,15 @@ def reap_process_group(
 
     Parameters
     ----------
-    process : subprocess.Popen
+    process : subprocess.Popen[bytes]
         The worker. It must have been started with ``start_new_session=True``,
         or it shares the supervisor's group and only the direct child is
         signalled.
-    terminate_grace_seconds : float
+    terminate_grace_seconds : float, default=DEFAULT_TERMINATE_GRACE_SECONDS
         How long the group may take to exit on SIGTERM.
-    kill_grace_seconds : float
+    kill_grace_seconds : float, default=DEFAULT_KILL_GRACE_SECONDS
         How long the group may take to disappear after SIGKILL.
-    owned_group_id : int, optional
+    owned_group_id : int | None, default=None
         Group captured by the caller for a worker it started in its own session.
         Retains descendant custody after the direct child has been collected.
         Must equal that worker's PID and must not be the caller's group.

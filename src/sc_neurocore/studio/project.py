@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio project persistence
@@ -205,12 +205,17 @@ def save_project(
     ValueError
         The name is unusable, the state is not an object, or it carries an
         identifier that would later interpolate into HDL or MLIR source.
-    WorkspaceAccessDenied
-        A non-admin attempted to modify a workspace owned by another actor.
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
-    WorkspaceConflict
-        The workspace moved on while the caller was editing.
+
+    Notes
+    -----
+    A called function raises ``WorkspaceAccessDenied``: a non-admin attempted to modify a workspace
+    owned by another actor.
+
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
+
+    A called function raises ``WorkspaceConflict``: the workspace moved on while the caller was
+    editing.
     """
     _ensure_dir()
     name = _safe_name(name)
@@ -283,16 +288,19 @@ def load_project(
         state, or ``{"error": ...}`` when the workspace or the requested revision does not
         exist or is not accessible.
 
-    Raises
-    ------
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
-    WorkspaceValueNotPortable
-        The revision holds a value that would not arrive as it is.
-    WorkspaceSchemaError
-        The stored document is not a workspace that this build reads.
-    ValueError
-        The name is unusable, or the document carries an unsafe HDL-facing identifier.
+    Notes
+    -----
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
+
+    A called function raises ``WorkspaceValueNotPortable``: the revision holds a value that would
+    not arrive as it is.
+
+    A called function raises ``WorkspaceSchemaError``: the stored document is not a workspace that
+    this build reads.
+
+    A called function raises ``ValueError``: the name is unusable, or the document carries an unsafe
+    HDL-facing identifier.
     """
     name = _safe_name(name)
     store = _store()
@@ -366,10 +374,9 @@ def assign_project_owner(
     OwnerAssignment
         The owner before and after.
 
-    Raises
-    ------
-    ProjectNameRefused
-        If the name cannot belong to a project.
+    Notes
+    -----
+    A called function raises ``ProjectNameRefused`` if the name cannot belong to a project.
     """
     return assign_workspace_owner(
         _store(),
@@ -411,10 +418,10 @@ def delete_project(
         ``deleted`` name, ``recoverable`` and ``token``; or an ``error`` when there is no
         such workspace.
 
-    Raises
-    ------
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
+    Notes
+    -----
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
     """
     name = _safe_name(name)
     store = _store()
@@ -462,8 +469,10 @@ def restore_project(
     ------
     ProjectNameRefused
         The token is no recovery token.
-    WorkspaceNameTaken
-        The name is in use.
+
+    Notes
+    -----
+    A called function raises ``WorkspaceNameTaken``: the name is in use.
     """
     try:
         clean_token = validate_trash_token(token)
@@ -525,10 +534,10 @@ def branch_refused_edit(
         ``project_id`` of the branch; or an ``error`` when the source workspace or revision
         does not exist.
 
-    Raises
-    ------
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
+    Notes
+    -----
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
     """
     name = _safe_name(name)
     store = _store()
@@ -592,12 +601,12 @@ def fork_project(
         The names of both workspaces with the revision and the ``project_id`` of the copy, or
         an ``error`` when the source or its revision does not exist or is not accessible.
 
-    Raises
-    ------
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
-    WorkspaceConflict
-        A workspace of the new name already exists.
+    Notes
+    -----
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
+
+    A called function raises ``WorkspaceConflict``: a workspace of the new name already exists.
     """
     name = _safe_name(name)
     new_name = _safe_name(new_name)
@@ -667,10 +676,9 @@ def review_comments(
 ) -> dict[str, Any]:
     """Return a workspace's review comments, each checked against its revision.
 
-    Raises
-    ------
-    KeyError
-        The workspace does not exist or is not accessible.
+    Notes
+    -----
+    A called function raises ``KeyError``: the workspace does not exist or is not accessible.
     """
     from sc_neurocore.studio.workspace_review import WorkspaceReviewMissing, list_comments
 
@@ -726,19 +734,29 @@ def comment_on_revision(
 
     Raises
     ------
-    KeyError
-        The workspace or the revision does not exist or is not accessible.
-    WorkspaceReviewRefused
-        The comment is empty or too long, replies to a comment on another revision, or its
-        submission key belongs to another comment of this author.
-    ProjectNameRefused
-        The project name cannot address one local workspace.
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
-    WorkspaceReviewStateChanged
-        The revision does not hold the state any more that the comment is about.
-    WorkspaceReviewStorageError
-        The stored comments, or the revision that the comment is about, cannot be read safely.
+    WorkspaceReviewMissing
+        If the revision does not exist.
+
+    Notes
+    -----
+    A called function raises ``KeyError``: the workspace or the revision does not exist or is not
+    accessible.
+
+    A called function raises ``WorkspaceReviewRefused``: the comment is empty or too long, replies
+    to a comment on another revision, or its submission key belongs to another comment of this
+    author.
+
+    A called function raises ``ProjectNameRefused``: the project name cannot address one local
+    workspace.
+
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
+
+    A called function raises ``WorkspaceReviewStateChanged``: the revision does not hold the state
+    any more that the comment is about.
+
+    A called function raises ``WorkspaceReviewStorageError``: the stored comments, or the revision
+    that the comment is about, cannot be read safely.
     """
     from sc_neurocore.studio.workspace_review import WorkspaceReviewMissing, add_comment
 
@@ -789,10 +807,10 @@ def export_project(
         The document, or an ``error`` when the workspace or its revision does not exist or is
         not accessible.
 
-    Raises
-    ------
-    WorkspaceReplaced
-        The name does not hold the project ``project_id`` any more.
+    Notes
+    -----
+    A called function raises ``WorkspaceReplaced``: the name does not hold the project
+    ``project_id`` any more.
     """
     name = _safe_name(name)
     try:
@@ -831,10 +849,10 @@ def import_project(
     dict[str, Any]
         The name, the first revision and the identity of the new project.
 
-    Raises
-    ------
-    WorkspaceSchemaError
-        The document is no workspace, or a later release wrote it. Nothing is stored.
+    Notes
+    -----
+    A called function raises ``WorkspaceSchemaError``: the document is no workspace, or a later
+    release wrote it. Nothing is stored.
     """
     name = _safe_name(name)
     created = _store().import_document(name, document, owner=owner, actor=actor, is_admin=is_admin)

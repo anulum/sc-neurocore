@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — One Studio API process per identity store
@@ -50,18 +50,27 @@ def api_lock_path(identity_path: Path) -> Path:
 def hold_identity_store(identity_path: Path) -> Path:
     """Hold ``identity_path`` for this process, or refuse because another holds it.
 
+    Parameters
+    ----------
+    identity_path : Path
+        The identity store.
+
     Returns
     -------
-    pathlib.Path
+    Path
         The lock file.
 
     Raises
     ------
     StudioApiProcessConflict
         When another process holds the store.
-    StudioApiLockUnavailable
-        When the lock file cannot be created or opened, for example because
-        the identity store's directory is not writable by this account.
+    _lock_unavailable
+        If another process holds it.
+
+    Notes
+    -----
+    A called function raises ``StudioApiLockUnavailable`` when the lock file cannot be created or
+    opened, for example because the identity store's directory is not writable by this account.
     """
     canonical = identity_path.expanduser().resolve(strict=True)
     info = canonical.stat()

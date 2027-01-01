@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Registered synthesis target profiles
@@ -76,7 +76,7 @@ def synthesis_target_profiles() -> tuple[SynthesisTargetProfile, ...]:
 
     Returns
     -------
-    tuple of SynthesisTargetProfile
+    tuple[SynthesisTargetProfile, ...]
         Independent snapshots in the same order as ``supported_targets``.
         Registration and reference capacity do not attest tool availability,
         compilation, timing closure, board execution or measured power.

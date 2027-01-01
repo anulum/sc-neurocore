@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio evidence identity scope and declared inputs
@@ -45,12 +45,12 @@ def simulation_scope(payload: Mapping[str, object]) -> dict[str, str]:
 
     Parameters
     ----------
-    payload : mapping
+    payload : Mapping[str, object]
         A Studio simulation result carrying an ``experiment`` block.
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         Experiment digest, model identity and numerical profile, omitting any
         field the payload does not record.
     """
@@ -70,14 +70,14 @@ def analysis_scope(
 
     Parameters
     ----------
-    payload : mapping
+    payload : Mapping[str, object]
         The analysis result, carrying ``analysis_metadata``.
-    request_payload : mapping
+    request_payload : Mapping[str, object]
         The request the analysis ran, which names the model when there is one.
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         Analysis type, input digest and model class where the request named one.
     """
     scope: dict[str, str] = {}
@@ -101,7 +101,7 @@ def action_scope(*, job_id: str, action_kind: str) -> dict[str, str]:
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         The job and action identity.
     """
     return {"action_kind": action_kind, "job_id": job_id}

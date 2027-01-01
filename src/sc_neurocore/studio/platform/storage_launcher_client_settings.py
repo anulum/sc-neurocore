@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — launcher client settings of the isolated API
@@ -65,6 +65,16 @@ def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 def parse_launcher_client(value: str | None) -> LauncherClientSettings | None:
     """Decode operator JSON for the launcher client; absence means none.
+
+    Parameters
+    ----------
+    value : str | None
+        The JSON text of the operator.
+
+    Returns
+    -------
+    LauncherClientSettings | None
+        The settings, or None.
 
     Raises
     ------

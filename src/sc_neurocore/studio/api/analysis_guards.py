@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio synchronous analysis guards
@@ -93,32 +93,29 @@ def _guard_analysis_request(
 
     Parameters
     ----------
-    budget:
+    budget : AnalysisBudget
         Active synchronous analysis ceilings.
-    simulation_count:
+    simulation_count : int
         Number of simulations the request drives.
-    duration:
+    duration : float
         Shared simulated time span in milliseconds.
-    dt:
+    dt : float | None
         Shared timestep in milliseconds, or ``None`` when the request defers to
         the model default.
-    model_name:
+    model_name : str | None, default=None
         Catalogue model the request drives, when it names one. Its resolved
         timestep, integrator substeps and declared state count weight the
         projection, so a substepped ten-variable model is not budgeted as a
         scalar Euler map. A request with no model keeps the scalar weight.
-
-    params:
+    params : Mapping[str, object] | None, default=None
         Model overrides that can set the effective integration clock.
-
-    has_job:
+    has_job : bool, default=True
         Whether a job can answer the request, so that the refusal names its route.
 
-    Raises
-    ------
-    HTTPException
-        With status 422 and a path-free budget detail when the request exceeds
-        the configured synchronous analysis budget.
+    Notes
+    -----
+    A called function raises ``HTTPException``: with status 422 and a path-free budget detail when
+    the request exceeds the configured synchronous analysis budget.
     """
     factors = (
         resolve_model_cost_factors(model_name, dt, params=params)
@@ -196,9 +193,9 @@ def _guard_multi_config_analysis_request(
 
     Parameters
     ----------
-    budget:
+    budget : AnalysisBudget
         Active synchronous analysis ceilings.
-    configs:
+    configs : Sequence[ModelSimulateRequest | SimulateRequest]
         Validated simulations, using each catalogue model's own clock and
         computational weight.
 
@@ -232,11 +229,11 @@ def _guard_nullcline_grid_request(
 
     Parameters
     ----------
-    budget:
+    budget : AnalysisBudget
         Active synchronous analysis ceilings.
-    grid_size:
+    grid_size : int
         Number of points per axis in the requested nullcline grid.
-    equation_count:
+    equation_count : int
         Number of ODE right-hand-side expressions evaluated at each grid point.
 
     Raises
@@ -266,15 +263,15 @@ def _guard_model_scan_request(
 
     Parameters
     ----------
-    budget:
+    budget : AnalysisBudget
         Active synchronous analysis ceilings.
-    model_count:
+    model_count : int
         Runtime catalogue size. Check fan-out before resolving details. Each
         model is then charged for its own clock and state work up to the
         runner's step cap.
-    duration:
+    duration : float
         Shared model-scan duration in milliseconds.
-    models:
+    models : Sequence[Mapping[str, Any]] | None, default=None
         Already acquired catalogue entries when the scan worker supplies them.
 
     Raises
@@ -497,8 +494,11 @@ def validate_parameter_sweep_trial(request: Mapping[str, Any], *axes: str) -> bo
     ExperimentRejected
         If the axis conflicts with a fixed or fresh trial, or the grid
         cannot be represented as exact integer plot coordinates.
-    ModelInputError
-        If the selected model refuses an endpoint or its clock.
+
+    Notes
+    -----
+    A called function raises ``ModelInputError`` if the selected model refuses an endpoint or its
+    clock.
     """
     seed_axis = bool(request.get("model_name")) and "seed" in axes
     if seed_axis and (

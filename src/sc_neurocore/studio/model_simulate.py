@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio model simulation entrypoints
@@ -375,30 +375,26 @@ def simulate_model(
     ----------
     name : str
         Registered catalogue class name.
-    param_overrides : dict[str, float] or None
+    param_overrides : dict[str, float] | None, default=None
         Constructor overrides; every key must be an overridable numeric field of
         the model and every value a finite number of the declared kind.
-    dt : float or None
+    dt : float | None, default=None
         Native timestep in the unit reported by the catalogue. ``None`` uses the model default. A model whose
         step is a fixed class attribute accepts only that value; a model without
         any timestep accepts only the Studio default of 0.1 ms.
-    duration : float
+    duration : float, default=100.0
         Requested run length in milliseconds; capped at ``max_steps`` steps and
         reported as ``steps_truncated`` in the receipt.
-    current : float or None
+    current : float | None, default=10.0
         Finite protocol amplitude; 10.0 when omitted, as before. Pass ``None`` to use the model's
         catalogue launch current.
         Integer-drive models require every sample of the protocol to be integral.
-    protocol : {"constant", "step", "ramp", "pulse", "sine"}
+    protocol : str, default="constant"
+        One of "constant", "step", "ramp", "pulse", "sine".
         Current-injection protocol.
-    frequency_hz : float
+    frequency_hz : float, default=10.0
         Sine frequency; must be positive and finite.
-    legacy_clock : bool
-        Restore the sampling and event conventions of a sealed v1 or v2 replay only.
-    bias : float
-        Level a sine oscillates about; must be finite, and zero for any
-        other protocol.
-    use_fast_path : bool
+    use_fast_path : bool, default=True
         Allow the Rust batch backend when the model declares discrete
         events and no override or explicit ``dt`` is given. The Python
         backend preserves graded outputs and their declared state. The Rust
@@ -408,11 +404,16 @@ def simulate_model(
         state contains no ``v`` records no state at all, and its
         ``state_layout`` says so. Callers that need complete-state custody pass
         ``False``.
-    max_steps : int
+    max_steps : int, default=MAX_STEPS
         Positive integer step cap of this caller (``MAX_STEPS`` for synchronous routes; a job
         may pass more). A longer request is truncated and declared as
         ``steps_truncated``; the experiment contract refuses it before
         reaching this point.
+    bias : float, default=0.0
+        Level a sine oscillates about; must be finite, and zero for any
+        other protocol.
+    legacy_clock : bool, default=False
+        Restore the sampling and event conventions of a sealed v1 or v2 replay only.
 
     Returns
     -------
@@ -423,20 +424,18 @@ def simulate_model(
         ``final_state`` snapshots, the full-resolution ``raw`` block, the
         ``display`` sample-index map and an ``effective_inputs`` receipt.
 
-    Raises
-    ------
-    ModelInputError
-        When any input is unknown, mistyped, non-finite, fractional for an
-        integer field, unsupported for the model, or when the model cannot be
-        constructed, driven, or observed at a finite firing rate under the
-        request.
-    ModelSimulationFailure
-        When a step raises or a recorded variable is non-finite or changes
-        kind or shape; the failure names the backend, the step index and the
-        simulated time at which that step started (``step * dt``).
-    RustStudioBackendError
-        When an available Rust backend fails for a reason other than an
-        unsupported model.
+    Notes
+    -----
+    A called function raises ``ModelInputError`` when any input is unknown, mistyped, non-finite,
+    fractional for an integer field, unsupported for the model, or when the model cannot be
+    constructed, driven, or observed at a finite firing rate under the request.
+
+    A called function raises ``ModelSimulationFailure`` when a step raises or a recorded variable is
+    non-finite or changes kind or shape; the failure names the backend, the step index and the
+    simulated time at which that step started (``step * dt``).
+
+    A called function raises ``RustStudioBackendError`` when an available Rust backend fails for a
+    reason other than an unsupported model.
     """
     inputs = resolve_model_run_inputs(name, param_overrides, dt, legacy_clock=legacy_clock)
     if current is None:

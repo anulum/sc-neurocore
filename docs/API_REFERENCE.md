@@ -35270,9 +35270,9 @@ cosim_bit_exact : bool
     Whether the synthesised RTL co-simulation matched the Q8.8 fixed-point
     reference bit-for-bit.
 lut_used : int
-    Look-up tables and flip-flops consumed by the synthesised design.
+    Look-up tables of the synthesised design.
 ff_used : int
-    Look-up tables and flip-flops consumed by the synthesised design.
+    Flip-flops of the synthesised design.
 worst_negative_slack_ns : float
     Worst negative slack at the target clock; ``>= 0`` means timing closed.
 clock_mhz : float
@@ -63680,26 +63680,29 @@ Verify dataset files and sample metadata against the declared manifest.
 
 Parameters
 ----------
-contract:
+contract : EventTrainingContract
     Structurally resolved input declaration.
 
 Returns
 -------
-pathlib.Path
+Path
     Absolute operator-configured root. It is never supplied by an HTTP
     request or included in exported checkpoints.
 
 Raises
 ------
-ValueError
-    If the operator has not configured a root, the expected files are
-    unavailable, or their digests, labels or groups differ.
+TrainingRefusal
+    If no local dataset folder is configured or it cannot be read, or a file or its metadata
+    differs from the manifest or lies outside the folder.
 
 Notes
 -----
 Rebuilding the manifest checks sample metadata as well as file bytes.
 This is a content check, not an immutable filesystem snapshot; the
 operator must keep the dataset unchanged while training runs.
+
+A called function raises ``ValueError`` if the operator has not configured a root, the expected
+files are unavailable, or their digests, labels or groups differ.
 
 ---
 
@@ -63720,20 +63723,20 @@ scratch : Path
     The finished tool run with the original RTL, merged netlist and raw report.
 output : Path
     Directory that receives the retained files.
-scripts : Sequence of str
+scripts : Sequence&#91;str&#93;
     The three Yosys commands executed before routing.
 clock_mhz : int
     Clock constraint passed to nextpnr.
 
 Returns
 -------
-dict
+dict&#91;str, object&#93;
     The relative recipe, exact command arguments and per-file digests.
 
-Raises
-------
-FileExistsError
-    If the replay destination has already been reserved.
+Notes
+-----
+A called function raises ``FileExistsError`` if the replay destination has already been
+reserved.
 
 ---
 
@@ -63744,18 +63747,18 @@ A finished conversion run, ready to be recorded by its job.
 
 Attributes
 ----------
-model : torch.nn.Module
+model : Any
     The trained QCFS source network.
 architecture : str
     Layer sizes, input to output.
-model_info : dict
+model_info : dict&#91;str, Any&#93;
     Parameter counts and cell summary of the source.
-observed : dict
+observed : dict&#91;str, float&#93;
     Unrounded terminal metrics; the job rounds them for publication and
     judges a preregistered criterion on them as they are.
-report : dict
+report : dict&#91;str, Any&#93;
     The sealed conversion loss report.
-target_report : dict or None
+target_report : dict&#91;str, Any&#93; | None, default=None
     The sealed target calibration, when a target profile was named.
 
 
@@ -63845,18 +63848,18 @@ config : dict&#91;str, Any&#93;
     Training request. It is resolved against the training contract here, so
     an unsupported dataset, surrogate or layer width is refused before the
     job exists rather than part-way through a run.
-job_id : str or None, optional
+job_id : str | None, default=None
     Stable platform job identifier. A random legacy identifier is generated
     when omitted.
-cancelled : Callable&#91;&#91;&#93;, bool&#93; or None, optional
+cancelled : Callable&#91;&#91;&#93;, bool&#93; | None, default=None
     Cooperative process-worker cancellation probe.
-event_sink : Callable&#91;&#91;dict&#91;str, object&#93;&#93;, None&#93; or None, optional
+event_sink : Callable&#91;&#91;dict&#91;str, object&#93;&#93;, None&#93; | None, default=None
     Sink used to persist path-free JSON events from a process worker.
-initial_state_dict : Mapping&#91;str, object&#93; or None, optional
+initial_state_dict : Mapping&#91;str, object&#93; | None, default=None
     Verified model state loaded before the first optimisation step. On its
     own this is a **warm start**: a new run beginning from those weights,
     with a fresh optimiser and generator at epoch zero.
-resume_state : TrainingResumeState or None, optional
+resume_state : TrainingResumeState | None, default=None
     Saved position of a run to continue **exactly**: the optimiser state,
     the generator states and how many epochs are already done. Supplied
     together with ``initial_state_dict``; supplying it alone would restore
@@ -63888,18 +63891,18 @@ Parameters
 ----------
 context : StudioJobContext
     Running job whose control channel is polled.
-model : torch.nn.Module
+model : Any
     The model being trained.
 epoch : int
     Epoch boundary at which the command is considered.
 job_id : str
     The running job, recorded in the attach evidence.
-emit : callable
+emit : Emit
     The job's event emitter.
 
 Returns
 -------
-dict or None
+dict&#91;str, JsonValue&#93; | None
     The written attach evidence, or None when nothing was attached.
 
 ### Function `apply_live_attach(context, model, command, epoch, *, job_id, emit)`
@@ -63909,20 +63912,20 @@ Parameters
 ----------
 context : StudioJobContext
     Running job holding the control seeds.
-model : torch.nn.Module
+model : Any
     The model being trained; loaded strictly.
-command : mapping
+command : Mapping&#91;str, object&#93;
     The attach command with its restore plan, fingerprint and seed paths.
 epoch : int
     Epoch boundary at which the attach happens.
 job_id : str
     The running job, recorded in the attach evidence.
-emit : callable
+emit : Emit
     The job's event emitter.
 
 Returns
 -------
-dict or None
+dict&#91;str, JsonValue&#93; | None
     The written attach evidence, or None when the attach was rejected.
 
 ---
@@ -63947,17 +63950,17 @@ Serialise terminal weights, and the run position when there is one.
 
 Parameters
 ----------
-model : torch.nn.Module
+model : Any
     The trained network.
 architecture : str
     Layer sizes, as the checkpoint records them.
-model_info : dict
+model_info : dict&#91;str, Any&#93;
     Architecture summary published alongside the weights.
-config : dict
+config : dict&#91;str, Any&#93;
     The resolved configuration the run executed.
-final_metrics : dict or None
+final_metrics : dict&#91;str, Any&#93; | None
     Terminal metrics, when the run reached them.
-resume_state : TrainingResumeState or None, optional
+resume_state : TrainingResumeState | None, default=None
     The position the run reached. Present, a later run can continue this
     one exactly; absent, the weights support a warm start and nothing more.
 
@@ -63980,8 +63983,14 @@ unpickling one would trade that guarantee for convenience.
 ### Class `HeatmapRefused`
 Report an invalid grid or incomplete firing-rate map with bounded detail.
 
+Parameters
+----------
+message : str
+    The message that was written for the caller.
+**detail : object
+    The fields that the answer may show.
+
 - **__init__**(message, \*\*detail)
-  - Keep the authored message and only controlled structured fields.
 - **to_public_detail**()
   - Return a transport-independent explanation without raw exception text.
 
@@ -63990,15 +63999,19 @@ Sweep a constant current and report the firing rate at each level.
 
 Parameters
 ----------
-simulate_fn:
+simulate_fn : Callable&#91;..., dict&#91;str, Any&#93;&#93;
     Callable accepting ``current=`` and returning a run result with
     ``stats.rate_hz``.
-i_min, i_max, i_steps:
-    Inclusive current range and number of levels.
+i_min : float
+    Lowest current, which is part of the sweep.
+i_max : float
+    Highest current, which is part of the sweep.
+i_steps : int
+    Number of currents.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``currents``, ``rates`` and the metric contract.
 
 ### Function `bifurcation_sweep(simulate_fn, base_config, param_name, param_min, param_max, n_values, *, variable)`
@@ -64016,29 +64029,35 @@ reported as insufficient.
 
 Parameters
 ----------
-simulate_fn:
+simulate_fn : Callable&#91;..., dict&#91;str, Any&#93;&#93;
     Callable accepting ``params=`` (and the other base-config keys) and
     returning a run result with raw traces.
-base_config:
+base_config : dict&#91;str, Any&#93;
     Run configuration shared by every sweep point (``protocol`` is
     reported).
-param_name, param_min, param_max, n_values:
-    Swept parameter and its inclusive range.
-variable:
+param_name : str
+    Name of the swept parameter.
+param_min : float
+    Its lowest value, which is part of the sweep.
+param_max : float
+    Its highest value, which is part of the sweep.
+n_values : int, default=30
+    Number of values.
+variable : str | None, default=None
     State variable analysed; the first raw trace when ``None``.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``param_name``, ``param_values``, ``attractors`` (one list per
     value), ``attractor_kinds`` (``extrema`` / ``fixed_point`` /
     ``insufficient_samples``), ``variable``, ``protocol`` and the
     metric contract.
 
-Raises
-------
-ModelInputError
-    When no run of the sweep records ``variable``, or any scalar state.
+Notes
+-----
+A called function raises ``ModelInputError`` when no run of the sweep records ``variable``, or
+any scalar state.
 
 ### Function `sensitivity_analysis(simulate_fn, base_config, param_names, perturbation)`
 Rate elasticity of each parameter under a symmetric relative perturbation.
@@ -64050,19 +64069,19 @@ because a relative perturbation of zero is no perturbation.
 
 Parameters
 ----------
-simulate_fn:
+simulate_fn : Callable&#91;..., dict&#91;str, Any&#93;&#93;
     Callable accepting ``params=`` and returning a run result with
     ``stats.rate_hz``.
-base_config:
+base_config : dict&#91;str, Any&#93;
     Run configuration; ``params`` holds the base values.
-param_names:
+param_names : Sequence&#91;str&#93;
     Parameters to perturb.
-perturbation:
+perturbation : float, default=SENSITIVITY_PERTURBATION
     Relative perturbation of each parameter.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``base_rate``, ``sensitivities`` (sorted, undefined last) and the
     metric contract; each row carries ``sensitivity`` (or ``null``),
     ``reason`` when undefined, ``rate_minus`` / ``rate_plus`` when
@@ -64186,26 +64205,26 @@ ValueError
 ### Class `MetricContract`
 What one analysis computed, in which units, and where it is valid.
 
-Parameters
+Attributes
 ----------
-kind:
+kind : str
     Stable identifier of the metric family (``"fi-curve"``,
     ``"precision-compare"``, ``"nullclines"``, …).
-definition:
+definition : str
     One-sentence statement of how the reported numbers are computed.
-units:
+units : Mapping&#91;str, str&#93;
     Unit of every reported quantity, keyed by the payload field or the
     quantity name; ``"model-defined"`` when the equation system carries no
     declared unit.
-applicability:
+applicability : tuple&#91;str, ...&#93;
     Conditions under which the metric is meaningful.
-limitations:
+limitations : tuple&#91;str, ...&#93;, default=()
     Known limits of the computation (resolution, transients, protocol).
-domain:
+domain : DomainStatus, default="complete"
     ``complete`` when every requested point was evaluated, ``partial``
     when some points were invalid and are reported, ``empty`` when no
     point could be evaluated.
-domain_detail:
+domain_detail : Mapping&#91;str, Any&#93;, default=field(default_factory=dict)
     Path-free detail of the invalid part (counts, fractions, reasons).
 
 - **__post_init__**()
@@ -64230,26 +64249,26 @@ payload.
 ### Class `StudioAnalysisResultManifest`
 Path-free metadata for one Studio analysis response.
 
-Parameters
+Attributes
 ----------
-analysis_type:
+analysis_type : str
     Stable analysis endpoint identifier such as ``"fi_curve"``.
-source:
+source : AnalysisSource
     Input surface used to produce the analysis result.
-input_sha256:
+input_sha256 : str
     SHA-256 digest of the canonical request payload.
-result_sha256:
+result_sha256 : str
     SHA-256 digest of the canonical result payload without this manifest.
-output_keys:
+output_keys : tuple&#91;str, ...&#93;
     Sorted top-level keys present in the result payload before metadata.
-evidence_classification:
+evidence_classification : StudioEvidenceClassification, default="analysis"
     Stable evidence lane label for analysis results.
-status:
+status : StudioEvidenceStatus, default="completed"
     Terminal status for this analysis evidence object.
-contract:
+contract : str | None, default=None
     Kind of the payload's metric contract (``payload&#91;"contract"&#93;``), or
     ``None`` for a payload without one.
-domain:
+domain : DomainStatus | None, default=None
     Domain verdict of that contract (``complete`` / ``partial`` /
     ``empty``), or ``None``.
 
@@ -64261,13 +64280,13 @@ Build digest-backed reproducibility metadata for an analysis result.
 
 Parameters
 ----------
-analysis_type:
+analysis_type : str
     Stable analysis endpoint identifier.
-source:
+source : AnalysisSource
     Input surface used to produce the result.
-request_payload:
+request_payload : Mapping&#91;str, Any&#93;
     Request body used to run the analysis.
-result_payload:
+result_payload : Mapping&#91;str, Any&#93;
     Result payload before or after metadata insertion.
 
 Returns
@@ -64276,24 +64295,23 @@ StudioAnalysisResultManifest
     Path-free metadata suitable for UI display, exports, and evidence
     bundles.
 
-Raises
-------
-ValueError
-    If request or result payloads cannot be encoded as portable JSON, or
-    the payload's contract block carries an unknown domain verdict.
+Notes
+-----
+A called function raises ``ValueError`` if request or result payloads cannot be encoded as
+portable JSON, or the payload's contract block carries an unknown domain verdict.
 
 ### Function `attach_analysis_result_manifest(*, analysis_type, source, request_payload, result_payload)`
 Return an analysis result with a path-free metadata manifest attached.
 
 Parameters
 ----------
-analysis_type:
+analysis_type : str
     Stable analysis endpoint identifier.
-source:
+source : AnalysisSource
     Input surface used to produce the result.
-request_payload:
+request_payload : Mapping&#91;str, Any&#93;
     Request body used to run the analysis.
-result_payload:
+result_payload : dict&#91;str, Any&#93;
     Mutable analysis result payload.
 
 Returns
@@ -64307,7 +64325,7 @@ Infer the Studio input surface from an analysis request payload.
 
 Parameters
 ----------
-request_payload:
+request_payload : Mapping&#91;str, Any&#93;
     Request body submitted to an analysis endpoint.
 
 Returns
@@ -64402,8 +64420,11 @@ Raises
 ExperimentRejected
     If the axis conflicts with a fixed or fresh trial, or the grid
     cannot be represented as exact integer plot coordinates.
-ModelInputError
-    If the selected model refuses an endpoint or its clock.
+
+Notes
+-----
+A called function raises ``ModelInputError`` if the selected model refuses an endpoint or its
+clock.
 
 ### Function `run_bifurcation_analysis(request, *, max_steps)`
 Measure seeded late-trace extrema for each point of the requested axis.
@@ -64476,17 +64497,25 @@ reason : str | None, default=None
 ### Function `validate_analysis_job_request(req)`
 Validate the job request and return kind, payload dump, and cost hints.
 
+Parameters
+----------
+req : AnalysisJobRequest
+    The request.
+
 Returns
 -------
-tuple
+tuple&#91;AnalysisKind, dict&#91;str, Any&#93;, int, float, float&#93;
     ``(analysis, payload_dump, projected_simulations, duration_ms, dt_ms)``.
 
 Raises
 ------
 AnalysisJobValidationError
     When the payload does not match the selected analysis schema.
-ExperimentRejected
-    When a trial cannot run on the selected source or conflicts with a seed axis.
+
+Notes
+-----
+A called function raises ``ExperimentRejected`` when a trial cannot run on the selected source
+or conflicts with a seed axis.
 
 ### Function `require_analysis_starts(analysis, payload_dump)`
 Refuse an analysis whose runs fail before or in their first step.
@@ -64536,9 +64565,9 @@ Validate a named worker request and run the existing analysis implementation.
 
 Parameters
 ----------
-job_context:
+job_context : StudioJobContext
     Context supplied by the registered process worker, never serialised.
-payload:
+payload : Mapping&#91;str, object&#93;
     JSON object with ``analysis``, ``payload`` and ``parameter_order``.
     The explicit parameter-name sequence preserves stable sensitivity
     ordering across transports that sort JSON object keys.
@@ -64550,8 +64579,12 @@ dict&#91;str, object&#93;
 
 Raises
 ------
-ValueError
-    The envelope or selected analysis payload is invalid.
+AnalysisJobValidationError
+    If the request does not have the form of its kind.
+
+Notes
+-----
+A called function raises ``ValueError``: the envelope or selected analysis payload is invalid.
 
 ### Function `submit_analysis_job(job_manager, req, *, owner, request_id)`
 Validate and submit one analysis job; return the public job receipt.
@@ -64562,9 +64595,9 @@ job_manager : StudioJobService
     Existing job admission and custody owner.
 req : AnalysisJobRequest
     Scientific analysis request, validated before admission.
-owner : str
+owner : str, default=LOCAL_OWNER
     Who asked for the job and may follow it; the local owner without an identity.
-request_id : str or None
+request_id : str | None, default=None
     Middleware-normalized HTTP trace, if submitted through an HTTP route.
     This is neither an identity assertion nor an idempotency key.
 
@@ -64598,7 +64631,7 @@ Parameters
 ----------
 context : StudioJobContext
     Registered worker's bounded artefact context.
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     Exactly ``quarantine_export`` containing the path-free JSON export.
     No audit sink, ledger path, clock override or callable is accepted.
 
@@ -64608,10 +64641,10 @@ dict&#91;str, object&#93;
     Existing archive receipt, manifest and summary. Artefact bytes and
     digests are produced by the original writer in this job's directory.
 
-Raises
-------
-ValueError
-    Envelope, export schema or artefact byte limits are invalid.
+Notes
+-----
+A called function raises ``ValueError``: Envelope, export schema or artefact byte limits are
+invalid.
 
 ### Function `execute_quarantine_restore_task(context, payload)`
 Validate and materialise a quarantine archive without updating the live sink.
@@ -64620,7 +64653,7 @@ Parameters
 ----------
 context : StudioJobContext
     Registered worker's bounded artefact context.
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     Exactly ``archive`` and ``manifest``; the latter may be null. The
     existing writer revalidates their schema and digest relationship.
 
@@ -64629,10 +64662,10 @@ Returns
 dict&#91;str, object&#93;
     Existing restore receipt naming generated JSONL and manifest artefacts.
 
-Raises
-------
-ValueError
-    Envelope or archive/manifest validation fails, or artefacts exceed limits.
+Notes
+-----
+A called function raises ``ValueError``: envelope or archive/manifest validation fails, or
+artefacts exceed limits.
 
 ---
 
@@ -64647,7 +64680,8 @@ context : StudioApiContext
     Existing job, settings and policy collaborators.
 body : CandidateRequest
     Complete scientific request, validated before capacity allocation.
-operation : {"simulate", "review"}
+operation : CandidateOperation
+    One of "simulate", "review".
     Registered candidate task selected by the route.
 request : Request
     Policy-authenticated principal and middleware request trace.
@@ -64662,6 +64696,8 @@ Raises
 HTTPException
     Located 422 for an invalid candidate, 422 for byte admission, or 503
     when the existing manager refuses capacity or process admission.
+StudioJobQueueFull
+    If no job can wait any more.
 
 ### Function `build_candidate_jobs_router(context)`
 Build actor-scoped candidate history, observation, control and downloads.
@@ -64685,8 +64721,13 @@ Build the candidate-package router.
 
 Parameters
 ----------
-context:
+context : StudioApiContext
     Shared runtime, policy and durable job custody.
+
+Returns
+-------
+APIRouter
+    The routes.
 
 ---
 
@@ -64732,8 +64773,13 @@ model_name : str
 
 Returns
 -------
-list of str
+list&#91;str&#93;
     Its compile configuration's ``cosim_integrators``.
+
+Raises
+------
+LookupError
+    If the model has left the catalogue since it was compiled.
 
 ### Function `refuse_cosim_before_admission(payload)`
 Answer a co-simulation the Studio would not run with its reason, before any job runs.
@@ -64804,7 +64850,7 @@ Decode a completed process result and project its public response.
 
 Parameters
 ----------
-response : Mapping of str to object
+response : Mapping&#91;str, object&#93;
     JSON-decoded process envelope with the runtime's optional job receipt.
     Completion of a process does not establish validity of its domain result.
 
@@ -64902,9 +64948,9 @@ The manager's existing per-seed limit remains independent of aggregate policy.
 
 Parameters
 ----------
-records : sequence of StudioJobRecord
+records : Sequence&#91;StudioJobRecord&#93;
     Captured records whose ordered artifacts define deterministic seed names.
-reader : callable
+reader : StudioArtifactReader
     Trusted API-side artifact reader. Each lookup verifies returned metadata,
     size and digest; construction does not read payloads or write files.
 
@@ -64937,14 +64983,16 @@ Returns
 dict&#91;str, object&#93;
     Validated JSON-compatible envelope for the named process task.
 
-Raises
-------
-EvidenceInputLimitExceeded
-    Aggregate metadata and declared binary bytes exceed the configured cap.
-EvidenceRecordRefused
-    A supplied record cannot go into a bundle, or records contradict each other.
-ValueError
-    The limit, JSON input envelope or declared sizes are invalid.
+Notes
+-----
+A called function raises ``EvidenceInputLimitExceeded``: aggregate metadata and declared binary
+bytes exceed the configured cap.
+
+A called function raises ``EvidenceRecordRefused``: a supplied record cannot go into a bundle,
+or records contradict each other.
+
+A called function raises ``ValueError``: the limit, JSON input envelope or declared sizes are
+invalid.
 
 ### Function `execute_evidence_bundle_task(context, payload)`
 Recheck snapshots/seeds and invoke the original complete bundle writer.
@@ -64966,8 +65014,10 @@ Raises
 EvidenceRefusal
     The evidence of a selected job is damaged or contradicts a supplied record.
     The supplied records alone have been checked before the job was admitted.
-ValueError
-    Envelope, record, byte budget or seed integrity fails.
+
+Notes
+-----
+A called function raises ``ValueError``: Envelope, record, byte budget or seed integrity fails.
 
 ---
 
@@ -65048,7 +65098,7 @@ Return the text a refused laboratory request may show its caller.
 
 Parameters
 ----------
-exc:
+exc : Exception
     The exception that stopped the request.
 
 Returns
@@ -65066,7 +65116,7 @@ Validate the fit replay request and its expected result digest.
 
 Parameters
 ----------
-result:
+result : dict&#91;str, Any&#93;
     The exported problem, optimiser provenance and result digest.
 
 Returns
@@ -65084,8 +65134,13 @@ Build the parameter-fitting router.
 
 Parameters
 ----------
-context:
+context : StudioApiContext
     Shared runtime state, including the existing background process manager.
+
+Returns
+-------
+APIRouter
+    The routes.
 
 ---
 
@@ -65099,16 +65154,16 @@ Return the page a launched Studio opens and the lines announcing it.
 
 Parameters
 ----------
-origin:
+origin : str
     Scheme, host and port the API serves, without a trailing slash.
-dist_dir:
+dist_dir : Path | None
     The built frontend :func:`studio_frontend_dir` found, or ``None``.
-api_docs_enabled:
+api_docs_enabled : bool, default=True
     Whether interactive documentation is mounted for this runtime profile.
 
 Returns
 -------
-tuple
+tuple&#91;str, tuple&#91;str, ...&#93;&#93;
     The URL to open, and the lines to print before opening it. Without a
     frontend the API documentation opens in development, or the OpenAPI
     schema when interactive documentation is disabled.
@@ -65118,9 +65173,9 @@ Mount the built frontend at :data:`STUDIO_UI_PATH` when one exists.
 
 Parameters
 ----------
-app:
+app : FastAPI
     FastAPI application receiving the root redirect and the static mount.
-app_module_file:
+app_module_file : str
     Path of the application module, the anchor for the checkout's build.
 
 ---
@@ -65163,20 +65218,23 @@ Parameters
 ----------
 context : StudioJobContext
     Actual supervised worker's cancellation and artifact custody.
-payload : Mapping of str to object
+payload : Mapping&#91;str, object&#93;
     Original envelope text; scientific dictionary order survives transport.
 
 Returns
 -------
-dict of str to object
+dict&#91;str, object&#93;
     Existing scientific result, also sealed as ``host/result.json``.
 
 Raises
 ------
 ValueError
     The envelope selects a different task family or invalid input.
-StudioJobCancelled
-    Cancellation was requested before execution or publication.
+
+Notes
+-----
+A called function raises ``StudioJobCancelled``: cancellation was requested before execution or
+publication.
 
 ### Function `run_host_compiler_task(context, payload)`
 Run the native compiler without confusing transport completion with acceptance.
@@ -65185,20 +65243,23 @@ Parameters
 ----------
 context : StudioJobContext
     Actual supervised worker's cancellation and artifact custody.
-payload : Mapping of str to object
+payload : Mapping&#91;str, object&#93;
     Original closed compiler envelope text, preserving exact source inputs.
 
 Returns
 -------
-dict of str to object
+dict&#91;str, object&#93;
     Existing accepted/refused compiler envelope and its actual evidence.
 
 Raises
 ------
 ValueError
     The envelope is invalid or selects an analysis task.
-StudioJobCancelled
-    Cancellation was requested before execution or publication.
+
+Notes
+-----
+A called function raises ``StudioJobCancelled``: cancellation was requested before execution or
+publication.
 
 ---
 
@@ -65226,9 +65287,11 @@ Installed local operation families under the closed host wire contract.
 
 Attributes
 ----------
-protocol, profile : str
-    Fixed protocol and local-first execution boundary, without identity grants.
-operations : tuple of str
+protocol : Literal&#91;"sc-neurocore.host-api.v1"&#93;, default="sc-neurocore.host-api.v1"
+    The fixed protocol.
+profile : Literal&#91;"local-first"&#93;, default="local-first"
+    The fixed boundary of execution, local first. It grants no identity.
+operations : tuple&#91;HostOperation, ...&#93;
     Known actions whose required dependency families imported successfully.
     This is availability, not scientific or hardware qualification.
 
@@ -65293,7 +65356,7 @@ Parameters
 context : StudioJobContext
     Registered worker context. Process cancellation is enforced by the
     supervisor; the scan also retains its cooperative stop callback.
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     Exactly ``current`` (finite, model-native input units) and ``duration``
     (finite positive milliseconds). The HTTP route supplies these values.
 
@@ -65303,12 +65366,13 @@ dict&#91;str, object&#93;
     Complete ``studio.model-scan.v1`` response with configuration/result
     digests and explicit per-model failures. No catalogue subset is used.
 
-Raises
-------
-ValueError
-    The envelope has missing/extra fields or invalid numeric values.
-StudioJobCancelled
-    The cooperative callback requests cancellation before a model runs.
+Notes
+-----
+A called function raises ``ValueError``: the envelope has missing/extra fields or invalid
+numeric values.
+
+A called function raises ``StudioJobCancelled``: the cooperative callback requests cancellation
+before a model runs.
 
 ---
 
@@ -65848,7 +65912,7 @@ Parameters
 ----------
 context : StudioJobContext
     Registered worker context holding bounded metadata and checkpoint seeds.
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     Exactly ``restore_plan`` and ``source_status`` from the source job.
     The original materializer validates lengths and digests before loading.
 
@@ -65858,12 +65922,12 @@ dict&#91;str, object&#93;
     Restore evidence also written as the canonical JSON artifact. Loaded
     tensor state remains inside this worker and is not returned.
 
-Raises
-------
-ValueError
-    Envelope, plan, seed integrity or restricted checkpoint loading fails.
-StudioJobArtifactUnavailable
-    A required submission seed is absent.
+Notes
+-----
+A called function raises ``ValueError``: Envelope, plan, seed integrity or restricted checkpoint
+loading fails.
+
+A called function raises ``StudioJobArtifactUnavailable``: a required submission seed is absent.
 
 ---
 
@@ -66060,13 +66124,34 @@ The caller's payload is not changed. The handle is trimmed and limited to
 40 characters before validation. A rejected submission creates no databank
 directory or file and appends no record.
 
+Parameters
+----------
+payload : dict&#91;str, Any&#93;
+    The submission.
+handle : str, default=""
+    Name that the contributor wants to show.
+path : Path | None, default=None
+    The databank; the default one without it.
+max_bytes : int, default=DEFAULT_DATABANK_MAX_BYTES
+    Largest size of the databank in bytes.
+max_records : int, default=DEFAULT_DATABANK_MAX_RECORDS
+    Largest number of its records.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The record as it was stored.
+
 Raises
 ------
 BenchmarkSubmissionRefused
     Joined authored violations when schema or privacy validation fails.
     This remains compatible with existing ``ValueError`` handlers.
-OSError
-    The validated submission could not be appended to the databank.
+
+Notes
+-----
+A called function raises ``OSError``: the validated submission could not be appended to the
+databank.
 
 ### Function `load_databank(*, path, limit, offset, max_bytes, max_records)`
 Return one bounded page of stored contributions.
@@ -66096,14 +66181,14 @@ dict&#91;str, Any&#93;
     ``entries``, the greatest speed-up first and equal ones in the order of arrival, and
     ``count``, how many of them the page holds.
 
-Raises
-------
-BenchmarkDatabankCapacityError
-    The store is beyond one of its budgets.
-BenchmarkDatabankDamaged
-    A stored line holds no contribution.
-ValueError
-    The page is outside its bounds.
+Notes
+-----
+A called function raises ``BenchmarkDatabankCapacityError``: the store is beyond one of its
+budgets.
+
+A called function raises ``BenchmarkDatabankDamaged``: a stored line holds no contribution.
+
+A called function raises ``ValueError``: the page is outside its bounds.
 
 ---
 
@@ -66208,9 +66293,9 @@ Raised when a required native tool is not installed on the host.
 
 Parameters
 ----------
-tools:
+tools : Sequence&#91;str&#93;
     Names of the missing tools.
-purpose:
+purpose : str
     What the tools were needed for, without repository paths.
 
 - **__init__**(tools, purpose)
@@ -66220,23 +66305,25 @@ purpose:
 ### Class `BitTrueTrace`
 Integer state words and spikes of one bit-true kernel run.
 
-Parameters
+Attributes
 ----------
-module_name:
+module_name : str
     Name the kernel was generated under.
-variables:
+variables : tuple&#91;str, ...&#93;
     Equation variable names in declaration order (the word columns).
-words:
+words : np.ndarray&#91;Any, Any&#93;
     ``(n_steps, len(variables))`` post-step state words.
-spikes:
+spikes : np.ndarray&#91;Any, Any&#93;
     ``(n_steps,)`` spike flag of every step.
-drive_words:
+drive_words : np.ndarray&#91;Any, Any&#93;
     ``(n_steps,)`` input words the kernel consumed.
-fraction:
+fraction : int
     Fractional bits of the word format (for :meth:`decoded`).
-kernel_sha256, harness_sha256:
-    Digests of the generated kernel source and of the harness ``main``.
-compiler:
+kernel_sha256 : str
+    Digest of the source of the generated kernel.
+harness_sha256 : str
+    Digest of the ``main`` of the harness.
+compiler : str
     First version line of the C compiler used.
 
 - **n_steps**()
@@ -66266,20 +66353,24 @@ Compile the neuron's bit-true kernel and run it under ``drive_words``.
 
 Parameters
 ----------
-neuron:
+neuron : EquationNeuron
     Equation neuron whose equations, parameters, threshold and reset
     rules are lowered (``method`` must be ``euler`` or ``map``).
-data_width, fraction:
-    Fixed-point word geometry.
-overflow, rounding:
-    Accumulate overflow and product rounding policies of the kernel.
-drive_words:
+data_width : int
+    Width of a fixed-point word in bits.
+fraction : int
+    Fractional bits of a word.
+overflow : str
+    What the accumulator of the kernel does on overflow.
+rounding : str
+    How the kernel rounds a product.
+drive_words : Sequence&#91;int&#93; | np.ndarray&#91;Any, Any&#93;
     One already-encoded signed input word per step. The caller is
     responsible for representability; a word outside the ``data_width``
     range is rejected here rather than wrapped.
-module_name:
+module_name : str, default="sc_studio_bittrue"
     Identifier for the generated kernel.
-timeout_seconds:
+timeout_seconds : float, default=120.0
     Budget for each of the compile and the run.
 
 Returns
@@ -66289,8 +66380,6 @@ BitTrueTrace
 
 Raises
 ------
-NativeToolUnavailable
-    When no C compiler is installed.
 NativeExecutionError
     When compilation or execution fails or times out.
 ZeroDivisorError
@@ -66299,6 +66388,10 @@ ZeroDivisorError
 ValueError
     For an empty or oversized drive, a word outside the format, or a
     kernel configuration the generator rejects.
+
+Notes
+-----
+A called function raises ``NativeToolUnavailable`` when no C compiler is installed.
 
 ---
 
@@ -66331,6 +66424,8 @@ CatalogueCandidateUnavailable
 RuntimeError
     If an identified source resource cannot be read or encoded. Resource
     faults must not be presented as defects in the author's proposal.
+ValueError
+    If the model has no valid metadata or units.
 
 ---
 
@@ -66339,9 +66434,16 @@ RuntimeError
 ### Function `compare_expressions(parent, candidate)`
 Compare two equations as text and as mathematics.
 
+Parameters
+----------
+parent : str
+    Equation of the model that is the parent.
+candidate : str
+    Equation of the candidate.
+
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``status`` is ``unchanged`` (same text), ``equivalent`` (equal after
     simplification), ``changed`` (with ``difference``, candidate minus
     parent), ``undecided`` (too large to simplify here) or
@@ -66355,9 +66457,14 @@ Both are Universal DSL schema documents.
 ### Function `diff_candidate(document)`
 Diff a validated candidate against the catalogue model it names as parent.
 
+Parameters
+----------
+document : Mapping&#91;str, Any&#93;
+    The candidate, already checked.
+
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The diff, or a statement of why there is none: the candidate names no
     parent, or the parent has no canonical schema to compare with.
 
@@ -66374,7 +66481,7 @@ Encode the candidate's canonical finite JSON representation.
 
 Parameters
 ----------
-document:
+document : Mapping&#91;str, object&#93;
     Candidate fields and metadata, including Unicode attribution.
 
 Returns
@@ -66400,7 +66507,7 @@ attributes retain the sandbox's existing semantics.
 
 Parameters
 ----------
-tree:
+tree : ast.AST
     Candidate expression syntax tree approved by the equation safety gate.
 
 Returns
@@ -66437,9 +66544,10 @@ Parameters
 ----------
 request : CandidateRequest
     Complete candidate; simulation additionally carries current and steps.
-operation : {"simulate", "review"}
+operation : CandidateOperation
+    One of "simulate", "review".
     Selected registered operation, never an import path from the caller.
-max_request_bytes : int
+max_request_bytes : int, default=MAX_CANDIDATE_REQUEST_BYTES
     Submission ceiling, further restricted by the configured artifact limit.
 
 Returns
@@ -66449,10 +66557,13 @@ CandidateJobInput
 
 Raises
 ------
-CandidateRejected
-    Candidate admission fails with located diagnostics.
 CandidateRunRefused
     Operation, request shape or encoded byte budget is invalid.
+
+Notes
+-----
+A called function raises ``CandidateRejected``: candidate admission fails with located
+diagnostics.
 
 ---
 
@@ -66465,7 +66576,7 @@ Parameters
 ----------
 context : StudioJobContext
     Existing bounded process context and confined input/artifact custody.
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     Exactly the admitted request and candidate SHA-256 digests.
 
 Returns
@@ -66473,12 +66584,13 @@ Returns
 dict&#91;str, object&#93;
     Unchanged simulation result; request, candidate and result are artifacts.
 
-Raises
-------
-ValueError
-    The seed, candidate, envelope or digest binding is invalid.
-StudioJobCancelled
-    Cancellation was observed before or after scientific execution.
+Notes
+-----
+A called function raises ``ValueError``: the seed, candidate, envelope or digest binding is
+invalid.
+
+A called function raises ``StudioJobCancelled``: cancellation was observed before or after
+scientific execution.
 
 ### Function `execute_candidate_review_task(context, payload)`
 Run every proposed reference test and preserve the original review digest.
@@ -66487,7 +66599,7 @@ Parameters
 ----------
 context : StudioJobContext
     Existing supervised process context with confined artifact custody.
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     Exactly the admitted request and candidate SHA-256 digests.
 
 Returns
@@ -66495,12 +66607,12 @@ Returns
 dict&#91;str, object&#93;
     Existing review packet, without catalogue promotion or independent grade.
 
-Raises
-------
-ValueError
-    The request, candidate or digest binding is invalid.
-StudioJobCancelled
-    Cancellation was observed before or after scientific execution.
+Notes
+-----
+A called function raises ``ValueError``: the request, candidate or digest binding is invalid.
+
+A called function raises ``StudioJobCancelled``: cancellation was observed before or after
+scientific execution.
 
 ---
 
@@ -66662,12 +66774,11 @@ Infer units using an immutable snapshot of the admitted symbol descriptions.
 
 Parameters
 ----------
-symbols : mapping
-    State, parameter and input units, and dimensionless namespace constants.
-    Function names are handled only as callees, never as numeric quantities.
+symbols : Mapping&#91;str, Unit&#93;
+    State, parameter and input units, and dimensionless namespace constants. Function names are
+    handled only as callees, never as numeric quantities.
 
 - **__init__**(symbols)
-  - Copy the symbol declarations so later caller mutations cannot alter admission.
 - **infer**(expression)
   - Require a scalar result after checking every expression path.
 
@@ -66680,9 +66791,9 @@ Apply a scalar unit rule to every element of broadcastable arrays.
 
 Parameters
 ----------
-arguments : tuple
+arguments : tuple&#91;UnitValue, ...&#93;
     Scalar or sequence unit descriptions; None is not an input quantity.
-rule : callable
+rule : Callable&#91;&#91;tuple&#91;Unit, ...&#93;&#93;, Unit&#93;
     Scalar unit rule, which never evaluates numerical model expressions.
 
 Returns
@@ -66703,7 +66814,7 @@ Parameters
 ----------
 name : str
     Direct callee already admitted by the equation safety and arity gates.
-arguments : tuple
+arguments : tuple&#91;UnitValue, ...&#93;
     All statically inspected argument descriptions, including literal None
     in permitted optional output and clipping-bound positions.
 
@@ -66728,16 +66839,16 @@ An authored dimensional-admission failure, safe to place beside a field.
 ### Class `Unit`
 Base dimensions, numeric scale and an optional static dimensionless value.
 
-Parameters
+Attributes
 ----------
-dimensions : tuple of pairs
+dimensions : tuple&#91;tuple&#91;str, Fraction&#93;, ...&#93;, default=()
     Sorted base-dimension names and rational powers, omitting zero powers.
-scale : float
+scale : float, default=1.0
     Positive multiplier from the declared unit to its base units.
-constant : fractions.Fraction, optional
+constant : Fraction | None, default=None
     Known dimensionless literal or immutable parameter value. State and
     input samples never receive a constant, even when initially zero.
-literal : bool
+literal : bool, default=False
     Whether the constant comes solely from numeric literals. Only a
     literal zero, rather than a named zero parameter, is an additive
     identity that may take the other operand's physical unit.
@@ -66750,11 +66861,11 @@ literal : bool
 ### Class `UnitSequence`
 An authored sequence or a unit-wise array-function result.
 
-Parameters
+Attributes
 ----------
-items : tuple
+items : tuple&#91;UnitValue, ...&#93;
     Unit descriptions of all elements, including unselected elements.
-array : bool
+array : bool, default=False
     Whether an array function produced this value. Plain Python sequences
     retain the runtime's refusal of numeric sequence arithmetic.
 
@@ -66801,8 +66912,10 @@ Require equal dimensions and scales, allowing a literal additive zero.
 
 Parameters
 ----------
-first, second : Unit
-    Quantities joined by addition, comparison, a branch or an assignment.
+first : Unit
+    First quantity of an addition, a comparison, a branch or an assignment.
+second : Unit
+    Second quantity of it.
 
 Returns
 -------
@@ -66827,19 +66940,21 @@ Returns
 None
     No unit or numeric value is changed.
 
-Raises
-------
-CandidateUnitRefused
-    The argument is physical or uses a scale such as percent or degrees.
+Notes
+-----
+A called function raises ``CandidateUnitRefused``: the argument is physical or uses a scale such
+as percent or degrees.
 
 ### Function `product(first, second, *, divide)`
 Combine physical dimensions and scales for multiplication or division.
 
 Parameters
 ----------
-first, second : Unit
-    Inferred scalar operands.
-divide : bool
+first : Unit
+    First inferred factor.
+second : Unit
+    Second inferred factor.
+divide : bool, default=False
     Subtract the second operand's powers and divide its scale when true.
 
 Returns
@@ -66861,14 +66976,14 @@ Check units in an otherwise admitted candidate and locate every failure.
 
 Parameters
 ----------
-document : mapping
+document : Mapping&#91;str, Any&#93;
     Candidate JSON already accepted by the structural and DSL gates. State
     and parameter numbers retain their declared magnitudes; units supply
     metadata, never a conversion request.
 
 Returns
 -------
-tuple of pairs
+tuple&#91;tuple&#91;str, str&#93;, ...&#93;
     JSON pointers and deliberately authored refusal messages. Dynamics are
     derivatives for ODE profiles and next-state values for maps; resets
     retain state units, rates use inverse declared time, probabilities and
@@ -66893,9 +67008,14 @@ What a catalogue query asks for; every field left at its default is no filter.
 ### Function `query_catalogue(query)`
 Return the identities ``query`` admits and the facet counts around them.
 
+Parameters
+----------
+query : CatalogueQuery
+    What is asked for.
+
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``schema_version``, the ``corpus_revision`` the answer was computed on,
     ``total`` registered identities, ``matched`` count, the matching
     ``models`` (names, sorted) and ``facets``: for each facet, the count per
@@ -66909,8 +67029,12 @@ dict
 ### Class `ReceiptSnapshot`
 Load one receipt inventory lazily for one catalogue, detail or seal operation.
 
+Parameters
+----------
+directory : Path, default=RECEIPT_DIR
+    Actual append-only facet receipt store for this operation.
+
 - **__init__**(directory)
-  - Select an input directory without reading or verifying any receipt.
 - **read**()
   - Read the inventory once, retrying normally after a failed parse.
 
@@ -66921,14 +67045,14 @@ Parameters
 ----------
 class_name : str
     Registered canonical class name.
-profile : str or None
+profile : str | None
     Exact Studio schema profile, or the verifier's normal profile selection.
-snapshot : ReceiptSnapshot or None
+snapshot : ReceiptSnapshot | None, default=None
     Operation-local parsed inputs; an independent call reads fresh inputs.
 
 Returns
 -------
-dict
+dict&#91;str, object&#93;
     Verified profile, science/silicon tiers and every facet's status,
     receipt, changed subjects, problems and evidence references.
 
@@ -67238,7 +67362,7 @@ Parameters
 ----------
 model : str
     The registered catalogue class name.
-parameters : mapping
+parameters : Mapping&#91;str, float | int | None&#93;
     Resolved constructor values, including defaults. Domain validation of
     dimensions is owned by the model. Negative values require no buffer.
 
@@ -67270,14 +67394,14 @@ the 1x reference floor.
 
 Parameters
 ----------
-record : pathlib.Path, optional
+record : Path, default=_BENCH_FILE
     The record written by ``benchmarks/bench_dcls_tent_kernel.py``. The
     default is the one committed beside the source; an installed package has
     none.
 
 Returns
 -------
-dict or None
+dict&#91;str, Any&#93; | None
     The measurement context and one row per backend that ran, or ``None``
     without a record.
 
@@ -67332,12 +67456,12 @@ Write a reproducible gzip/tar archive from a verified desktop bundle.
 
 Parameters
 ----------
-root : pathlib.Path
+root : Path
     Complete existing payload accepted by ``verify_bundle``.
-destination : pathlib.Path
+destination : Path
     New archive path in an existing directory outside the input bundle.
     Existing files and symlinks are never replaced.
-prepare_release : bool, optional
+prepare_release : bool, default=False
     Seal the Linux distribution permissions and required Qt locale directory
     into the output. The default exports the source seal exactly.
 
@@ -67350,9 +67474,6 @@ Raises
 ------
 DesktopStartRefused
     Output placement is invalid, input changes while read, or sealing refuses.
-OSError
-    Reading, writing or atomic no-replace publication fails. No partial
-    destination is published; this operation owns only its temporary file.
 
 Notes
 -----
@@ -67361,6 +67482,9 @@ level are fixed. Byte reproducibility assumes the same Python/zlib toolchain.
 Both modes preserve regular file bodies, internal symlink targets and the
 declared compatibility key. Release preparation operates on archive metadata
 and leaves the source and any hard-linked caches untouched.
+
+A called function raises ``OSError``: Reading, writing or atomic no-replace publication fails.
+No partial destination is published; this operation owns only its temporary file.
 
 ### Function `main()`
 Export a complete sealed payload through the operator's module command.
@@ -67422,7 +67546,7 @@ version : str
 compatibility_key : str
     SHA-256 identity of the qualified data contract. Equal keys permit
     activation and rollback; creating a manifest does not qualify a key.
-entries : tuple of BundleEntry
+entries : tuple&#91;BundleEntry, ...&#93;
     Complete ordered payload inventory, excluding the manifest itself.
 
 - **build_id**()
@@ -67433,7 +67557,7 @@ Inventory and atomically seal a real self-contained Linux desktop payload.
 
 Parameters
 ----------
-root : pathlib.Path
+root : Path
     Existing directory containing the full runtime, UI, bootstrap and icon.
 version : str
     Distribution version, optionally with a prerelease or build suffix.
@@ -67445,24 +67569,22 @@ Returns
 BundleManifest
     Exact content inventory also written to ``bundle.json``.
 
-Raises
-------
-DesktopStartRefused
-    Metadata, platform, required resources or filesystem entries are invalid.
-OSError
-    Reading the payload or writing the manifest fails.
-
 Notes
 -----
 This checksum contract provides integrity, not publisher authentication,
 scientific acceptance or a claim that a compatibility key was qualified.
+
+A called function raises ``DesktopStartRefused``: Metadata, platform, required resources or
+filesystem entries are invalid.
+
+A called function raises ``OSError``: reading the payload or writing the manifest fails.
 
 ### Function `verify_bundle(root)`
 Verify every payload entry before installation, activation or removal.
 
 Parameters
 ----------
-root : pathlib.Path
+root : Path
     Existing bundle directory, including its bounded ``bundle.json``.
 
 Returns
@@ -67474,8 +67596,10 @@ Raises
 ------
 DesktopStartRefused
     The manifest or actual payload is missing, modified or unsupported.
-OSError
-    A filesystem entry cannot be inspected.
+
+Notes
+-----
+A called function raises ``OSError``: a filesystem entry cannot be inspected.
 
 ---
 
@@ -67488,7 +67612,7 @@ Attributes
 ----------
 port : int
     Reserved listening port, retained to preserve browser storage origin.
-project_root : pathlib.Path
+project_root : Path
     Absolute project location selected before the backend starts.
 
 
@@ -67497,36 +67621,38 @@ Read a bounded configuration without overwriting unknown schema versions.
 
 Parameters
 ----------
-path : pathlib.Path
+path : Path
     Configuration file in the user's XDG configuration directory.
 
 Returns
 -------
-DesktopConfiguration or None
+DesktopConfiguration | None
     Valid retained configuration, or no prior successful launch.
 
 Raises
 ------
 DesktopStartRefused
     The file is unreadable, non-regular, malformed, oversized, or unsupported.
-StudioProjectRootRefused
-    The retained project directory is unusable.
+
+Notes
+-----
+A called function raises ``StudioProjectRootRefused``: the retained project directory is
+unusable.
 
 ### Function `write_configuration(path, configuration)`
 Atomically retain an admitted origin and namespace with private permissions.
 
 Parameters
 ----------
-path : pathlib.Path
+path : Path
     File whose parent directory was prepared by the desktop launcher.
 configuration : DesktopConfiguration
     Configuration from a backend that passed readiness admission.
 
-Raises
-------
-OSError
-    The write or atomic replacement failed. The previous file is preserved
-    unless replacement completed.
+Notes
+-----
+A called function raises ``OSError``: the write or atomic replacement failed. The previous file
+is preserved unless replacement completed.
 
 ---
 
@@ -67549,6 +67675,11 @@ int
 ### Class `DesktopInstallation`
 Manage the code installation without migrating or removing user data.
 
+Parameters
+----------
+environ : Mapping&#91;str, str&#93; | None, default=None
+    User home/XDG configuration, or the actual process environment.
+
 Attributes
 ----------
 profile : DesktopPaths
@@ -67559,7 +67690,6 @@ registration : DesktopRegistration
     Owned command launchers and freedesktop menu entry.
 
 - **__init__**(environ)
-  - Resolve a profile and its managed code location without writing files.
 - **install**(source)
   - Copy, verify and activate a self-contained bundle at its content identity.
 - **rollback**(build_id)
@@ -67599,9 +67729,15 @@ XDG directories and the legacy project location for one desktop user.
 
 Attributes
 ----------
-config, data, state, cache : pathlib.Path
-    Canonical per-user locations outside the application installation.
-legacy_projects : pathlib.Path
+config : Path
+    Folder of the settings of this user.
+data : Path
+    Folder of the data of this user.
+state : Path
+    Folder of the state of this user.
+cache : Path
+    Folder of the cache of this user. None of the four lies in the installation.
+legacy_projects : Path
     Existing standalone project namespace; never moved automatically.
 
 - **from_environment**(environ)
@@ -67637,17 +67773,23 @@ pid : int
     Direct owned child process, also its session/group leader.
 origin : str
     Stable IPv4 loopback origin used by HTTP, WebSocket and browser storage.
-version, ui_sha256 : str
-    Source package version and exact served interface entry digest.
-project_root : pathlib.Path
+version : str
+    Version of the source package.
+ui_sha256 : str
+    Digest of the entry page that is served.
+project_root : Path
     Selected project namespace, outside installation resources.
 
 
 ### Class `DesktopBackend`
 Own one backend and retain custody across startup failure and window exit.
 
+Parameters
+----------
+environ : Mapping&#91;str, str&#93; | None, default=None
+    Actual user environment by default; copied without mutating the caller.
+
 - **__init__**(environ)
-  - Resolve one profile without starting a process or creating directories.
 - **returncode**()
   - Return child exit status, or ``None`` before startup or while running.
 - **cancel_startup**()
@@ -67716,16 +67858,30 @@ ProcessWork | None
 ### Class `DesktopRequestPolicy`
 Admit only owned HTTP/WebSocket traffic and local renderer resources.
 
+Parameters
+----------
+origin : str
+    Exact origin returned by desktop backend admission.
+parent : QObject
+    Qt owner retaining the interceptor for the profile lifetime.
+
 - **__init__**(origin, parent)
-  - Bind a renderer to its admitted backend origin.
 - **interceptRequest**(info)
   - Block remote/file requests while permitting owned API and UI resources.
 
 ### Class `DesktopPage`
 Keep application navigation local; user-selected external links use the OS.
 
+Parameters
+----------
+profile : QWebEngineProfile
+    User-specific persistent browser profile.
+origin : str
+    Exact admitted application origin.
+parent : QObject
+    Qt owner of the page.
+
 - **__init__**(profile, origin, parent)
-  - Use one persistent profile without exposing any native web channel.
 - **acceptNavigationRequest**(url, navigation_type, is_main_frame)
   - Admit owned navigation and open only user-selected HTTP links externally.
 
@@ -67736,8 +67892,12 @@ Keep application navigation local; user-selected external links use the OS.
 ### Class `StudioWindow`
 Own one persistent browser profile and the backend serving its interface.
 
+Parameters
+----------
+backend : DesktopBackend
+    A fresh owner for this user's desktop profile and child processes.
+
 - **__init__**(backend)
-  - Show startup immediately and begin actual backend admission asynchronously.
 - **closeEvent**(event)
   - Keep Qt alive until startup and owned backend cleanup have finished.
 
@@ -67754,15 +67914,15 @@ model : AuthoredEquationModel
     Ordered equation, state, parameter, timing and event declarations.
 out_dir : Path
     New or empty directory for the hardware-path manifest and artefacts.
-q_format : str, optional
+q_format : str, default="Q8.8"
     Signed fixed-point format with 8, 16 or 32 total bits.
-current : float, optional
+current : float, default=DEFAULT_CURRENT
     Constant drive before the mandatory stress schedule.
-n_steps : int, optional
+n_steps : int, default=DEFAULT_N_STEPS
     Number of constant-drive cycles, from 1 to 2048.
-target : str, optional
+target : str, default=DEFAULT_TARGET
     Studio synthesis target. Route where the relevant nextpnr is available.
-module_name : str, optional
+module_name : str, default="sc_equation_neuron"
     Unescaped Verilog top-level name.
 
 Returns
@@ -67781,6 +67941,15 @@ HardwarePathRefusal
 
 ### Class `EquationIRRefusal`
 A controlled compiler refusal without generated exception diagnostics.
+
+Parameters
+----------
+stage : IRStage
+    Where the compiler stopped.
+code : IRRefusalCode
+    Stable name of the reason.
+message : str
+    Explanation for the caller.
 
 Attributes
 ----------
@@ -67811,25 +67980,37 @@ Native graph result with narrowly scoped validation claims.
 
 Attributes
 ----------
-operation : str
+operation : IROperation
     Completed compiler action.
-ir_text, graph_name : str
-    Canonical native graph and its actual module name.
-n_ops, n_inputs, n_outputs : int
-    Actual graph operation and data-port counts; implicit clocks are not inputs.
-valid, errors : bool and list of str
-    Structural verification only, never a hardware qualification.
+ir_text : str
+    The native graph in its normal form.
+graph_name : str
+    Name of its module.
+n_ops : int
+    Number of operations in the graph.
+n_inputs : int
+    Number of data inputs; an implicit clock is none.
+n_outputs : int
+    Number of data outputs.
+valid : bool
+    Whether the structure was verified, which says nothing about a device.
+errors : list&#91;str&#93;, default=Field(default_factory=list)
+    What the verification found.
 source_present : bool
     Whether the native graph contains a source payload.
-source_replay : str
+source_replay : Literal&#91;"passed", "unavailable", "not_requested"&#93;
     Semantic replay was passed, unavailable, or not requested.
-source_sha256, source_graph_sha256 : str or None
-    Native source-binding hashes, without an authentication claim.
-clocks_per_timestep, pipeline_registers : int or None
-    Actual compiler output contract, absent on structure-only inspection.
-output_widths : list of EquationIRPort or None
+source_sha256 : str | None
+    Digest of the source, without a claim about its author.
+source_graph_sha256 : str | None
+    Digest of the graph of the source.
+clocks_per_timestep : int | None, default=None
+    Clocks for one time step, as the compiler states; None when only the structure was read.
+pipeline_registers : int | None, default=None
+    Number of pipeline registers, as the compiler states; None when only the structure was read.
+output_widths : list&#91;EquationIRPort&#93; | None, default=None
     Ordered physical output widths when a model has been compiled or replayed.
-systemverilog : str or None
+systemverilog : str | None, default=None
     Actual native emitted RTL for the emission operation.
 
 
@@ -67846,10 +68027,10 @@ Returns
 EquationIRResult
     Actual graph, source digests, cadence and output contract.
 
-Raises
-------
-EquationIRRefusal
-    Source, profile or native dependency cannot be admitted.
+Notes
+-----
+A called function raises ``EquationIRRefusal``: Source, profile or native dependency cannot be
+admitted.
 
 ### Function `equation_model(model)`
 Construct the public model without stepping or replacing its random keys.
@@ -67882,10 +68063,9 @@ Returns
 EquationIRResult
     Structural diagnostics and source availability, without replayed metadata.
 
-Raises
-------
-EquationIRRefusal
-    Native parsing or dependency admission fails.
+Notes
+-----
+A called function raises ``EquationIRRefusal``: native parsing or dependency admission fails.
 
 ### Function `replay_equation_ir(request)`
 Recompile bound source and require equality with the submitted graph.
@@ -67900,10 +68080,10 @@ Returns
 EquationIRResult
     Semantic source consistency and actual reconstructed output contract.
 
-Raises
-------
-EquationIRRefusal
-    Source is missing, malformed, inconsistent or unsupported.
+Notes
+-----
+A called function raises ``EquationIRRefusal``: source is missing, malformed, inconsistent or
+unsupported.
 
 ### Function `emit_equation_systemverilog(request)`
 Emit native RTL, enforcing replay whenever source metadata is present.
@@ -67932,9 +68112,9 @@ A finite magnitude and optional authored physical unit.
 
 Attributes
 ----------
-value : int or float
+value : FiniteNumber
     Magnitude in the declared unit, or the unannotated numerical convention.
-unit : str or None
+unit : NonemptyText | None, default=None
     Pint expression whose dimensions are checked by the model constructor.
 
 
@@ -67943,7 +68123,7 @@ An ordered initial state, parameter or immutable constant.
 
 Attributes
 ----------
-name : str
+name : NonemptyText
     Authored symbol passed unchanged to the equation model.
 
 
@@ -67952,9 +68132,9 @@ An ordered state right-hand side or reset expression.
 
 Attributes
 ----------
-name : str
+name : NonemptyText
     State variable updated by the declaration.
-expression : str
+expression : NonemptyText
     Authored right-hand side under the numerical and event semantics.
 
 
@@ -67963,29 +68143,56 @@ Serializable constructor inputs of a native-compilable equation model.
 
 Attributes
 ----------
-equations, initial_state, parameters, constants, reset : list
-    Ordered declarations. Repeated names refuse before dictionary conversion.
-    An empty initial state selects the public constructor's default.
-    Numeric partial states retain their supplied values; omitted equation
-    states start at zero. Additional initial-state names declare held words.
-    Strict units require an explicit initial value for every equation state.
-dt : EquationValue
-    Positive inner timestep, with an explicit time unit in strict mode.
-method : str
-    Maintained integrator; order is retained for Gauss–Seidel updates.
-threshold, rate_expression, probability_expression, spike_value : str or None
+equations : Annotated&#91;list&#91;EquationExpression&#93;, Field(min_length=1)&#93;
+    Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial
+    state selects the public constructor's default. Numeric partial states retain their supplied
+    values; omitted equation states start at zero. Additional initial-state names declare held
+    words. Strict units require an explicit initial value for every equation state.
+initial_state : list&#91;NamedEquationValue&#93;, default=Field(default_factory=list)
+    Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial
+    state selects the public constructor's default. Numeric partial states retain their supplied
+    values; omitted equation states start at zero. Additional initial-state names declare held
+    words. Strict units require an explicit initial value for every equation state.
+parameters : list&#91;NamedEquationValue&#93;, default=Field(default_factory=list)
+    Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial
+    state selects the public constructor's default. Numeric partial states retain their supplied
+    values; omitted equation states start at zero. Additional initial-state names declare held
+    words. Strict units require an explicit initial value for every equation state.
+constants : list&#91;NamedEquationValue&#93;, default=Field(default_factory=list)
+    Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial
+    state selects the public constructor's default. Numeric partial states retain their supplied
+    values; omitted equation states start at zero. Additional initial-state names declare held
+    words. Strict units require an explicit initial value for every equation state.
+reset : list&#91;EquationExpression&#93;, default=Field(default_factory=list)
+    Ordered declarations. Repeated names refuse before dictionary conversion. An empty initial
+    state selects the public constructor's default. Numeric partial states retain their supplied
+    values; omitted equation states start at zero. Additional initial-state names declare held
+    words. Strict units require an explicit initial value for every equation state.
+threshold : NonemptyText | None, default=None
     Authored event condition, stochastic threshold and graded-spike rules.
-detection, threshold_rng : str
+dt : EquationValue, default=Field(default_factory=lambda: EquationValue(value=0.1))
+    Positive inner timestep, with an explicit time unit in strict mode.
+method : IntegrationMethod, default="euler"
+    Maintained integrator; order is retained for Gauss–Seidel updates.
+detection : Literal&#91;"level", "crossing", "poisson", "escape_rate"&#93;, default="level"
     Maintained event detection and threshold random generator.
-substeps : int
+substeps : Annotated&#91;int, Field(strict=True, ge=1)&#93;, default=1
     Positive inner steps per macro timestep.
-rng_seed : str
+rate_expression : NonemptyText | None, default=None
+    Authored event condition, stochastic threshold and graded-spike rules.
+probability_expression : NonemptyText | None, default=None
+    Authored event condition, stochastic threshold and graded-spike rules.
+spike_value : NonemptyText | None, default=None
+    Authored event condition, stochastic threshold and graded-spike rules.
+threshold_rng : Literal&#91;"lfsr16", "philox"&#93;, default="lfsr16"
+    Maintained event detection and threshold random generator.
+rng_seed : ExactSeed, default=str(DEFAULT_LFSR16_SEED)
     Canonical decimal unsigned 64-bit key; strings avoid JavaScript loss.
-random_stream : int
+random_stream : Annotated&#91;int, Field(strict=True, ge=0, lt=2 ** 32)&#93;, default=0
     Unsigned 32-bit counter-based random stream.
-units : str
+units : Literal&#91;"none", "strict"&#93;, default="none"
     Explicit dimensional-validation mode.
-input_unit : EquationValue or None
+input_unit : EquationValue | None, default=None
     Authored quantity declaring the drive's physical dimension.
 
 Notes
@@ -67999,18 +68206,26 @@ Native scalar geometry, product-register and function-lowering choices.
 
 Attributes
 ----------
-module_name : str
+module_name : NonemptyText, default="sc_equation_neuron"
     Authored HDL identifier, validated by the compiler.
-data_width, fraction : int
-    Total scalar and fractional bits; the compiler admits geometry.
-signed : bool
+data_width : Annotated&#91;int, Field(strict=True, ge=1)&#93;, default=16
+    All bits of a word; the compiler decides which widths it takes.
+fraction : Annotated&#91;int, Field(strict=True, ge=0)&#93;, default=8
+    Fractional bits of a word.
+signed : Annotated&#91;bool, Field(strict=True)&#93;, default=True
     Requested signedness; unsupported datapaths refuse explicitly.
-overflow, rounding : str
-    Integrated-state overflow and product rounding semantics.
-pipeline_stages, pipeline_points : int and list of str
-    Global product-register selection or explicit product names.
-function_lowering, random_precision : str
-    Existing function and normal-draw lowering profiles.
+overflow : Literal&#91;"saturate", "wrap", "trap"&#93;, default="saturate"
+    What an integrated state does on overflow.
+rounding : Literal&#91;"truncate", "nearest", "bankers"&#93;, default="truncate"
+    How a product is rounded.
+pipeline_stages : Annotated&#91;int, Field(strict=True, ge=0)&#93;, default=0
+    Number of registers for every product.
+pipeline_points : list&#91;NonemptyText&#93;, default=Field(default_factory=list)
+    Names of the products that get a register.
+function_lowering : Literal&#91;"lut-v1", "v2"&#93;, default="v2"
+    How functions are computed in the circuit.
+random_precision : Literal&#91;"standard", "exact"&#93;, default="standard"
+    How normal draws are computed in the circuit.
 
 
 ### Class `EquationIRRequest`
@@ -68018,12 +68233,12 @@ Versioned authored model and profile for a bounded compiler job.
 
 Attributes
 ----------
-schema_version : str
+schema_version : Literal&#91;"studio.equation-ir-request.v1"&#93;
     Required descriptive identity; old lossy bodies are not made equivalent
     by silently filling missing source declarations.
 model : AuthoredEquationModel
     Complete serializable model declaration.
-profile : EquationIRProfile
+profile : EquationIRProfile, default=Field(default_factory=EquationIRProfile)
     Numerical and hardware-output choices.
 
 
@@ -68032,7 +68247,7 @@ Native graph text for bounded structural or semantic inspection.
 
 Attributes
 ----------
-ir_text : str
+ir_text : NonemptyText
     Actual native text, including its source binding when present.
 
 
@@ -68041,7 +68256,7 @@ SystemVerilog emission with an explicit source-consistency requirement.
 
 Attributes
 ----------
-source_policy : str
+source_policy : Literal&#91;"require-bound", "structural-only"&#93;, default="require-bound"
     Require a replayable source by default. Structural-only emission permits
     unsourced native graphs, without making an authored-model claim.
     A source binding, when present, must always replay successfully.
@@ -68109,23 +68324,23 @@ Check the operator's budget for encoded inputs and loader collation.
 
 Parameters
 ----------
-contract:
+contract : EventTrainingContract
     Structurally validated temporal input and complete split plan.
-batch_size:
+batch_size : int
     Requested positive batch size. Accounting uses the largest actual
     batch possible in the selected training and evaluation parts.
 
 Returns
 -------
-dict
+dict&#91;str, int | str&#93;
     Path-free accounting receipt with explicit sample, collation and
     boolean encoding buffers, dimensions and operator limit.
 
 Raises
 ------
-ValueError
-    Batch size cannot be represented by the loader, the operator limit
-    is invalid, or the accounted input buffers exceed that limit.
+TrainingRefusal
+    If the batch size or the limit of the operator is no positive integer, a part is empty, or
+    the buffers need more than the limit allows.
 
 Notes
 -----
@@ -68133,6 +68348,9 @@ This is an admission budget for input tensors, not a bound on total
 process memory. Raw recording arrays, model parameters, optimiser state,
 activations and library overhead require the worker's separate resource
 limits. No tensor is allocated to calculate this receipt.
+
+A called function raises ``ValueError``: batch size cannot be represented by the loader, the
+operator limit is invalid, or the accounted input buffers exceed that limit.
 
 ---
 
@@ -68143,14 +68361,16 @@ Portable event data custody, with no operator filesystem path.
 
 Attributes
 ----------
-manifest:
+manifest : EventDatasetManifest
     Every dataset file, sample, label, group and publisher declaration.
-split:
+split : SplitPlan
     Complete partition of one published source split by whole groups.
-encoder:
+encoder : EventBinning
     Explicit event window, channel layout and late-event semantics.
-train_split, evaluation_split:
-    Distinct non-empty parts of the plan used for optimisation and scoring.
+train_split : str
+    Part of the plan that is trained on, not empty.
+evaluation_split : str
+    Part of the plan that is scored, not empty and another one.
 
 - **to_dict**()
   - Return the exact portable declaration used in training checkpoints.
@@ -68164,11 +68384,11 @@ Validate event data declarations before allocating a training job.
 
 Parameters
 ----------
-payload:
+payload : object
     Portable manifest, split, encoder and selected part names.
-dataset:
+dataset : str
     Dataset requested by the training configuration.
-timesteps:
+timesteps : int
     Training window; must equal the declared encoder window.
 
 Returns
@@ -68179,9 +68399,14 @@ EventTrainingContract
 
 Raises
 ------
-ValueError
-    If the declaration, groups, geometry, polarity, time window or
-    selected optimisation/evaluation parts cannot be honoured.
+TrainingRefusal
+    If the declaration has other fields than the contract, does not belong to the dataset, its
+    split or its encoder, or does not fit the training settings.
+
+Notes
+-----
+A called function raises ``ValueError`` if the declaration, groups, geometry, polarity, time
+window or selected optimisation/evaluation parts cannot be honoured.
 
 ---
 
@@ -68192,11 +68417,11 @@ Read and encode an admitted plan's samples lazily for a Torch loader.
 
 Parameters
 ----------
-root:
+root : Path
     Verified operator root.
-contract:
+contract : EventTrainingContract
     Portable file, split and encoder custody.
-part:
+part : str
     A declared split part used by the training or evaluation loader.
 
 - **__init__**(root, contract, part)
@@ -68210,14 +68435,14 @@ Build lazy train/evaluation loaders after verifying the full manifest.
 
 Parameters
 ----------
-contract:
+contract : EventTrainingContract
     Structurally resolved manifest, plan and encoder.
-batch_size:
+batch_size : int
     Requested batch size. Incomplete final batches are retained.
 
 Returns
 -------
-tuple
+tuple&#91;Any, Any&#93;
     Torch loaders whose batches have shape ``(batch,timesteps,channels)``.
     The runner transposes the first two axes for ``SpikingNet``.
 
@@ -68232,7 +68457,7 @@ Attributes
 ----------
 name : str
     Pack-relative name of the subject, used for operator reporting.
-verdict : str
+verdict : EvidenceVerdict
     One of the :data:`EvidenceVerdict` values.
 receipt_id : str
     Receipt identifier, empty for an ``unsealed`` subject.
@@ -68247,7 +68472,7 @@ The result of verifying a whole pack.
 
 Attributes
 ----------
-entries : tuple of EvidenceChainEntry
+entries : tuple&#91;EvidenceChainEntry, ...&#93;
     One entry per subject, in the order supplied.
 verified : bool
     True when nothing in the pack contradicts anything else in it.
@@ -68272,9 +68497,9 @@ Verify a whole pack of evidence against its own receipts.
 
 Parameters
 ----------
-subjects : mapping of str to mapping
+subjects : Mapping&#91;str, Mapping&#91;str, object&#93;&#93;
     Pack-relative name to payload, as read back from the exported files.
-now : datetime, optional
+now : datetime | None, default=None
     Verification time recorded in the report.
 
 Returns
@@ -68282,11 +68507,10 @@ Returns
 EvidenceChainReport
     One verdict per subject, plus whether the pack verified as a whole.
 
-Raises
-------
-EvidenceReceiptError
-    If a receipt is present but cannot be read. A malformed receipt is a
-    broken pack, not a subject that merely failed.
+Notes
+-----
+A called function raises ``EvidenceReceiptError`` if a receipt is present but cannot be read. A
+malformed receipt is a broken pack, not a subject that merely failed.
 
 ---
 
@@ -68297,7 +68521,7 @@ Return a controlled Studio evidence class or fail closed.
 
 Parameters
 ----------
-value:
+value : str
     Candidate evidence class supplied by a Studio manifest.
 
 Returns
@@ -68315,7 +68539,7 @@ Return a controlled terminal evidence status or fail closed.
 
 Parameters
 ----------
-value:
+value : str
     Candidate terminal status supplied by a Studio manifest.
 
 Returns
@@ -68341,7 +68565,7 @@ One input a piece of evidence rests on.
 
 Attributes
 ----------
-lane : str
+lane : StudioEvidenceClassification
     Evidence class of the input, such as ``simulation``.
 key : str
     Scope field that identifies the input, such as ``experiment_sha256``.
@@ -68360,21 +68584,21 @@ receipt_id : str
     Content address ``<lane>.<first 32 characters of the seal>``. It names
     the sealed artefact, so the same artefact exported from any session
     carries the same identifier; the run behind it is named by ``scope``.
-lane : str
+lane : StudioEvidenceClassification
     Controlled evidence class.
-status : str
+status : StudioEvidenceStatus
     Terminal status of the action that produced the subject.
-binding : str
+binding : EvidenceBinding
     Whether the receipt attests production or only export; see
     :data:`EvidenceBinding`.
 seal_algorithm : str
     Digest algorithm of ``seal_sha256``.
 seal_sha256 : str
     Cross-runtime seal of the subject without its receipt.
-scope : mapping of str to str
+scope : Mapping&#91;str, str&#93;
     Identity the subject was produced under — model class, descriptor and
     schema digests, numerical profile, experiment digest.
-depends_on : tuple of EvidenceDependency
+depends_on : tuple&#91;EvidenceDependency, ...&#93;
     Inputs this evidence rests on.
 produced_at_utc : str
     Second-precision UTC timestamp, ``Z``-suffixed.
@@ -68387,12 +68611,12 @@ Return the sealed part of a payload: everything but its own receipt.
 
 Parameters
 ----------
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     A payload that may already carry a receipt.
 
 Returns
 -------
-dict
+dict&#91;str, object&#93;
     The payload without :data:`EVIDENCE_RECEIPT_KEY`.
 
 ### Function `build_evidence_receipt(payload, *, lane, status, binding, scope, depends_on, produced_at_utc)`
@@ -68400,7 +68624,7 @@ Seal a payload and describe what it rests on.
 
 Parameters
 ----------
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     The evidence payload. Any receipt already present is excluded from the
     seal, so re-sealing an exported payload reproduces the same receipt.
 lane : str
@@ -68409,9 +68633,9 @@ status : str
     Terminal status of the producing action.
 binding : str
     ``produced`` or ``exported``; see :data:`EvidenceBinding`.
-scope : mapping of str to str
+scope : Mapping&#91;str, str&#93;
     Identity fields the subject was produced under.
-depends_on : sequence of EvidenceDependency
+depends_on : Sequence&#91;EvidenceDependency&#93;, default=()
     Inputs this evidence rests on.
 produced_at_utc : str
     Second-precision UTC timestamp, ``Z``-suffixed.
@@ -68421,19 +68645,19 @@ Returns
 EvidenceReceipt
     The receipt for this payload.
 
-Raises
-------
-EvidenceReceiptError
-    If the lane, status or timestamp is not valid.
-EvidenceSealError
-    If the payload cannot be sealed identically in both runtimes.
+Notes
+-----
+A called function raises ``EvidenceReceiptError`` if the lane, status or timestamp is not valid.
+
+A called function raises ``EvidenceSealError`` if the payload cannot be sealed identically in
+both runtimes.
 
 ### Function `attach_evidence_receipt(payload, *, lane, status, binding, scope, depends_on, now)`
 Return the payload with its receipt embedded.
 
 Parameters
 ----------
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     The evidence payload.
 lane : str
     Controlled evidence class.
@@ -68441,16 +68665,16 @@ status : str
     Terminal status of the producing action.
 binding : str
     ``produced`` or ``exported``; see :data:`EvidenceBinding`.
-scope : mapping of str to str
+scope : Mapping&#91;str, str&#93;
     Identity fields the subject was produced under.
-depends_on : sequence of EvidenceDependency
+depends_on : Sequence&#91;EvidenceDependency&#93;, default=()
     Inputs this evidence rests on.
-now : datetime, optional
+now : datetime | None, default=None
     Production time; the current UTC time when omitted.
 
 Returns
 -------
-dict
+dict&#91;str, object&#93;
     A new payload carrying :data:`EVIDENCE_RECEIPT_KEY`.
 
 ### Function `read_evidence_receipt(payload)`
@@ -68458,12 +68682,12 @@ Return the receipt embedded in a payload, or ``None`` when absent.
 
 Parameters
 ----------
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     A payload that may carry a receipt.
 
 Returns
 -------
-EvidenceReceipt or None
+EvidenceReceipt | None
     The parsed receipt, or ``None`` for a payload written before receipts
     existed.
 
@@ -68478,7 +68702,7 @@ Return a second-precision ``Z``-suffixed UTC timestamp.
 
 Parameters
 ----------
-now : datetime, optional
+now : datetime | None, default=None
     Moment to render; the current UTC time when omitted.
 
 Returns
@@ -68594,12 +68818,12 @@ Return the identity a simulation result was produced under.
 
 Parameters
 ----------
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     A Studio simulation result carrying an ``experiment`` block.
 
 Returns
 -------
-dict of str to str
+dict&#91;str, str&#93;
     Experiment digest, model identity and numerical profile, omitting any
     field the payload does not record.
 
@@ -68608,14 +68832,14 @@ Return the identity an analysis result was produced under.
 
 Parameters
 ----------
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     The analysis result, carrying ``analysis_metadata``.
-request_payload : mapping
+request_payload : Mapping&#91;str, object&#93;
     The request the analysis ran, which names the model when there is one.
 
 Returns
 -------
-dict of str to str
+dict&#91;str, str&#93;
     Analysis type, input digest and model class where the request named one.
 
 ### Function `action_scope(*, job_id, action_kind)`
@@ -68630,7 +68854,7 @@ action_kind : str
 
 Returns
 -------
-dict of str to str
+dict&#91;str, str&#93;
     The job and action identity.
 
 ### Function `weight_restore_scope(payload)`
@@ -68686,11 +68910,10 @@ Returns
 str
     Lowercase 64-character hexadecimal digest.
 
-Raises
-------
-EvidenceSealError
-    If the value contains anything that would not survive a JSON round
-    trip through the browser unchanged.
+Notes
+-----
+A called function raises ``EvidenceSealError`` if the value contains anything that would not
+survive a JSON round trip through the browser unchanged.
 
 ### Function `canonical_seal_text(value)`
 Return the canonical JSON text used as the seal input.
@@ -68706,11 +68929,11 @@ str
     Canonical JSON: object keys in code-point order, no insignificant
     whitespace, numbers in the shared normal form, minimal string escapes.
 
-Raises
-------
-EvidenceSealError
-    If the value is not JSON-shaped, carries a non-finite float, an integer
-    outside a seed field that no double holds exactly, or an unpaired surrogate.
+Notes
+-----
+A called function raises ``EvidenceSealError`` if the value is not JSON-shaped, carries a
+non-finite float, an integer outside a seed field that no double holds exactly, or an unpaired
+surrogate.
 
 ---
 
@@ -68983,25 +69206,28 @@ returned by the simulator.
 
 Parameters
 ----------
-simulate_fn : callable
+simulate_fn : Callable&#91;..., dict&#91;str, Any&#93;&#93;
     Runs the supplied sine drive and returns spike indices, the observed
     step duration in milliseconds, and number of steps.
-base_config : dict
+base_config : dict&#91;str, Any&#93;
     Common simulation inputs. The sweep sets the current modulation,
     bias, protocol and frequency for each run.
-freq_min, freq_max : float
-    Positive frequency bounds in Hz, including a fixed-frequency sweep.
-n_freqs : int
+freq_min : float, default=1.0
+    Lowest frequency in Hz, positive.
+freq_max : float, default=100.0
+    Highest frequency in Hz; equal to the lowest one for a single frequency.
+n_freqs : int, default=20
     Number of logarithmically spaced observations.
-bias, depth : float
-    Nonzero current operating point and fractional modulation depth in
-    the open interval from zero to one.
-effective_step_ms : float or None
+bias : float, default=10.0
+    Current of the operating point, not zero.
+depth : float, default=FREQUENCY_RESPONSE_DEPTH
+    Share of the current that is modulated, between zero and one.
+effective_step_ms : float | None, default=None
     Optional clock resolved from the request before entering the simulator.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Sweep columns, the stated phase reference, and the metric contract.
 
 Raises
@@ -69024,7 +69250,7 @@ app_module_file : str
 
 Returns
 -------
-tuple of pathlib.Path
+tuple&#91;Path, ...&#93;
     Packaged interface followed by the checkout candidates that have ancestor paths.
 
 ### Function `studio_frontend_dir(candidates)`
@@ -69032,12 +69258,12 @@ Return the first candidate containing an interface entry file.
 
 Parameters
 ----------
-candidates : sequence of pathlib.Path
+candidates : Sequence&#91;Path&#93;
     Ordered installation or checkout locations.
 
 Returns
 -------
-pathlib.Path or None
+Path | None
     First built interface, or no interface when every candidate is absent.
 
 ---
@@ -69063,7 +69289,7 @@ Parameters
 ----------
 graph : object
     Existing network graph request, including its scientific settings.
-max_request_bytes : int
+max_request_bytes : int, default=DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES
     Operator-owned seed-input limit, never a graph request field.
 
 Returns
@@ -69073,10 +69299,13 @@ PreparedGraphJob
 
 Raises
 ------
-GraphRejected
-    The graph cannot execute within the asynchronous work profile.
 GraphJobRefused
     Input JSON cannot be represented portably or exceeds its byte allowance.
+
+Notes
+-----
+A called function raises ``GraphRejected``: the graph cannot execute within the asynchronous
+work profile.
 
 ### Function `run_graph_job(context, payload)`
 Run one digest-bound graph through the maintained public Network runtime.
@@ -69099,10 +69328,14 @@ Raises
 ------
 GraphJobRefused
     The seed binding or bounded complete-result contract cannot be met.
-GraphRejected
-    The stored request no longer meets the graph contract.
-StudioJobCancelled
-    Cancellation was requested before execution or result publication.
+
+Notes
+-----
+A called function raises ``GraphRejected``: the stored request no longer meets the graph
+contract.
+
+A called function raises ``StudioJobCancelled``: cancellation was requested before execution or
+result publication.
 
 ---
 
@@ -69326,17 +69559,17 @@ Return what each silicon operation can do for ``name`` here, or ``None``.
 
 Parameters
 ----------
-name:
+name : str
     A registered catalogue model.
-tool_status:
+tool_status : Mapping&#91;str, Mapping&#91;str, object&#93;&#93; | None, default=None
     An EDA tool snapshot as :func:`~sc_neurocore.studio.synthesis.check_tools`
     returns; taken now when omitted.
-formal_inventory:
+formal_inventory : Path, default=FORMAL_INVENTORY
     The catalogue's formal-job inventory.
 
 Returns
 -------
-dict or None
+dict&#91;str, Any&#93; | None
     ``None`` for a name the catalogue does not hold.
 
 ---
@@ -69368,7 +69601,7 @@ corpus from a degraded one of the same size.
 
 Parameters
 ----------
-models : list of dict
+models : list&#91;dict&#91;str, Any&#93;&#93;
     Catalogue entries as :func:`list_models` returns them.
 
 Returns
@@ -69395,7 +69628,7 @@ list once; the others wait for that build and return the same list.
 
 Returns
 -------
-list of dict
+list&#91;dict&#91;str, Any&#93;&#93;
     One entry per registered model, sorted by identity.
 
 ### Function `get_model_detail(name)`
@@ -69406,7 +69639,7 @@ Return the catalogue facet taxonomy, counts, and corpus health.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``total`` registered identities, a ``corpus_revision`` digest, a
     ``metadata_states`` census, the ``invalid_models`` by name, and the
     family, maturity, behaviour and tier facets.
@@ -69416,7 +69649,7 @@ Return the directory holding the per-model reference pages, or ``None``.
 
 Returns
 -------
-pathlib.Path or None
+Path | None
     The packaged directory when the distribution carries one, otherwise the
     checkout's ``docs/api/models`` when running from a working tree, and
     ``None`` when neither is present.
@@ -69521,7 +69754,7 @@ Attributes
 ----------
 parameters : dict&#91;str, float&#93;
     Schema parameter overrides.
-rng_seed : int or None
+rng_seed : int | None
     The seed of the schema's LFSR16, for a model whose catalogue carries one.
 
 
@@ -70152,23 +70385,27 @@ the result rather than aborting the whole scan.
 ### Class `StudioModelScanManifest`
 Path-free metadata for one complete Studio model scan.
 
-Parameters
+Attributes
 ----------
-current:
+current : float
     Constant input current used for each model simulation.
-duration:
+duration : float
     Simulation duration used for each model scan run.
-model_count:
+model_count : int
     Number of successfully classified models in the result.
-pattern_counts:
+pattern_counts : Mapping&#91;str, int&#93;
     Count of each detected firing-pattern label.
-input_sha256:
+input_sha256 : str
     SHA-256 digest of the scan configuration.
-result_sha256:
+result_sha256 : str
     SHA-256 digest of the returned model classifications.
-evidence_classification:
+error_count : int, default=0
+    Number of models that failed.
+failed_models : tuple&#91;Mapping&#91;str, str&#93;, ...&#93;, default=()
+    Name and reason of each of them.
+evidence_classification : StudioEvidenceClassification, default="analysis"
     Controlled evidence class for the scan workflow.
-status:
+status : StudioEvidenceStatus, default="completed"
     Controlled terminal status for the scan workflow.
 
 - **to_public_dict**()
@@ -70182,18 +70419,25 @@ configuration cannot be served as evidence for another configuration.
 
 Parameters
 ----------
-current, duration : float
-    The constant operating point every model is driven at.
-should_stop : callable, optional
+current : float, default=10.0
+    Constant current of every model.
+duration : float, default=100.0
+    Duration for every model.
+should_stop : Callable&#91;&#91;&#93;, bool&#93; | None, default=None
     Consulted before each model. A scan that is asked to stop raises
     :class:`~sc_neurocore.studio.platform.jobs_models.StudioJobCancelled`
     and caches nothing: a partial sweep is not a scan of the catalogue, and
     serving one as if it were would understate the catalogue silently.
 
-Raises
-------
-StudioJobCancelled
-    ``should_stop`` returned ``True`` before the sweep finished.
+Returns
+-------
+dict&#91;str, JsonValue&#93;
+    The results of all models and the manifest of the scan.
+
+Notes
+-----
+A called function raises ``StudioJobCancelled``: ``should_stop`` returned ``True`` before the
+sweep finished.
 
 ---
 
@@ -70217,30 +70461,26 @@ Parameters
 ----------
 name : str
     Registered catalogue class name.
-param_overrides : dict&#91;str, float&#93; or None
+param_overrides : dict&#91;str, float&#93; | None, default=None
     Constructor overrides; every key must be an overridable numeric field of
     the model and every value a finite number of the declared kind.
-dt : float or None
+dt : float | None, default=None
     Native timestep in the unit reported by the catalogue. ``None`` uses the model default. A model whose
     step is a fixed class attribute accepts only that value; a model without
     any timestep accepts only the Studio default of 0.1 ms.
-duration : float
+duration : float, default=100.0
     Requested run length in milliseconds; capped at ``max_steps`` steps and
     reported as ``steps_truncated`` in the receipt.
-current : float or None
+current : float | None, default=10.0
     Finite protocol amplitude; 10.0 when omitted, as before. Pass ``None`` to use the model's
     catalogue launch current.
     Integer-drive models require every sample of the protocol to be integral.
-protocol : {"constant", "step", "ramp", "pulse", "sine"}
+protocol : str, default="constant"
+    One of "constant", "step", "ramp", "pulse", "sine".
     Current-injection protocol.
-frequency_hz : float
+frequency_hz : float, default=10.0
     Sine frequency; must be positive and finite.
-legacy_clock : bool
-    Restore the sampling and event conventions of a sealed v1 or v2 replay only.
-bias : float
-    Level a sine oscillates about; must be finite, and zero for any
-    other protocol.
-use_fast_path : bool
+use_fast_path : bool, default=True
     Allow the Rust batch backend when the model declares discrete
     events and no override or explicit ``dt`` is given. The Python
     backend preserves graded outputs and their declared state. The Rust
@@ -70250,11 +70490,16 @@ use_fast_path : bool
     state contains no ``v`` records no state at all, and its
     ``state_layout`` says so. Callers that need complete-state custody pass
     ``False``.
-max_steps : int
+max_steps : int, default=MAX_STEPS
     Positive integer step cap of this caller (``MAX_STEPS`` for synchronous routes; a job
     may pass more). A longer request is truncated and declared as
     ``steps_truncated``; the experiment contract refuses it before
     reaching this point.
+bias : float, default=0.0
+    Level a sine oscillates about; must be finite, and zero for any
+    other protocol.
+legacy_clock : bool, default=False
+    Restore the sampling and event conventions of a sealed v1 or v2 replay only.
 
 Returns
 -------
@@ -70265,20 +70510,18 @@ dict&#91;str, Any&#93;
     ``final_state`` snapshots, the full-resolution ``raw`` block, the
     ``display`` sample-index map and an ``effective_inputs`` receipt.
 
-Raises
-------
-ModelInputError
-    When any input is unknown, mistyped, non-finite, fractional for an
-    integer field, unsupported for the model, or when the model cannot be
-    constructed, driven, or observed at a finite firing rate under the
-    request.
-ModelSimulationFailure
-    When a step raises or a recorded variable is non-finite or changes
-    kind or shape; the failure names the backend, the step index and the
-    simulated time at which that step started (``step * dt``).
-RustStudioBackendError
-    When an available Rust backend fails for a reason other than an
-    unsupported model.
+Notes
+-----
+A called function raises ``ModelInputError`` when any input is unknown, mistyped, non-finite,
+fractional for an integer field, unsupported for the model, or when the model cannot be
+constructed, driven, or observed at a finite firing rate under the request.
+
+A called function raises ``ModelSimulationFailure`` when a step raises or a recorded variable is
+non-finite or changes kind or shape; the failure names the backend, the step index and the
+simulated time at which that step started (``step * dt``).
+
+A called function raises ``RustStudioBackendError`` when an available Rust backend fails for a
+reason other than an unsupported model.
 
 ---
 
@@ -70312,20 +70555,30 @@ schedule.
 
 Parameters
 ----------
-n_exc, n_inh : int
-    Excitatory and inhibitory population sizes.
-w_ee, w_ei, w_ie, w_ii : float
-    Membrane jumps in millivolts, named in post-pre order.
-p_conn : float
+n_exc : int, default=80
+    Number of excitatory neurons.
+n_inh : int, default=20
+    Number of inhibitory neurons.
+w_ee : float, default=0.1
+    Jump of an excitatory membrane for an excitatory spike, in millivolts.
+w_ei : float, default=0.4
+    Jump of an excitatory membrane for an inhibitory spike, in millivolts.
+w_ie : float, default=0.1
+    Jump of an inhibitory membrane for an excitatory spike, in millivolts.
+w_ii : float, default=0.4
+    Jump of an inhibitory membrane for an inhibitory spike, in millivolts.
+p_conn : float, default=0.2
     Probability of a directed connection between distinct neurons.
-ext_rate : float
+ext_rate : float, default=DEFAULT_EXTERNAL_RATE_HZ
     Rate per external Poisson input in hertz.
-duration, dt : float
-    Requested duration and integration step in milliseconds.
+duration : float, default=200.0
+    Requested duration in milliseconds.
+dt : float, default=0.1
+    Integration step in milliseconds.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Spike times and neuron indices, completed rate bins and mean rates.
 
 Raises
@@ -70382,6 +70635,11 @@ Build the public network objects of ``spec`` without running them.
 ### Function `run_lowered_graph(lowered)`
 Run the reference Python loop; report a raising step or non-finite state.
 
+Parameters
+----------
+lowered : LoweredGraph
+    The network.
+
 Raises
 ------
 GraphExecutionFailure
@@ -70394,10 +70652,9 @@ Assemble the public result of a run graph.
 ### Function `simulate_graph_spec(spec)`
 Lower, run and report one resolved graph.
 
-Raises
-------
-GraphExecutionFailure
-    From :func:`run_lowered_graph`.
+Notes
+-----
+A called function raises ``GraphExecutionFailure``: from :func:`run_lowered_graph`.
 
 ---
 
@@ -70441,7 +70698,7 @@ name : str
 
 Returns
 -------
-dict or None
+dict&#91;str, Any&#93; | None
     ``None`` when the model is not admissible for a population; otherwise
     ``schema_version``, ``model``, the ``parameters`` a population may
     override with their kind and default, the ``unsupported`` fields with
@@ -70453,13 +70710,13 @@ Return the names of the catalogue models admissible for populations.
 
 Parameters
 ----------
-candidates : iterable of str, optional
+candidates : Iterable&#91;str&#93; | None, default=None
     Limit discovery to exact model names supported by a host. A single
     string names one model. Omit this argument to use the full catalogue.
 
 Returns
 -------
-list of str
+list&#91;str&#93;
     Admissible names in catalogue order, independent of input order and
     duplicates. Unknown names do not match.
 
@@ -70498,10 +70755,9 @@ dict&#91;str, Any&#93;
     specification, or ``{"success": False, "errors": &#91;...&#93;}`` with every
     validation message on refusal.
 
-Raises
-------
-GraphExecutionFailure
-    When a resolved graph fails while running.
+Notes
+-----
+A called function raises ``GraphExecutionFailure`` when a resolved graph fails while running.
 
 ### Function `graph_to_envelope(graph)`
 Export a validated network graph as the Studio graph envelope (JSON).
@@ -70550,7 +70806,7 @@ Parameters
 ----------
 nir_data : object
     The decoded envelope document.
-notes : list of str, optional
+notes : list&#91;str&#93; | None, default=None
     Receives one line for every generated id, naming the key it replaces.
 
 Returns
@@ -70563,6 +70819,8 @@ Raises
 GraphEnvelopeRefusal
     On a malformed payload, a node type that is not a catalogue model, or
     an assembled graph that does not validate.
+GraphEnvelopeFormatTypeError
+    If the name of the format is no text.
 
 ---
 
@@ -70649,7 +70907,7 @@ contracts : ModelParameterContracts
 
 Returns
 -------
-str or None
+str | None
     The reason for refusal, or None for a compatible population.
 
 ### Function `analyse_graph(graph, *, execution_mode)`
@@ -70765,13 +71023,29 @@ generated C or Verilog.
 ### Function `lower_graph(graph, *, data_width, fraction)`
 Lower a Studio network graph to the hardware compiler's graph.
 
+Parameters
+----------
+graph : object
+    The graph of the Studio.
+data_width : int, default=16
+    Width of a word in bits.
+fraction : int, default=8
+    Fractional bits of a word.
+
+Returns
+-------
+LoweredNetwork
+    The graph of the hardware compiler.
+
 Raises
 ------
-GraphRejected
-    When the graph does not validate.
 HardwareLoweringRefused
     When any population, drive or projection cannot be reproduced exactly;
     the exception lists every reason.
+
+Notes
+-----
+A called function raises ``GraphRejected`` when the graph does not validate.
 
 ### Function `lowering_public_dict(lowered)`
 Return the JSON projection of a lowering: what was compiled, and what it rounds.
@@ -70802,17 +71076,24 @@ Run the compiled RTL, its bit-true model and the Studio for the same steps.
 
 Parameters
 ----------
-lowered:
+lowered : LoweredNetwork
     The lowering of ``graph``.
-graph:
+graph : object
     The Studio graph the lowering came from; the Studio's run uses it.
-workdir:
+workdir : Path
     An empty directory the sources, executables and outputs are written to.
-steps:
+steps : int | None, default=None
     Steps to run; the graph's own step count when omitted.
-compiled:
+timeout_seconds : float, default=300.0
+    Time limit of each external tool.
+compiled : NetworkCompilationResult | None, default=None
     The lowering already compiled by :func:`compile_lowered`; compiled here
     when omitted.
+
+Returns
+-------
+NetworkCosim
+    The spikes of the three runs.
 
 Raises
 ------
@@ -70846,13 +71127,12 @@ One written NIR file and what the writing could not carry exactly.
 ### Function `graph_to_nir_file(graph)`
 Export a Studio network graph as a real NIR (HDF5) file.
 
-Raises
-------
-GraphRejected
-    When the graph does not validate.
-NIRMappingRefused
-    When a population's model is not an NIR primitive, or the projections
-    become more than :data:`MAX_NIR_EXPORT_WEIGHTS` weights.
+Notes
+-----
+A called function raises ``GraphRejected`` when the graph does not validate.
+
+A called function raises ``NIRMappingRefused`` when a population's model is not an NIR
+primitive, or the projections become more than :data:`MAX_NIR_EXPORT_WEIGHTS` weights.
 
 ### Function `decode_nir_upload(content_base64, *, max_bytes)`
 Return the bytes of an uploaded NIR file without opening it.
@@ -70927,7 +71207,7 @@ Digest every spike event of a graph result, in network-wide neuron indices.
 
 Parameters
 ----------
-result:
+result : Mapping&#91;str, Any&#93;
     A ``studio.network-graph-result.v1`` payload.
 
 Returns
@@ -70941,19 +71221,18 @@ Run a resolved graph and return a tutorial notebook that rebuilds it.
 
 Parameters
 ----------
-spec:
+spec : GraphSpec
     A graph resolved by :func:`~sc_neurocore.studio.network_graph_spec.resolve_graph`.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     An nbformat 4 notebook. Its metadata carries the graph digest and the
     sealed spike and connectivity digests of the Studio run.
 
-Raises
-------
-GraphExecutionFailure
-    When the graph fails while running.
+Notes
+-----
+A called function raises ``GraphExecutionFailure`` when the graph fails while running.
 
 ---
 
@@ -70966,9 +71245,9 @@ Parameters
 ----------
 data : bytes
     Uploaded ``.nir`` HDF5 bytes.
-module_name : str, optional
+module_name : str, default="sc_nir_network"
     Target Verilog top-module identifier.
-source_kind : str, optional
+source_kind : str, default="lfsr"
     Stochastic bitstream source kind (``"lfsr"`` or ``"sobol"``).
 
 Returns
@@ -71010,11 +71289,11 @@ dict&#91;str, Any&#93;
     The result of :func:`compile_nir_graph` and ``nir_version``, the NIR
     version the document stores (``None`` when it stores none).
 
-Raises
-------
-NirRefusal
-    If NIR cannot read the document as a graph, or the document refers to values
-    outside itself or holds more than :data:`MAX_NIR_CONTENT_BYTES` of them.
+Notes
+-----
+A called function raises ``NirRefusal`` if NIR cannot read the document as a graph, or the
+document refers to values outside itself or holds more than :data:`MAX_NIR_CONTENT_BYTES` of
+them.
 
 ---
 
@@ -71024,12 +71303,16 @@ NirRefusal
 The Python NIR runtime could not be imported in this installation.
 
 - **__init__**()
-  - Report the remedy for an incomplete Studio installation.
 - **to_public_detail**()
   - Return the stable refusal without import, runtime or filesystem details.
 
 ### Function `require_studio_nir()`
 Import the NIR package that every supported Studio installation includes.
+
+Returns
+-------
+ModuleType
+    The package.
 
 Raises
 ------
@@ -71045,12 +71328,12 @@ Build a Markdown cell from its source text.
 
 Parameters
 ----------
-text:
+text : str
     Source text as stored in the notebook.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     An unrendered Markdown notebook cell.
 
 ### Function `code_cell(text)`
@@ -71058,12 +71341,12 @@ Build an unexecuted Python cell from its source text.
 
 Parameters
 ----------
-text:
+text : str
     Source text as stored in the notebook.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     An unexecuted code cell with an empty output list.
 
 ### Function `python_notebook(cells, studio_metadata)`
@@ -71071,15 +71354,15 @@ Assemble an nbformat 4.5 document with unique, deterministic cell IDs.
 
 Parameters
 ----------
-cells:
+cells : list&#91;dict&#91;str, Any&#93;&#93;
     Ordered cells of the generated document. The same order yields the
     same IDs, including when cells contain identical text.
-studio_metadata:
+studio_metadata : dict&#91;str, Any&#93;
     Provenance carried in the notebook's SC-NeuroCore namespace.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     A Python notebook ready for JSON serialisation.
 
 ---
@@ -71091,28 +71374,28 @@ Compute both nullclines of a two-variable section of the drift field.
 
 Parameters
 ----------
-equations:
+equations : Sequence&#91;str&#93;
     Equation strings of the system (``dx/dt = f(x, …)`` or map updates).
-params:
+params : Mapping&#91;str, float&#93;
     Parameter values.
-var_names:
+var_names : Sequence&#91;str&#93;
     The two swept variables ``(x, y)``; both must be equation variables.
     Every name is taken as an equation reads it, so a micro sign and the
     Greek mu are one letter here, in ``ranges`` and in ``held``.
-ranges:
+ranges : Mapping&#91;str, tuple&#91;float, float&#93;&#93;
     Inclusive ``(low, high)`` range per swept variable; a missing range
     falls back to :data:`DEFAULT_RANGES`.
-grid_size:
+grid_size : int, default=80
     Samples per axis.
-current:
+current : float, default=0.0
     Input current ``I`` the field is evaluated at (held constant).
-held:
+held : Mapping&#91;str, float&#93; | None, default=None
     Values at which every other equation variable is held; an
     unlisted variable is held at its equation-builder default (``0``).
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``var_names``, ``nullcline_0`` / ``nullcline_1`` (contour cell
     corners and the contour cell count), the grid axes, one validity
     mask per component (``1`` valid, ``0`` invalid; rows follow ``y``,
@@ -71121,11 +71404,16 @@ dict
 
 Raises
 ------
-ModelInputError
-    When fewer than two variables are given, a swept variable is not an
-    equation variable, a held name is not an equation variable, an equation
-    reads two names of ``held`` or of ``ranges`` as one, a range is
-    degenerate, or an expression references an unknown symbol.
+_input_error
+    If the section names other variables than the equations have, sweeps or holds one twice, has
+    a grid below 2 or a range that does not rise, or an equation uses an unknown symbol.
+
+Notes
+-----
+A called function raises ``ModelInputError`` when fewer than two variables are given, a swept
+variable is not an equation variable, a held name is not an equation variable, an equation reads
+two names of ``held`` or of ``ranges`` as one, a range is degenerate, or an expression
+references an unknown symbol.
 
 ---
 
@@ -71165,27 +71453,27 @@ Write a normalised evidence manifest for a worker-backed action.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Job sandbox used to write the path-confined evidence artifact.
-action_kind:
+action_kind : str
     Stable Studio action identifier, such as ``studio.compile``.
-result:
+result : Mapping&#91;str, object&#93;
     Portable JSON result payload whose canonical SHA-256 digest is recorded.
-result_artifact:
+result_artifact : StudioJobArtifact
     Manifest entry for the result artifact produced by the same job.
-evidence_artifact_path:
+evidence_artifact_path : str
     Relative path for the evidence manifest artifact.
-evidence_classification:
+evidence_classification : EvidenceClassification
     Controlled evidence class used by bundle and operator views.
-replay_route:
+replay_route : str
     HTTP method and route template used to reproduce the action.
-status:
+status : EvidenceStatus, default="completed"
     Terminal action status.
-request_id:
+request_id : str | None, default=None
     Optional request correlation identifier.
-principal_id:
+principal_id : str | None, default=None
     Optional authenticated principal identifier.
-error_message:
+error_message : str | None, default=None
     Optional bounded terminal error message.
 
 Returns
@@ -71193,10 +71481,10 @@ Returns
 StudioActionEvidence
     Path-free evidence payload plus its artifact manifest entry.
 
-Raises
-------
-ValueError
-    If any controlled field is invalid or ``result`` is not portable JSON.
+Notes
+-----
+A called function raises ``ValueError`` if any controlled field is invalid or ``result`` is not
+portable JSON.
 
 ---
 
@@ -71207,14 +71495,14 @@ Raised when a synchronous analysis request exceeds its execution budget.
 
 Parameters
 ----------
-limit:
+limit : AnalysisBudgetLimit
     Which budget dimension was violated.
-projected:
+projected : int
     Projected value for the violated dimension (integration steps or
     simulation count) computed from the request.
-allowed:
+allowed : int
     Maximum value permitted for the violated dimension.
-message:
+message : str
     Operator-facing summary that must not include local paths or secrets.
 
 - **__init__**(\*, limit, projected, allowed, message)
@@ -71224,15 +71512,15 @@ message:
 ### Class `AnalysisBudget`
 Ceilings that bound synchronous Studio analysis execution.
 
-Parameters
+Attributes
 ----------
-max_steps_per_simulation:
+max_steps_per_simulation : int, default=DEFAULT_STUDIO_MAX_SYNC_ANALYSIS_STEPS_PER_SIMULATION
     Maximum integration steps (``ceil(duration / dt)``) for any single
     simulation in a request.
-max_total_steps:
+max_total_steps : int, default=DEFAULT_STUDIO_MAX_SYNC_ANALYSIS_TOTAL_STEPS
     Maximum summed integration steps across every simulation a request
     drives (``simulation_count * steps_per_simulation`` for a sweep).
-max_simulations:
+max_simulations : int, default=DEFAULT_STUDIO_MAX_SYNC_ANALYSIS_SIMULATIONS
     Maximum number of simulations a single request may drive, independent
     of per-simulation cost.
 
@@ -71244,14 +71532,14 @@ max_simulations:
 ### Class `AnalysisCost`
 Projected synchronous integration cost of an analysis request.
 
-Parameters
+Attributes
 ----------
-simulation_count:
+simulation_count : int
     Number of simulations the request drives.
-steps_per_simulation:
+steps_per_simulation : int
     Largest single-simulation integration-step count among the request's
     simulations.
-total_steps:
+total_steps : int
     Summed integration steps across every simulation in the request.
 
 - **to_public_dict**()
@@ -71288,9 +71576,9 @@ Return the integration-step count for one simulation.
 
 Parameters
 ----------
-duration:
+duration : float
     Simulated time span in milliseconds. Must be finite and positive.
-dt:
+dt : float
     Integration timestep in milliseconds. Must be finite and positive.
 
 Returns
@@ -71310,7 +71598,7 @@ Return the timestep used to project a request's cost.
 
 Parameters
 ----------
-dt:
+dt : float | None
     Caller-supplied timestep in milliseconds, or ``None`` when the request
     defers to the named model's default timestep.
 
@@ -71332,10 +71620,10 @@ Parameters
 ----------
 name : str
     Catalogue model name.
-dt : float, optional
+dt : float | None
     Requested timestep, or ``None`` to take the model's own default.
 
-params:
+params : Mapping&#91;str, object&#93; | None, default=None
     Constructor overrides, including a model's integration clock alias.
 
 Returns
@@ -71348,13 +71636,13 @@ Project the cost of a request whose simulations share one duration/dt.
 
 Parameters
 ----------
-simulation_count:
+simulation_count : int
     Number of simulations the request drives. Must be positive.
-duration:
+duration : float
     Shared simulated time span in milliseconds.
-dt:
+dt : float
     Shared integration timestep in milliseconds.
-work_per_step:
+work_per_step : int, default=1
     Arithmetic weight of one step, from
     :meth:`ModelCostFactors.work_per_step`. The default of ``1`` projects a
     scalar single-substep model, which is what a request with no resolvable
@@ -71377,10 +71665,10 @@ Project the cost of a request whose simulations have distinct duration/dt.
 
 Parameters
 ----------
-configs:
+configs : Sequence&#91;tuple&#91;float, float&#93; | tuple&#91;float, float, int&#93;&#93;
     One ``(duration, dt)`` pair for a scalar simulation or
     ``(duration, dt, work_per_step)`` for a weighted catalogue simulation.
-step_cap:
+step_cap : int | None, default=None
     Optional maximum number of samples the runner can actually execute
     per simulation. Applied before weighting each sample.
 
@@ -71403,9 +71691,9 @@ Project the synchronous point-evaluation cost of a nullcline grid.
 
 Parameters
 ----------
-grid_size:
+grid_size : int
     Number of points per axis in the square nullcline grid.
-equation_count:
+equation_count : int
     Number of ODE right-hand-side expressions evaluated at each grid point.
 
 Returns
@@ -71427,11 +71715,11 @@ Project the work of a scan whose models share one scalar timestep.
 
 Parameters
 ----------
-model_count:
+model_count : int
     Number of catalogue models the scan will simulate.
-duration:
+duration : float
     Shared simulated time span in milliseconds.
-dt:
+dt : float
     Shared timestep in milliseconds. Use :func:`evaluate_multi_config_cost`
     when scans use different model clocks or work weights.
 
@@ -71452,10 +71740,10 @@ Reject a projected analysis cost that exceeds the configured budget.
 
 Parameters
 ----------
-cost:
+cost : AnalysisCost
     Projected request cost from :func:`evaluate_analysis_cost` or
     :func:`evaluate_multi_config_cost`.
-budget:
+budget : AnalysisBudget
     Active synchronous analysis ceilings.
 
 Raises
@@ -71483,18 +71771,27 @@ Return the file whose exclusive transaction marks the serving process.
 ### Function `hold_identity_store(identity_path)`
 Hold ``identity_path`` for this process, or refuse because another holds it.
 
+Parameters
+----------
+identity_path : Path
+    The identity store.
+
 Returns
 -------
-pathlib.Path
+Path
     The lock file.
 
 Raises
 ------
 StudioApiProcessConflict
     When another process holds the store.
-StudioApiLockUnavailable
-    When the lock file cannot be created or opened, for example because
-    the identity store's directory is not writable by this account.
+_lock_unavailable
+    If another process holds it.
+
+Notes
+-----
+A called function raises ``StudioApiLockUnavailable`` when the lock file cannot be created or
+opened, for example because the identity store's directory is not writable by this account.
 
 ---
 
@@ -71574,15 +71871,15 @@ AuditLogLockUnavailable
 ### Class `StudioAuditQuarantineArchiveResult`
 Path-free result returned after writing a quarantine archive.
 
-Parameters
+Attributes
 ----------
-archive_id:
+archive_id : str
     Stable archive identifier derived from the evidence job ID.
-manifest:
+manifest : dict&#91;str, JsonValue&#93;
     JSON manifest describing the archive artifacts written by the job.
-summary:
+summary : dict&#91;str, JsonValue&#93;
     Path-free aggregate counts for operator review.
-artifact_paths:
+artifact_paths : tuple&#91;str, ...&#93;
     Archive-relative artifact paths written through the Studio job context.
 
 - **to_public_dict**()
@@ -71591,19 +71888,21 @@ artifact_paths:
 ### Class `StudioAuditQuarantineArchiveValidation`
 Path-free validation result for one quarantine archive import candidate.
 
-Parameters
+Attributes
 ----------
-valid:
+valid : bool
     Whether the supplied archive and optional manifest satisfy the import
     contract.
-archive_id:
+archive_id : str | None
     Archive identifier when it can be read safely.
-summary:
+summary : dict&#91;str, JsonValue&#93; | None
     Recomputed path-free summary for a valid archive candidate.
-errors:
+errors : tuple&#91;str, ...&#93;
     Stable validation error codes for operator remediation.
-warnings:
+warnings : tuple&#91;str, ...&#93;, default=()
     Stable validation warning codes for non-blocking operator review.
+schema_version : str, default=STUDIO_AUDIT_QUARANTINE_ARCHIVE_VALIDATION_SCHEMA_VERSION
+    Name and version of this form.
 
 - **to_public_dict**()
   - Return the path-free validation result.
@@ -71611,25 +71910,25 @@ warnings:
 ### Class `StudioAuditQuarantineArchiveRetentionEntry`
 Path-free retention disposition for one quarantine archive job.
 
-Parameters
+Attributes
 ----------
-archive_id:
+archive_id : str
     Stable archive identifier returned by the archive job.
-job_id:
+job_id : str
     Studio job identifier that owns the archive artifacts.
-created_at_utc:
+created_at_utc : str
     Job creation timestamp from the job manager record.
-finished_at_utc:
+finished_at_utc : str | None
     Terminal job timestamp when available.
-event_count:
+event_count : int
     Number of quarantined audit rows captured in the archive.
-retained_event_count:
+retained_event_count : int
     Number of retained audit rows visible to the source quarantine export.
-artifact_paths:
+artifact_paths : tuple&#91;str, ...&#93;
     Path-free artifact identifiers declared by the archive job.
-disposition:
+disposition : str
     Operator retention decision for this archive.
-summary:
+summary : dict&#91;str, JsonValue&#93;
     Archive summary copied from the validated job result.
 
 - **to_public_dict**()
@@ -71638,14 +71937,16 @@ summary:
 ### Class `StudioAuditQuarantineArchiveRetentionPlan`
 Path-free retention inventory for quarantine archive jobs.
 
-Parameters
+Attributes
 ----------
-entries:
+entries : tuple&#91;StudioAuditQuarantineArchiveRetentionEntry, ...&#93;
     Archive job entries sorted newest first.
-retain_latest:
+retain_latest : int
     Number of newest archives marked for retention.
-skipped_record_count:
+skipped_record_count : int
     Number of archive-owner job records that were incomplete or malformed.
+schema_version : str, default=STUDIO_AUDIT_QUARANTINE_ARCHIVE_RETENTION_SCHEMA_VERSION
+    Name and version of this form.
 
 - **to_public_dict**()
   - Return the path-free retention plan for operator APIs.
@@ -71653,15 +71954,15 @@ skipped_record_count:
 ### Class `StudioAuditQuarantineArchiveRestoreResult`
 Path-free result returned after materializing a restore artifact.
 
-Parameters
+Attributes
 ----------
-archive_id:
+archive_id : str
     Validated archive identifier restored into job artifacts.
-manifest:
+manifest : dict&#91;str, JsonValue&#93;
     JSON manifest describing the restore artifacts written by the job.
-summary:
+summary : dict&#91;str, JsonValue&#93;
     Path-free aggregate counts for operator review.
-artifact_paths:
+artifact_paths : tuple&#91;str, ...&#93;
     Restore-relative artifact paths written through the Studio job context.
 
 - **to_public_dict**()
@@ -71687,17 +71988,19 @@ message : str
 ### Class `StudioAuditQuarantineArchivePurgeResult`
 Path-free result returned after purging archive prune candidates.
 
-Parameters
+Attributes
 ----------
-purged_entries:
+purged_entries : tuple&#91;StudioAuditQuarantineArchiveRetentionEntry, ...&#93;
     Archive entries removed from the Studio job manager.
-retained_entries:
+retained_entries : tuple&#91;StudioAuditQuarantineArchiveRetentionEntry, ...&#93;
     Archive entries kept according to the retention policy.
-skipped_record_count:
+skipped_record_count : int
     Number of archive-owner job records that were incomplete or malformed.
-retain_latest:
+retain_latest : int
     Number of newest valid archives retained before purging older entries.
-not_purged:
+schema_version : str, default=STUDIO_AUDIT_QUARANTINE_ARCHIVE_PURGE_SCHEMA_VERSION
+    Name and version of this form.
+not_purged : tuple&#91;StudioAuditQuarantineArchiveNotPurged, ...&#93;, default=()
     Archives the purge should have removed and did not, each with its reason.
 
 - **to_public_dict**()
@@ -71708,12 +72011,12 @@ Write quarantined audit evidence into a confined Studio job archive.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Studio job context that owns the archive artifacts and enforces path
     confinement, byte ceilings, and SHA-256 manifests.
-quarantine_export:
+quarantine_export : Mapping&#91;str, object&#93;
     Path-free payload returned by ``JsonlAuditSink.export_quarantine``.
-clock:
+clock : Callable&#91;&#91;&#93;, datetime&#93; | None, default=None
     Optional UTC clock for deterministic tests.
 
 Returns
@@ -71721,20 +72024,20 @@ Returns
 StudioAuditQuarantineArchiveResult
     Path-free manifest and artifact list for the generated archive.
 
-Raises
-------
-ValueError
-    If the export payload is malformed or not the quarantine export schema.
+Notes
+-----
+A called function raises ``ValueError`` if the export payload is malformed or not the quarantine
+export schema.
 
 ### Function `validate_studio_audit_quarantine_archive(archive_payload, *, manifest_payload)`
 Validate one quarantine archive before import or restore handling.
 
 Parameters
 ----------
-archive_payload:
+archive_payload : Mapping&#91;str, object&#93;
     Candidate archive JSON object, normally loaded from
     ``evidence/audit-quarantine/archive.json``.
-manifest_payload:
+manifest_payload : Mapping&#91;str, object&#93; | None, default=None
     Optional candidate manifest JSON object, normally loaded from
     ``evidence/audit-quarantine/manifest.json``.
 
@@ -71748,9 +72051,9 @@ Build a non-destructive retention plan for quarantine archive jobs.
 
 Parameters
 ----------
-records:
+records : Sequence&#91;StudioJobRecord&#93;
     Studio job records from the local job manager.
-retain_latest:
+retain_latest : int, default=10
     Number of newest valid quarantine archives that should be retained.
 
 Returns
@@ -71768,16 +72071,16 @@ Materialize validated quarantine archive rows into restore artifacts.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Studio job context that owns the restore artifacts and enforces path
     confinement, byte ceilings, and SHA-256 manifests.
-archive_payload:
+archive_payload : Mapping&#91;str, object&#93;
     Candidate archive JSON object from
     ``evidence/audit-quarantine/archive.json``.
-manifest_payload:
+manifest_payload : Mapping&#91;str, object&#93; | None, default=None
     Optional companion manifest JSON object from
     ``evidence/audit-quarantine/manifest.json``.
-clock:
+clock : Callable&#91;&#91;&#93;, datetime&#93; | None, default=None
     Optional UTC clock for deterministic tests.
 
 Returns
@@ -71818,10 +72121,9 @@ StudioAuditQuarantineArchivePurgeResult
     purge, and the archives that it had not come to are named there too. Such an
     archive is neither purged nor retained, because some of its files may be gone.
 
-Raises
-------
-ValueError
-    If ``retain_latest`` is not positive.
+Notes
+-----
+A called function raises ``ValueError`` if ``retain_latest`` is not positive.
 
 ---
 
@@ -71830,26 +72132,26 @@ ValueError
 ### Class `StudioLoginThrottleDecision`
 Decision returned before a browser login attempt is evaluated.
 
-Parameters
+Attributes
 ----------
-allowed:
+allowed : bool
     Whether the login attempt may proceed to password verification.
-reason:
+reason : str | None, default=None
     Stable denial reason for audit rows and API responses.
-retry_after_seconds:
+retry_after_seconds : int | None, default=None
     Whole-second cooldown remaining when the attempt is denied.
 
 
 ### Class `StudioLoginThrottleSnapshot`
 Secret-free aggregate state for browser-login throttling.
 
-Parameters
+Attributes
 ----------
-active_bucket_count:
+active_bucket_count : int
     Number of normalized login keys with live failure or lockout state.
-locked_bucket_count:
+locked_bucket_count : int
     Number of live buckets currently locked out.
-max_retry_after_seconds:
+max_retry_after_seconds : int
     Largest remaining retry interval across locked buckets, or ``0`` when
     no bucket is locked.
 
@@ -71884,28 +72186,28 @@ the bucket for the normalized key.
 ### Class `StudioBackupPlanItem`
 One durable Studio state target that must be backed up.
 
-Parameters
+Attributes
 ----------
-item_id:
+item_id : str
     Stable item identifier for operator automation.
-target_kind:
+target_kind : StudioBackupTargetKind
     Expected filesystem object kind.
-description:
+description : str
     Operator-facing state description.
-source_label:
+source_label : str
     Path-free source label, normally an environment variable name or a
     documented Studio default.
-configured:
+configured : bool
     Whether the target is configured for this runtime.
-exists:
+exists : bool
     Whether the current target exists.
-required:
+required : bool
     Whether this target is required by the active deployment profile.
-backup_actions:
+backup_actions : tuple&#91;str, ...&#93;
     Path-free actions for capturing the target.
-restore_actions:
+restore_actions : tuple&#91;str, ...&#93;
     Path-free actions for restoring the target.
-local_path:
+local_path : Path | None, default=None
     Optional resolved path. This is emitted only when the operator requests
     local-path disclosure for an internal handoff.
 
@@ -71915,17 +72217,17 @@ local_path:
 ### Class `StudioBackupPlan`
 Machine-readable Studio backup and restore plan.
 
-Parameters
+Attributes
 ----------
-deployment_profile:
+deployment_profile : str
     Active Studio deployment profile.
-storage_mode:
+storage_mode : StudioStorageMode
     Selected storage runtime. Isolated storage has no integrated authority yet.
-items:
+items : tuple&#91;StudioBackupPlanItem, ...&#93;
     Durable state targets that an operator backup must capture.
-include_local_paths:
+include_local_paths : bool, default=False
     Whether public serialization should include resolved local paths.
-schema_version:
+schema_version : str, default=STUDIO_BACKUP_PLAN_SCHEMA_VERSION
     Stable schema identifier.
 
 - **missing_required_count**()
@@ -71942,13 +72244,13 @@ Build the Studio durable-state backup and restore plan.
 
 Parameters
 ----------
-settings:
+settings : StudioRuntimeSettings | None, default=None
     Runtime settings that define identity, audit, and job state locations.
     When omitted, settings are read from the current environment.
-include_local_paths:
+include_local_paths : bool, default=False
     Include resolved local paths in the serialized plan. Keep this disabled
     for deployment logs that may leave the host.
-project_root:
+project_root : Path | None, default=None
     Optional Studio project workspace root for embedded tools. Otherwise use
     the same configured or legacy directory as project persistence.
 
@@ -71964,25 +72266,25 @@ StudioBackupPlan
 ### Class `StudioIdentityBootstrapResult`
 Result returned after creating a Studio service-account identity file.
 
-Parameters
+Attributes
 ----------
-identity_file_path:
+identity_file_path : Path
     Destination JSON identity file path.
-principal_id:
+principal_id : str
     Service-account principal written to the identity file.
-roles:
+roles : tuple&#91;str, ...&#93;
     Roles granted to the bootstrap service account.
-bearer_token:
+bearer_token : str
     One-time bearer token returned to the operator. It is never written to
     disk by the bootstrap routine.
-token_sha256:
+token_sha256 : str
     SHA-256 digest persisted in the identity file.
-expires_at_utc:
+expires_at_utc : str | None
     Optional UTC expiry timestamp written to the identity file.
-file_permissions_hardened:
+file_permissions_hardened : bool
     Whether the routine successfully applied owner-only file permissions on
     platforms that expose POSIX file modes.
-parent_directory_created:
+parent_directory_created : bool
     Whether the routine created the identity file parent directory.
 
 - **to_public_dict**()
@@ -71993,22 +72295,22 @@ Create a local Studio admin identity file for first deployment.
 
 Parameters
 ----------
-identity_file_path:
+identity_file_path : Path
     Destination for the JSON identity file consumed by
     ``SC_NEUROCORE_STUDIO_IDENTITY_FILE``.
-principal_id:
+principal_id : str, default=DEFAULT_STUDIO_ADMIN_PRINCIPAL_ID
     Stable service-account principal recorded in audit rows.
-roles:
+roles : Sequence&#91;str&#93;, default=DEFAULT_STUDIO_ADMIN_ROLES
     Non-empty role set granted to the service account.
-token_bytes:
+token_bytes : int, default=MIN_BOOTSTRAP_TOKEN_BYTES
     Entropy bytes requested from ``token_factory``. Values below
     ``MIN_BOOTSTRAP_TOKEN_BYTES`` are rejected.
-expires_at_utc:
+expires_at_utc : str | None, default=None
     Optional ISO-8601 timestamp. Values are normalised to UTC with a ``Z``
     suffix before being written.
-overwrite:
+overwrite : bool, default=False
     Whether an existing identity file may be replaced atomically.
-token_factory:
+token_factory : Callable&#91;&#91;int&#93;, str&#93;, default=secrets.token_urlsafe
     Token generator hook. Production callers use ``secrets.token_urlsafe``;
     tests may inject a deterministic generator.
 
@@ -72023,8 +72325,10 @@ FileExistsError
     If the destination exists and ``overwrite`` is false.
 ValueError
     If identity metadata is malformed.
-OSError
-    If the destination cannot be written.
+
+Notes
+-----
+A called function raises ``OSError`` if the destination cannot be written.
 
 ---
 
@@ -72126,30 +72430,30 @@ the input that caused an authored refusal.
 ### Class `StudioDeploymentProfilePackage`
 Machine-readable Studio deployment profile package.
 
-Parameters
+Attributes
 ----------
-name:
+name : StudioDeploymentPackageName
     Operator-facing deployment package name.
-runtime_profile:
+runtime_profile : StudioDeploymentProfile
     Studio runtime profile value exported through
     ``SC_NEUROCORE_STUDIO_DEPLOYMENT_PROFILE``.
-summary:
+summary : str
     Short profile summary for operator dashboards and release notes.
-environment:
+environment : Mapping&#91;str, str&#93;
     Environment variables required by this package. Values are placeholders
     or concrete safe defaults and must not contain secrets.
-required_operator_inputs:
+required_operator_inputs : tuple&#91;str, ...&#93;
     Secret or path values that the operator must provide outside the
     repository before launching Studio.
-security_controls:
+security_controls : tuple&#91;str, ...&#93;
     Controls that are active or required for the profile.
-backup_items:
+backup_items : tuple&#91;str, ...&#93;
     Durable state that must be included in local backup/restore plans.
-preflight_command:
+preflight_command : str
     Command that validates the profile from the target launch environment.
-launch_command:
+launch_command : str
     Command used to launch the Studio process after environment setup.
-schema_version:
+schema_version : str, default=STUDIO_DEPLOYMENT_PROFILE_SCHEMA_VERSION
     Stable JSON schema identifier.
 
 - **to_public_dict**()
@@ -72162,7 +72466,7 @@ Build one Studio deployment-profile package.
 
 Parameters
 ----------
-name:
+name : StudioDeploymentPackageName
     Deployment package name. ``local`` targets single-operator loopback
     use, ``lab`` targets an authenticated single-operator loopback service,
     and ``server`` targets reverse-proxied service deployment.
@@ -72190,9 +72494,13 @@ Controlled refusal transported independently of the worker job status.
 
 Attributes
 ----------
-stage, code, message : str
-    Authored compiler boundary, stable reason and caller-facing explanation.
-status_code : int
+stage : IRStage
+    Where the compiler stopped.
+code : IRRefusalCode
+    Stable name of the reason.
+message : str
+    Explanation for the caller.
+status_code : Literal&#91;422, 503&#93;
     Input refusal or unavailable dependency; never a success status.
 
 
@@ -72201,7 +72509,7 @@ Accepted worker envelope with a required graph and no refusal.
 
 Attributes
 ----------
-accepted : bool
+accepted : Literal&#91;True&#93;
     Always true for this envelope.
 result : EquationIRResult
     Validated graph and compiler evidence.
@@ -72214,7 +72522,7 @@ Refused worker envelope with a required reason and no graph.
 
 Attributes
 ----------
-accepted : bool
+accepted : Literal&#91;False&#93;
     Always false for this envelope.
 result : None
     A refused operation has no compiler graph result.
@@ -72239,15 +72547,20 @@ Parameters
 ----------
 context : StudioJobContext
     Admitted worker sandbox and artifact writer.
-payload : Mapping of str to object
+payload : Mapping&#91;str, object&#93;
     Discriminated operation and versioned request from the public caller.
 
 Returns
 -------
-dict of str to object
+dict&#91;str, object&#93;
     Successful graph result or controlled refusal. A completed worker is not
     necessarily a successful compilation; accepted and evidence status carry
     the compiler outcome separately from the job transport status.
+
+Raises
+------
+EquationIRRefusal
+    If the request is invalid.
 
 Notes
 -----
@@ -72261,15 +72574,15 @@ boundary. They never become successful graph results or public diagnostics.
 ### Class `StudioEvidenceBundleResult`
 Path-free result returned after writing a Studio evidence bundle.
 
-Parameters
+Attributes
 ----------
-bundle_id:
+bundle_id : str
     Stable bundle identifier derived from the evidence job ID.
-manifest:
+manifest : dict&#91;str, JsonValue&#93;
     JSON manifest describing every file written into the bundle.
-summary:
+summary : dict&#91;str, JsonValue&#93;
     Path-free aggregate counts for operator review and UI rendering.
-artifact_paths:
+artifact_paths : tuple&#91;str, ...&#93;
     Bundle-relative artifact paths written through the Studio job context.
 
 - **to_public_dict**()
@@ -72339,12 +72652,15 @@ StudioEvidenceBundleResult
 
 Raises
 ------
-EvidenceRecordRefused
-    If a supplied record or the replay metadata cannot go into a bundle, or if
-    records contradict each other. Nothing is written for a record that is refused.
 ValueError
     If job artifacts are supplied without an artifact reader or do not match
     their record.
+
+Notes
+-----
+A called function raises ``EvidenceRecordRefused`` if a supplied record or the replay metadata
+cannot go into a bundle, or if records contradict each other. Nothing is written for a record
+that is refused.
 
 ---
 
@@ -72471,7 +72787,7 @@ Parse the environment override, preserving the default only when absent.
 
 Parameters
 ----------
-value : str or None
+value : str | None
     Explicit byte count, or None for the 256 MiB operational default.
 
 Returns
@@ -72479,10 +72795,10 @@ Returns
 int
     Validated aggregate input limit, independent of per-artifact limits.
 
-Raises
-------
-ValueError
-    An explicit value is empty, non-integral or non-positive.
+Notes
+-----
+A called function raises ``ValueError``: an explicit value is empty, non-integral or
+non-positive.
 
 ---
 
@@ -72501,18 +72817,18 @@ Say that an update leaves the expiry of an account as it is stored.
 ### Class `StudioIdentityRecord`
 Persistent Studio service-account identity.
 
-Parameters
+Attributes
 ----------
-principal_id:
+principal_id : str
     Stable service-account identifier recorded in policy audit events.
-roles:
+roles : frozenset&#91;str&#93;
     Role names granted to the service account.
-token_sha256:
+token_sha256 : str
     Lowercase SHA-256 hex digest of the bearer token. Raw tokens are never
     stored in the identity file.
-expires_at_utc:
+expires_at_utc : datetime | None, default=None
     Optional UTC expiry instant. Expired records fail authentication.
-active:
+active : bool, default=True
     Whether the identity is currently allowed to authenticate.
 
 - **to_public_record**()
@@ -72521,15 +72837,15 @@ active:
 ### Class `StudioIdentityPublicRecord`
 Path-free and token-free service-account record for operators.
 
-Parameters
+Attributes
 ----------
-principal_id:
+principal_id : str
     Stable service-account identifier.
-roles:
+roles : tuple&#91;str, ...&#93;
     Roles granted to the service account.
-expires_at_utc:
+expires_at_utc : str | None
     Optional UTC expiry instant formatted as an ISO timestamp.
-active:
+active : bool
     Whether the service account can authenticate.
 
 - **to_public_dict**()
@@ -72538,19 +72854,19 @@ active:
 ### Class `StudioBrowserUserRecord`
 Persistent browser-login identity for Studio operators.
 
-Parameters
+Attributes
 ----------
-username:
+username : str
     Stable browser-login username.
-principal_id:
+principal_id : str
     Principal identifier recorded in audit events after login.
-roles:
+roles : frozenset&#91;str&#93;
     Role names granted to the browser user.
-password_pbkdf2_sha256:
+password_pbkdf2_sha256 : str
     Encoded PBKDF2-HMAC-SHA256 password verifier.
-expires_at_utc:
+expires_at_utc : datetime | None, default=None
     Optional UTC expiry instant. Expired users cannot log in.
-active:
+active : bool, default=True
     Whether the user can currently authenticate.
 
 - **to_public_record**()
@@ -72588,7 +72904,7 @@ Load and validate a Studio identity store from JSON.
 
 Parameters
 ----------
-path:
+path : Path
     JSON file containing ``sc-neurocore.studio.identity.v1`` service
     account records.
 
@@ -72599,15 +72915,21 @@ StudioIdentityStore
 
 Raises
 ------
-ValueError
-    If the file cannot be parsed into the supported identity schema.
+StudioIdentityRefused
+    If the file cannot be read, is no JSON object of a supported version, or its accounts are no
+    lists.
+
+Notes
+-----
+A called function raises ``ValueError`` if the file cannot be parsed into the supported identity
+schema.
 
 ### Function `list_studio_identity_public_records(path)`
 Load token-free Studio service-account records from an identity file.
 
 Parameters
 ----------
-path:
+path : Path
     Persistent identity JSON file.
 
 Returns
@@ -72620,7 +72942,7 @@ Load password-free Studio browser-user records from an identity file.
 
 Parameters
 ----------
-path:
+path : Path
     Persistent identity JSON file.
 
 Returns
@@ -72656,8 +72978,10 @@ Raises
 ------
 KeyError
     If ``principal_id`` is not present in the store.
-ValueError
-    If replacement metadata is malformed.
+
+Notes
+-----
+A called function raises ``ValueError`` if replacement metadata is malformed.
 
 ### Function `update_studio_browser_user_record(path, *, username, roles, active, expires_at_utc)`
 Atomically update mutable browser-user metadata.
@@ -72688,19 +73012,21 @@ Raises
 ------
 KeyError
     If ``username`` is not present in the store.
-ValueError
-    If replacement metadata is malformed.
+
+Notes
+-----
+A called function raises ``ValueError`` if replacement metadata is malformed.
 
 ### Function `rotate_studio_browser_user_password(path, *, username, password)`
 Atomically rotate one browser user's password verifier.
 
 Parameters
 ----------
-path:
+path : Path
     Persistent identity JSON file.
-username:
+username : str
     Existing browser-login username to update.
-password:
+password : str
     New raw password supplied through an authenticated admin request.
 
 Returns
@@ -72712,27 +73038,31 @@ Raises
 ------
 KeyError
     If ``username`` is not present in the store.
-ValueError
-    If the username or replacement password is malformed.
+StudioIdentityRefused
+    If the password has fewer than 12 characters.
+
+Notes
+-----
+A called function raises ``ValueError`` if the username or replacement password is malformed.
 
 ### Function `add_studio_browser_user_record(path, *, username, principal_id, roles, password, active, expires_at_utc)`
 Atomically add one persistent browser-login user to an identity file.
 
 Parameters
 ----------
-path:
+path : Path
     Persistent identity JSON file.
-username:
+username : str
     Unique browser-login username.
-principal_id:
+principal_id : str
     Stable principal identifier recorded in policy audit events.
-roles:
+roles : Sequence&#91;str&#93;
     Non-empty role set granted after login.
-password:
+password : str
     Raw password read from an operator-controlled secret channel.
-active:
+active : bool, default=True
     Whether the new browser user can authenticate immediately.
-expires_at_utc:
+expires_at_utc : str | None, default=None
     Optional UTC expiry timestamp.
 
 Returns
@@ -72742,9 +73072,15 @@ StudioBrowserUserPublicRecord
 
 Raises
 ------
-ValueError
-    If the new user metadata is malformed or conflicts with an existing
-    browser username.
+StudioIdentityRefused
+    If the password has fewer than 12 characters.
+StudioIdentityConflict
+    If the user exists, or the principal belongs to a service account.
+
+Notes
+-----
+A called function raises ``ValueError`` if the new user metadata is malformed or conflicts with
+an existing browser username.
 
 ### Function `restore_studio_identity_text(path, text)`
 Put back an earlier copy of the identity store, exactly as it was read.
@@ -72756,7 +73092,7 @@ every other write does.
 
 Parameters
 ----------
-path : pathlib.Path
+path : Path
     The identity store.
 text : str
     The store's full text as read before the mutation.
@@ -72795,7 +73131,7 @@ Create an encoded PBKDF2-HMAC-SHA256 password verifier.
 
 Parameters
 ----------
-password:
+password : str
     Raw browser-user password.
 
 Returns
@@ -72803,16 +73139,21 @@ Returns
 str
     Encoded verifier containing algorithm, iteration count, salt, and hash.
 
+Raises
+------
+StudioIdentityRefused
+    If the password is empty.
+
 ### Function `verify_browser_user_password(password, encoded_verifier, *, minimum_iterations)`
 Verify a stored digest while completing the caller's PBKDF2 work floor.
 
 Parameters
 ----------
-password:
+password : str
     Supplied password, including a legacy password awaiting rotation.
-encoded_verifier:
+encoded_verifier : str
     Stored algorithm, iteration count, salt and expected digest.
-minimum_iterations:
+minimum_iterations : int, default=0
     Total hash work required for this attempt. Extra iterations do not
     change the legacy digest or its password acceptance. Zero preserves
     the stored cost for standalone verifier callers.
@@ -72821,6 +73162,11 @@ Returns
 -------
 bool
     Whether the supplied password matches a valid stored verifier.
+
+Raises
+------
+StudioIdentityRefused
+    If the least amount of work is negative.
 
 ---
 
@@ -72842,7 +73188,6 @@ An identity mutation conflicts with an existing persistent identity.
 Track admissions and live threads that may access a manager's job root.
 
 - **__init__**()
-  - Keep weak thread handles so finished jobs do not accumulate.
 - **submission**()
   - Hold the root from the start of admission until its supervisor is registered.
 - **track**(thread, stop)
@@ -72858,6 +73203,15 @@ Track admissions and live threads that may access a manager's job root.
 
 ### Class `StudioJobQueueFull`
 Raised when both the running slots and the queue behind them are full.
+
+Parameters
+----------
+running : int
+    Number of running jobs.
+queued : int
+    Number of waiting jobs.
+limit : int
+    Largest number of waiting jobs.
 
 Attributes
 ----------
@@ -72898,11 +73252,15 @@ A bounded number of running jobs, with a bounded queue behind them.
 
 Parameters
 ----------
-max_concurrent : int
-    Jobs allowed to run at once.
-max_queued : int
-    Jobs allowed to wait for a slot. A submission that arrives when both
-    are full is refused with :class:`StudioJobQueueFull`.
+max_concurrent : int, default=DEFAULT_MAX_CONCURRENT_JOBS
+    Largest number of running jobs, positive.
+max_queued : int, default=DEFAULT_MAX_QUEUED_JOBS
+    Largest number of waiting jobs, not negative.
+
+Raises
+------
+ValueError
+    If one of the two limits lies outside its range.
 
 - **__init__**(\*, max_concurrent, max_queued)
 - **reserve**(\*, timeout_seconds)
@@ -72981,8 +73339,18 @@ Add immutable exact-outcome replay without inferring legacy request digests.
 ### Class `StudioJobContext`
 Execution context passed to one local Studio job task.
 
+Parameters
+----------
+job_id : str
+    Identifier of the job.
+work_dir : Path
+    Folder of the job.
+cancel_event : threading.Event
+    Set when the job has to stop.
+max_artifact_bytes : int
+    Largest artefact in bytes.
+
 - **__init__**(\*, job_id, work_dir, cancel_event, max_artifact_bytes)
-  - Bind one job identifier to its confined task resources.
 - **cancelled**()
   - Return whether the manager requested cooperative cancellation.
 - **artifacts**()
@@ -73061,11 +73429,11 @@ Parameters
 error : BaseException
     Original fault. Its message is public only for AuthoredRefusal, and the
     ``sentence`` in place of the message where the refusal has one.
-fallback : str
+fallback : str, default=GENERIC_JOB_FAILURE
     Fixed caller-facing reason when the original type is unmarked.
-prefix : str
+prefix : str, default=""
     Private diagnostic context prepended to the original fault.
-suffix : str
+suffix : str, default=""
     Private diagnostic lifecycle or cleanup facts appended to the fault.
 
 Returns
@@ -73078,12 +73446,12 @@ Project a qualified error or a fixed fallback for unqualified diagnostics.
 
 Parameters
 ----------
-error : str or None
+error : str | None
     Retained error; a plain or historical string carries no public provenance.
 
 Returns
 -------
-str or None
+str | None
     Explicit public message, the fixed failure fallback, or no error.
 
 ---
@@ -73095,16 +73463,21 @@ A durable, transactional record of every local Studio job.
 
 Parameters
 ----------
-root : pathlib.Path
-    The job root. The ledger file is created inside it, beside the per-job
-    sandbox directories it describes.
-clock : callable, optional
+root : Path
+    The job root. The ledger file is created inside it, beside the per-job sandbox directories
+    it describes.
+clock : Callable&#91;&#91;&#93;, datetime&#93; | None, default=None
     Returns the current time; defaults to the system UTC clock.
-supervisor : str, optional
+supervisor : str | None, default=None
     Identity of the supervisor in this process; defaults to
     :func:`~sc_neurocore.studio.platform.jobs_ledger_supervisor.supervisor_identity`.
-lease_seconds : float
+lease_seconds : float, default=DEFAULT_LEASE_SECONDS
     Finite positive seconds a lease stays valid without a heartbeat.
+
+Raises
+------
+ValueError
+    If the duration of a lease is not positive and finite.
 
 - **__init__**(\*, root, clock, supervisor, lease_seconds)
 - **path**()
@@ -73164,8 +73537,18 @@ connection under it would crash the interpreter. Connections are created
 with ``check_same_thread=False`` only so that an ended thread's connection
 can be closed from another thread.
 
+Parameters
+----------
+owner : object
+    The object whose end closes the connections.
+
+Notes
+-----
+At interpreter exit ``owner`` may still be alive and in use by a daemon thread, so the finalizer
+does not run then; the module's exit handler closes only the connections no live thread can be
+using.
+
 - **__init__**(\*, owner)
-  - Track connections for ``owner``; all are closed when ``owner`` is collected.
 - **current**(entry, path, busy_timeout_ms)
   - Return the calling thread's ``(generation, connection)``, opening it if needed.
 - **open**(path, busy_timeout_ms, retired)
@@ -73188,26 +73571,30 @@ ledger : StudioJobLedger
     The ledger to write to.
 job_id : str
     Generated identifier for the new job.
-kind, actor, workspace : str
-    What is running, for whom, and in which workspace. Actor and workspace
-    scope every later read.
-request_id : str, optional
+kind : str
+    What is running.
+actor : str
+    For whom it runs; every later read is limited to this actor.
+workspace : str
+    Workspace in which it runs; every later read is limited to it.
+request_id : str | None
     The caller's request correlation id.
-idempotency_key : str, optional
+idempotency_key : str | None
     When given, a second submission with the same key by the same actor and
     workspace returns the first job instead of starting another.
-experiment_sha256 : str, optional
+experiment_sha256 : str | None
     Digest of the effective experiment this job runs, when it has one.
-admission : mapping, optional
+admission : Mapping&#91;str, Any&#93; | None
     The admission decision recorded with the job.
-training_config : mapping, optional
-    Canonical, bounded training configuration stored with admission.
-execution_model : {"thread", "process"}
+execution_model : StudioJobExecutionModel
+    One of "thread", "process".
     How the job is supervised.
-connection : sqlite3.Connection, optional
+training_config : Mapping&#91;str, object&#93; | None, default=None
+    Canonical, bounded training configuration stored with admission.
+connection : sqlite3.Connection | None, default=None
     This ledger's already active transaction, used by shared admission to
     commit reservation and job together. Other connections are rejected.
-lease_owner : str, optional
+lease_owner : str | None, default=None
     Process generation verified by the storage service for a delegated
     admission. The ordinary in-process path uses this ledger's supervisor.
 
@@ -73215,6 +73602,12 @@ Returns
 -------
 StudioJobSubmission
     The stored record and whether it was already there.
+
+Raises
+------
+ValueError
+    If the connection has no active transaction of this ledger, the owner of the lease is empty,
+    or a job that trains nothing has training settings.
 
 ---
 
@@ -73309,7 +73702,7 @@ ledger : StudioJobLedger
 
 Returns
 -------
-tuple of StudioJobReconciliation
+tuple&#91;StudioJobReconciliation, ...&#93;
     One decision per retained job examined, including those left running.
     Concurrently purged jobs are omitted; concurrent updates are retained.
 
@@ -73360,6 +73753,11 @@ duplicate : bool
 ### Function `migrate(connection)`
 Bring the stored schema forward, refusing a version from the future.
 
+Parameters
+----------
+connection : sqlite3.Connection
+    Open connection to the ledger.
+
 Raises
 ------
 StudioJobLedgerCorrupt
@@ -73395,7 +73793,7 @@ identity : str
 
 Returns
 -------
-bool or None
+bool | None
     ``True`` when the process is running, ``False`` when it provably is
     not, and ``None`` when this host cannot tell — a malformed identity, a
     different host, or a platform without process metadata. A zero or
@@ -73430,15 +73828,53 @@ An optional connection must be this ledger's active transaction, allowing
 the storage authority to commit a terminal record together with the
 release of its admission reservation.
 
+Parameters
+----------
+ledger : StudioJobLedger
+    The ledger of the jobs.
+job_id : str
+    Identifier of the job.
+to_status : StudioJobStatus
+    The new status.
+actor : str | None, default=None
+    Who moved the job.
+reason : str | None, default=None
+    Why it was moved.
+started_at_utc : str | None, default=None
+    Start of the work.
+finished_at_utc : str | None, default=None
+    End of the work.
+error : str | None, default=None
+    What went wrong.
+result : Mapping&#91;str, Any&#93; | None, default=None
+    Result of the job.
+artifacts : Sequence&#91;StudioJobArtifact&#93; | None, default=None
+    Files that the job sealed.
+expected_record : StudioJobRecord | None, default=None
+    Record that the caller has seen; a different one is returned unchanged.
+supervisor : str | None, default=None
+    Owner of the lease, when a storage service acts for it.
+connection : sqlite3.Connection | None, default=None
+    Active transaction of this ledger.
+
+Returns
+-------
+StudioJobRecord
+    The record after the move.
+
 Raises
 ------
 ValueError
     ``connection`` is not this ledger's active transaction.
 KeyError
     The job is not in the ledger.
-StudioJobRejected
-    The transition is not allowed from the job's current status, or a
-    supplied field conflicts with the already sealed terminal record.
+StudioJobRefused
+    If the status cannot follow the present one, or a field differs from the finished record.
+
+Notes
+-----
+A called function raises ``StudioJobRejected``: the transition is not allowed from the job's
+current status, or a supplied field conflicts with the already sealed terminal record.
 
 ### Function `heartbeat_job(ledger, job_id, *, supervisor)`
 Extend a live job's lease, checking its status in the write transaction.
@@ -73450,11 +73886,25 @@ supervisor raises ``StudioJobRejected`` without changing any stored fields.
 ``supervisor`` is a storage-verified delegated owner; ``None`` means this
 ledger's own supervisor.
 
+Parameters
+----------
+ledger : StudioJobLedger
+    The ledger of the jobs.
+job_id : str
+    Identifier of the job.
+supervisor : str | None, default=None
+    Name of the owner of the lease; this ledger's own one without it.
+
 Returns
 -------
 bool
     ``True`` when the lease was renewed, ``False`` when the job is absent
     or already terminal.
+
+Raises
+------
+StudioJobRefused
+    If the lease belongs to somebody else.
 
 ### Function `require_purgeable(connection, job_id, *, purge_supervisor)`
 Refuse missing, active or capacity-retaining jobs before discarding custody.
@@ -73465,12 +73915,12 @@ Remove one unreserved terminal job, worker identity and transition history.
 An optional connection must be this ledger's active transaction, allowing
 the filesystem purge owner to serialize staging with record deletion.
 
-Raises
-------
-KeyError
-    The job is not in the ledger.
-StudioJobRejected
-    The job is active or retains capacity; its custody is not disposable.
+Notes
+-----
+A called function raises ``KeyError``: the job is not in the ledger.
+
+A called function raises ``StudioJobRejected``: the job is active or retains capacity; its
+custody is not disposable.
 
 ---
 
@@ -73482,8 +73932,53 @@ Start and supervise local Studio jobs inside per-job sandbox directories.
 Reading what those jobs did is the custody surface this inherits from
 :class:`~sc_neurocore.studio.platform.jobs_manager_custody.StudioJobCustody`.
 
+Parameters
+----------
+root : Path | None
+    Folder of the ledger and the jobs; a temporary one without it.
+allowed_kinds : frozenset&#91;str&#93;
+    Kinds of jobs that may run.
+default_timeout_seconds : float
+    Time limit of a job that names none.
+max_artifact_bytes : int, default=DEFAULT_STUDIO_JOB_MAX_ARTIFACT_BYTES
+    Largest artefact in bytes.
+configured : bool, default=True
+    Whether the operator set the service up.
+clock : Callable&#91;&#91;&#93;, datetime&#93; | None, default=None
+    Source of the time; the system clock without it.
+workspace : str, default="default"
+    Name of the workspace.
+lease_seconds : float, default=DEFAULT_LEASE_SECONDS
+    Duration of a lease in seconds, positive and finite.
+reconcile : bool, default=True
+    Whether jobs of an ended process are settled at the start.
+max_concurrent_jobs : int, default=DEFAULT_MAX_CONCURRENT_JOBS
+    Largest number of running jobs.
+max_queued_jobs : int, default=DEFAULT_MAX_QUEUED_JOBS
+    Largest number of waiting jobs.
+worker_limits : StudioWorkerLimits | None, default=None
+    Limits of each worker process.
+recording_limits : RecordingLimits | None, default=None
+    Limits for recordings.
+
+Raises
+------
+ValueError
+    If no kind is allowed, or a time limit or the size limit is not positive and finite.
+
+Notes
+-----
+When ``root`` is None, the process owns a temporary job directory and stops its local work
+before removing it at normal exit. A configured directory retains its ledger and job sandboxes
+across restarts and makes them visible to a second process. Unless ``reconcile`` is disabled,
+construction resolves the jobs an earlier supervisor left alive. ``max_concurrent_jobs`` and
+``max_queued_jobs`` bound what runs. Execution timeouts are finite positive seconds; invalid
+defaults raise ``ValueError`` before creating the root or opening its ledger. ``worker_limits``
+applies POSIX kernel ceilings to each embedded process worker before it imports task code. When
+omitted, host defaults are used; thread jobs and the isolated storage worker keep their own
+resource contracts.
+
 - **__init__**(\*, root, allowed_kinds, default_timeout_seconds, max_artifact_bytes, configured, clock, workspace, lease_seconds, reconcile, max_concurrent_jobs, max_queued_jobs, worker_limits, recording_limits)
-  - Configure bounded execution over the durable job ledger.
 - **root**()
   - Return the directory holding the ledger and every job's sandbox.
 - **close**()
@@ -73746,17 +74241,18 @@ What stopping one worker process group actually achieved.
 
 Attributes
 ----------
-outcome : {"exited", "terminated", "killed", "unreaped"}
+outcome : ReapOutcome
+    One of "exited", "terminated", "killed", "unreaped".
     ``exited`` when the worker had already finished, ``terminated`` when it
     stopped on SIGTERM, ``killed`` when SIGKILL was needed, and
     ``unreaped`` when cleanup could not be confirmed.
-group_id : int or None
+group_id : int | None
     The process group signalled, when one could be resolved.
-returncode : int or None
+returncode : int | None
     The direct worker's exit status, when it was collected.
 duration_seconds : float
     Wall-clock time the reap took.
-survivors : tuple of int
+survivors : tuple&#91;int, ...&#93;, default=()
     Possible survivors include members with unreadable thread state.
     An empty tuple on an unreaped group means the count is unknown.
 
@@ -73782,15 +74278,15 @@ creating another session or group is outside this cleanup scope.
 
 Parameters
 ----------
-process : subprocess.Popen
+process : subprocess.Popen&#91;bytes&#93;
     The worker. It must have been started with ``start_new_session=True``,
     or it shares the supervisor's group and only the direct child is
     signalled.
-terminate_grace_seconds : float
+terminate_grace_seconds : float, default=DEFAULT_TERMINATE_GRACE_SECONDS
     How long the group may take to exit on SIGTERM.
-kill_grace_seconds : float
+kill_grace_seconds : float, default=DEFAULT_KILL_GRACE_SECONDS
     How long the group may take to disappear after SIGKILL.
-owned_group_id : int, optional
+owned_group_id : int | None, default=None
     Group captured by the caller for a worker it started in its own session.
     Retains descendant custody after the direct child has been collected.
     Must equal that worker's PID and must not be the caller's group.
@@ -73866,7 +74362,7 @@ Decode an exact complete snapshot, retaining every custody field.
 
 Parameters
 ----------
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     Public record JSON, including nullable fields and artifact declarations.
 
 Returns
@@ -73941,15 +74437,15 @@ guard itself cannot be scheduled.
 ### Class `StudioWorkerLimits`
 Per-process ceilings for embedded Studio jobs.
 
-Parameters
+Attributes
 ----------
-max_data_bytes:
+max_data_bytes : int
     Private writable allocation ceiling in bytes.
-max_open_files:
+max_open_files : int
     Maximum number of open file descriptors.
-max_file_bytes:
+max_file_bytes : int
     Maximum size in bytes of any file written by the worker.
-max_cpu_seconds:
+max_cpu_seconds : int | None, default=None
     CPU seconds per process. ``None`` derives a ceiling from the job's
     wall-clock timeout and the host CPU count.
 
@@ -73970,13 +74466,13 @@ is set.
 
 Parameters
 ----------
-max_data_bytes:
+max_data_bytes : int
     Private writable allocation ceiling in bytes.
-max_cpu_seconds:
+max_cpu_seconds : int
     CPU seconds before ``SIGXCPU``.
-max_open_files:
+max_open_files : int
     Maximum open file descriptors.
-max_file_bytes:
+max_file_bytes : int
     Maximum bytes in one output file.
 
 ---
@@ -74004,8 +74500,12 @@ may return a blob in a text column or a number outside the pid_t range.
 ### Class `SpikeLogWireRefused`
 Signal a wire-reader refusal with its observed bounded byte position.
 
+Parameters
+----------
+offset : int
+    Position in the bytes at which reading stopped.
+
 - **__init__**(offset)
-  - Retain the position from the native wire cursor.
 
 ### Class `WorkerRunRefused`
 Pair a sentence of the worker vocabulary with the diagnostic that it stands for.
@@ -74033,7 +74533,7 @@ error : BaseException
 
 Returns
 -------
-str or None
+str | None
     Finite refusal code, or no code for an unmarked or cross-domain fault.
 
 ### Function `worker_job_error(payload, *, diagnostic)`
@@ -74046,7 +74546,7 @@ A worker ``public_error`` field is deliberately ignored.
 
 Parameters
 ----------
-payload : dict
+payload : dict&#91;object, object&#93;
     Untrusted worker fields. Only the expected schema and a known code select
     source-owned wording; their presence does not prove the incident.
 diagnostic : str
@@ -74338,7 +74838,6 @@ ValueError
 Registry of Studio route policies keyed by HTTP method and path.
 
 - **__init__**()
-  - Create an empty method-and-path policy registry.
 - **register**(method, path_template, policy)
   - Register one Studio route policy.
 - **policy_for**(method, path_template)
@@ -74349,10 +74848,16 @@ Registry of Studio route policies keyed by HTTP method and path.
   - Return route signatures that have no registered Studio policy.
 
 ### Class `PolicyGateway`
-Fail-closed Studio route authorization gateway.
+Fail-closed Studio route authorisation gateway.
+
+Parameters
+----------
+audit_sink : AuditSink
+    Where each decision is written.
+clock : Callable&#91;&#91;&#93;, datetime&#93; | None, default=None
+    Source of the time; the system clock without it.
 
 - **__init__**(audit_sink, clock)
-  - Bind the required audit sink and optional deterministic clock.
 - **authorize**(policy, \*, principal, route, request_id, identity_failure_reason)
   - Authorize a caller against a Studio route policy.
 
@@ -74418,7 +74923,6 @@ Append-only sink for Studio policy audit events.
 Append-only in-memory audit sink for local Studio policy tests.
 
 - **__init__**()
-  - Create an empty process-local audit event buffer.
 - **events**()
   - Return recorded audit events in insertion order.
 - **record**(event)
@@ -74440,19 +74944,19 @@ Build route policies for the current Studio platform API surface.
 ### Class `StudioPreflightCheck`
 One secret-free Studio release-preflight check result.
 
-Parameters
+Attributes
 ----------
-check_id:
+check_id : str
     Stable machine-readable identifier for the checked release invariant.
-status:
+status : StudioPreflightStatus
     ``"pass"`` when the invariant holds, ``"fail"`` when it is violated and
     blocks release, or ``"warn"`` for a non-blocking advisory the operator
     should resolve before production use.
-message:
+message : str
     Operator-facing summary that does not include local paths or secrets.
-evidence:
+evidence : Mapping&#91;str, StudioPreflightEvidenceValue&#93;, default=field(default_factory=dict)
     Small scalar evidence fields suitable for JSON reports.
-remediation:
+remediation : tuple&#91;str, ...&#93;, default=()
     Operator actions that can resolve a failed or warned check. Entries
     must not expose local filesystem paths or secret material.
 
@@ -74462,13 +74966,13 @@ remediation:
 ### Class `StudioPreflightReport`
 Machine-readable Studio release-preflight report.
 
-Parameters
+Attributes
 ----------
-checks:
+checks : tuple&#91;StudioPreflightCheck, ...&#93;
     Ordered release-readiness checks.
-deployment_profile:
+deployment_profile : str | None
     Parsed Studio deployment profile when runtime settings were valid.
-schema_version:
+schema_version : str, default=STUDIO_PREFLIGHT_SCHEMA_VERSION
     Stable report schema identifier.
 
 - **passed**()
@@ -74483,12 +74987,12 @@ Run Studio release-readiness checks from environment-style settings.
 
 Parameters
 ----------
-env:
+env : Mapping&#91;str, str&#93; | None, default=None
     Optional environment mapping. When omitted, ``os.environ`` is used by
     the runtime settings builder.
-clock:
+clock : datetime | None, default=None
     Optional UTC timestamp used for expiry-sensitive identity checks.
-os_name:
+os_name : str | None, default=None
     Operating system the EDA ceilings are judged for, as ``os.name`` gives
     it. Defaults to this host's.
 
@@ -74507,7 +75011,7 @@ Run one importable Studio process task and persist a JSON result.
 
 Parameters
 ----------
-argv:
+argv : Sequence&#91;str&#93; | None, default=None
     Optional command-line argument sequence. ``None`` reads process
     arguments from ``sys.argv`` through ``argparse``.
 
@@ -74517,6 +75021,13 @@ int
     ``0`` when the imported task completed and wrote a result; ``1`` when
     the task failed and the result file retains private diagnostics with a
     finite refusal code for the supervisor's public projection.
+
+Raises
+------
+ValueError
+    If a grant or the limits of the worker are given only in part.
+RuntimeError
+    If the guard of the worker ended before the task began.
 
 ---
 
@@ -74604,8 +75115,16 @@ Actor-scoped staged uploads provided by either Studio storage mode.
 ### Class `RecordingUploads`
 Apply the same staging contract in embedded and isolated Studio.
 
+Parameters
+----------
+directory : Path
+    Folder of the uploads.
+limits : RecordingLimits
+    Largest sizes and ages.
+is_pending_job : Callable&#91;&#91;str&#93;, bool&#93; | None, default=None
+    Tells whether a job still waits for its recording.
+
 - **__init__**(directory, limits, \*, is_pending_job)
-  - Bind upload limits and the isolated authority's pending-job lookup.
 - **open**(actor, declaration)
   - Reserve the declared file length and start a private upload.
 - **append**(actor, upload_id, offset, chunk)
@@ -74775,7 +75294,7 @@ channel : socket.socket
     Exclusively owned connected Unix stream to the configured service.
 request : StorageNamedAdmissionRequest
     Typed named metadata built from trusted API identity and route context.
-seed_inputs : mapping of str to bytes
+seed_inputs : Mapping&#91;str, bytes&#93;
     Exact immutable seed content corresponding to the request manifest.
 configuration : StorageBoundaryConfiguration
     Trusted workspace, service UID, byte budgets and transfer timeout.
@@ -74790,12 +75309,17 @@ Raises
 ------
 ValueError
     Request, workspace, metadata, manifest or seed bytes are invalid.
-PermissionError
-    The connected service peer has the wrong kernel UID.
-TimeoutError
-    The one absolute transfer deadline expires.
-OSError
-    A socket transfer fails; the ambiguous stream is closed.
+BaseException
+    On any other failure, after the channel was closed.
+
+Notes
+-----
+A called function raises ``PermissionError``: the connected service peer has the wrong kernel
+UID.
+
+A called function raises ``TimeoutError``: the one absolute transfer deadline expires.
+
+A called function raises ``OSError``: a socket transfer fails; the ambiguous stream is closed.
 
 ### Function `read_named_admission_result(channel, *, pending)`
 Read one peer-verified result for the exact previously sent mutation.
@@ -74819,18 +75343,22 @@ str
 
 Raises
 ------
-StudioJobQueueFull
-    A correlated capacity refusal returned by the service.
 ValueError
     Pending state, framing, schema or response correlation is invalid.
-PermissionError
-    The connected service peer UID differs from the sent snapshot.
-TimeoutError
-    The original absolute transfer deadline expires.
-EOFError
-    The service disconnects before a complete result arrives.
-OSError
-    Socket transfer fails.
+
+Notes
+-----
+A called function raises ``StudioJobQueueFull``: a correlated capacity refusal returned by the
+service.
+
+A called function raises ``PermissionError``: the connected service peer UID differs from the
+sent snapshot.
+
+A called function raises ``TimeoutError``: the original absolute transfer deadline expires.
+
+A called function raises ``EOFError``: the service disconnects before a complete result arrives.
+
+A called function raises ``OSError``: socket transfer fails.
 
 ---
 
@@ -74864,19 +75392,31 @@ payload_json : bytes
     UTF-8 process object bounded by metadata plus the event custody ceiling.
     Large event declarations are validated and represented by their complete
     SHA and byte reference in the canonical replay identity.
-seed_inputs : mapping of str to bytes or ReceivedStorageSeedFile
+seed_inputs : Mapping&#91;str, bytes | ReceivedStorageSeedFile&#93;
     Actual received seed bytes or private staged files. Staged files are
     rehashed in bounded chunks; their declared digests are not trusted.
-execution_timeout_seconds, queue_wait_seconds : float or None
+execution_timeout_seconds : float
     Worker deadline and distinct admission queue deadline.
-admission, training_config : mapping or None
+queue_wait_seconds : float | None
+    Worker deadline and distinct admission queue deadline.
+admission : Mapping&#91;str, object&#93; | None
     Existing job admission and validated training snapshot controls.
-experiment_sha256 : str or None
+training_config : Mapping&#91;str, object&#93; | None
+    Existing job admission and validated training snapshot controls.
+experiment_sha256 : str | None
     Effective experiment digest, when one exists.
-max_metadata_bytes, max_seed_bytes, max_seed_entries : int
-    Explicit service limits for small canonical controls and received seeds.
-    Previously admitted inline event controls retain their legacy digest;
-    large declarations use the separately bounded event content identity.
+max_metadata_bytes : int
+    Explicit service limits for small canonical controls and received seeds. Previously admitted
+    inline event controls retain their legacy digest; large declarations use the separately
+    bounded event content identity.
+max_seed_bytes : int
+    Explicit service limits for small canonical controls and received seeds. Previously admitted
+    inline event controls retain their legacy digest; large declarations use the separately
+    bounded event content identity.
+max_seed_entries : int
+    Explicit service limits for small canonical controls and received seeds. Previously admitted
+    inline event controls retain their legacy digest; large declarations use the separately
+    bounded event content identity.
 
 Returns
 -------
@@ -74952,7 +75492,7 @@ request : StorageNamedAdmissionRequest
     Exact request already authorized and prepared by the service.
 replay : StorageAdmissionReplay
     Service-derived content identity used in the durable transaction.
-outcome : StudioJobSubmission, StudioJobQueueFull or StudioJobConflict
+outcome : StudioJobSubmission | StudioJobQueueFull | StudioJobConflict
     Admission or capacity refusal returned by the authority transaction.
 max_bytes : int
     Positive trusted maximum response-frame payload bytes.
@@ -75016,8 +75556,10 @@ artifact : FinishArtifact
     Strict declaration from the correlated authority response.
 expected_service_uid : int
     Configured storage UID.
-frame_max_bytes, max_artifact_bytes : int
-    Independent frame and complete-content limits configured at the API.
+frame_max_bytes : int
+    Largest frame, as set at the API.
+max_artifact_bytes : int
+    Largest complete content, as set at the API.
 deadline : float
     Absolute deadline shared with the request and declaration transfer.
 
@@ -75026,15 +75568,15 @@ Returns
 bytes
     Exact content after full size and digest verification.
 
-Raises
-------
-ValueError
-    A local budget is invalid.
-StudioJobArtifactUnavailable
-    Declared content exceeds the budget, chunks have incorrect boundaries,
-    or the full content digest differs.
-PermissionError, TimeoutError, EOFError, OSError
-    Peer verification or transfer fails.
+Notes
+-----
+A called function raises ``ValueError``: a local budget is invalid.
+
+A called function raises ``StudioJobArtifactUnavailable``: declared content exceeds the budget,
+chunks have incorrect boundaries, or the full content digest differs.
+
+A called function raises ``PermissionError`` or ``TimeoutError`` or ``EOFError`` or ``OSError``:
+peer verification or transfer fails.
 
 ### Function `stream_artifact_chunks(channel, artifact, *, expected_service_uid, frame_max_bytes, max_artifact_bytes, deadline)`
 Yield bounded frames and refuse an incomplete or differently sealed file.
@@ -75057,29 +75599,33 @@ request : StorageArtifactRequest
     Route-authorised read with a fresh correlation identifier.
 expected_service_uid : int
     Configured storage identity, checked for each frame.
-max_bytes, max_artifact_bytes : int
-    Independent frame and complete-content ceilings from trusted settings.
+max_bytes : int
+    Largest frame, from trusted settings.
 deadline : float
     Absolute monotonic deadline covering the entire exchange.
+max_artifact_bytes : int, default=64 * 1024 * 1024
+    Largest complete content, from trusted settings.
 
 Returns
 -------
 StudioJobArtifactPayload
     Complete bytes after exact chunk, size and digest verification.
 
-Raises
-------
-PermissionError
-    The peer is not the configured storage identity, or policy denied.
-KeyError
-    The job or its declared artefact is not in the workspace.
-StudioJobArtifactUnavailable
-    The authority could not serve trusted bytes, or the received bytes
-    differ from the declaration.
-ValueError
-    A reply is malformed or answers another request or artefact.
-TimeoutError, EOFError, OSError
-    The exchange failed; reading again is safe.
+Notes
+-----
+A called function raises ``PermissionError``: the peer is not the configured storage identity,
+or policy denied.
+
+A called function raises ``KeyError``: the job or its declared artefact is not in the workspace.
+
+A called function raises ``StudioJobArtifactUnavailable``: the authority could not serve trusted
+bytes, or the received bytes differ from the declaration.
+
+A called function raises ``ValueError``: a reply is malformed or answers another request or
+artefact.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+reading again is safe.
 
 ---
 
@@ -75101,13 +75647,27 @@ Serialise a validated message as compact, sorted UTF-8 JSON.
 ### Function `decode_artifact_request(payload, *, max_bytes)`
 Decode one exact request frame.
 
-Raises
-------
-ValueError
-    Size, encoding, duplicate names, unknown fields, route or field is invalid.
+Notes
+-----
+A called function raises ``ValueError``: Size, encoding, duplicate names, unknown fields, route
+or field is invalid.
 
 ### Function `decode_artifact_response(payload, *, request, max_bytes)`
 Decode a response that must answer ``request`` and name its artefact.
+
+Parameters
+----------
+payload : bytes
+    The received bytes.
+request : StorageArtifactRequest
+    The request that is sent or answered.
+max_bytes : int
+    Largest frame in bytes.
+
+Returns
+-------
+StorageArtifactResponse
+    The checked answer.
 
 Raises
 ------
@@ -75117,8 +75677,13 @@ PermissionError
     The route's policy denied the requester.
 KeyError
     The job or the declared artefact is not in the workspace.
-StudioJobArtifactUnavailable
-    The sealed bytes are missing or failed their integrity check.
+StudioJobArtifactRefused
+    If the service has no such artefact.
+
+Notes
+-----
+A called function raises ``StudioJobArtifactUnavailable``: the sealed bytes are missing or
+failed their integrity check.
 
 ---
 
@@ -75144,23 +75709,29 @@ expected_api_uid : int
     Configured API identity.
 max_bytes : int
     Frame ceiling for metadata and each content chunk.
-max_artifact_bytes : int
-    Independent complete-content ceiling, checked before opening a seal.
 deadline : float
     Absolute monotonic wire deadline.
-initial_frame : bytes or None
+initial_frame : bytes | None, default=None
     First frame already read by the owning listener, if any.
+max_artifact_bytes : int, default=64 * 1024 * 1024
+    Independent complete-content ceiling, checked before opening a seal.
+max_recording_bytes : int | None, default=None
+    Largest recording in bytes; none is read without it.
 
 Raises
 ------
 ValueError
     Configuration, request or workspace is invalid; nothing is answered.
-PermissionError
-    The peer is not the configured API.
-TimeoutError, EOFError, OSError
-    Wire transfer fails; reading again is safe.
-AuditSinkError
-    The policy audit cannot persist its decision; nothing is read.
+
+Notes
+-----
+A called function raises ``PermissionError``: the peer is not the configured API.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: wire transfer fails;
+reading again is safe.
+
+A called function raises ``AuditSinkError``: the policy audit cannot persist its decision;
+nothing is read.
 
 ---
 
@@ -75172,13 +75743,18 @@ Seal one job's artefacts under a private authority root.
 Parameters
 ----------
 root : Path
-    Authority root that holds the job ledger; it must be private to this
-    identity.
+    Authority root that holds the job ledger; it must be private to this identity.
 job_id : str
     Validated job identifier naming the job directory.
 
+Raises
+------
+PermissionError
+    If others can read the folder of the service.
+BaseException
+    On any other failure, after the folder was closed.
+
 - **__init__**(root, job_id)
-  - Hold the authority root and the job directory, creating it if needed.
 - **seal**(relative_path, payload, \*, sha256)
   - Seal one verified artefact at its canonical job-relative path.
 - **seal_stream**(relative_path, chunks, \*, size, sha256)
@@ -75216,21 +75792,25 @@ max_bytes : int
     Frame ceiling for request and response.
 deadline : float
     Absolute monotonic wire deadline.
-initial_frame : bytes or None
+initial_frame : bytes | None, default=None
     First frame already read by the owning listener, if any.
-max_content_bytes : int, optional
+max_content_bytes : int | None, default=None
     Independent total snapshot limit; defaults to event custody plus one frame.
 
 Raises
 ------
 ValueError
     Configuration, request or workspace is invalid; nothing is answered.
-PermissionError
-    The peer is not the configured API.
-TimeoutError, EOFError, OSError
-    Wire transfer fails; repeating the request is safe.
-AuditSinkError
-    The policy audit cannot persist its decision; nothing is changed.
+
+Notes
+-----
+A called function raises ``PermissionError``: the peer is not the configured API.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: wire transfer fails;
+repeating the request is safe.
+
+A called function raises ``AuditSinkError``: the policy audit cannot persist its decision;
+nothing is changed.
 
 ---
 
@@ -75245,6 +75825,21 @@ Run one cancellation over a connected, exclusively owned stream.
 Individual frames obey ``max_bytes``; the complete snapshot independently
 obeys ``max_content_bytes``, defaulting to event custody plus one frame.
 
+Parameters
+----------
+channel : socket.socket
+    Connected stream that belongs to this exchange alone.
+request : StorageCancelRequest
+    The request that is sent or answered.
+expected_service_uid : int
+    Configured identity of the storage service.
+max_bytes : int
+    Largest frame in bytes.
+deadline : float
+    Reading of the monotonic clock at which the exchange has to be finished.
+max_content_bytes : int | None, default=None
+    Largest complete record in bytes; the limit of event custody and one frame without it.
+
 Returns
 -------
 StudioJobRecord
@@ -75252,14 +75847,18 @@ StudioJobRecord
 
 Raises
 ------
-PermissionError
-    The peer is not the configured storage identity, or policy denied.
-KeyError
-    The job is not in the workspace.
 ValueError
     The reply is malformed, answers another request, or names another job.
-TimeoutError, EOFError, OSError
-    The exchange failed; repeating the request is safe.
+
+Notes
+-----
+A called function raises ``PermissionError``: the peer is not the configured storage identity,
+or policy denied.
+
+A called function raises ``KeyError``: the job is not in the workspace.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+repeating the request is safe.
 
 ---
 
@@ -75281,13 +75880,27 @@ Serialise a validated message as compact, sorted UTF-8 JSON.
 ### Function `decode_cancel_request(payload, *, max_bytes)`
 Decode one exact request frame.
 
-Raises
-------
-ValueError
-    Size, encoding, duplicate names, unknown fields or any field is invalid.
+Notes
+-----
+A called function raises ``ValueError``: Size, encoding, duplicate names, unknown fields or any
+field is invalid.
 
 ### Function `decode_cancel_response(payload, *, request, max_bytes)`
 Decode a response and require that it answers ``request``.
+
+Parameters
+----------
+payload : bytes
+    The received bytes.
+request : StorageCancelRequest
+    The request that is sent or answered.
+max_bytes : int
+    Largest frame in bytes.
+
+Returns
+-------
+StorageCancelResponse
+    The checked answer.
 
 Raises
 ------
@@ -75337,12 +75950,12 @@ Decode explicit operator JSON without defaults or persistent side effects.
 
 Parameters
 ----------
-value : str or None
+value : str | None
     Boundary JSON from trusted configuration; absence preserves no boundary.
 
 Returns
 -------
-StorageBoundaryConfiguration or None
+StorageBoundaryConfiguration | None
     Validated intent, never evidence of a launched isolated service.
 
 Raises
@@ -75428,12 +76041,14 @@ Separate a validated event contract while preserving all other request fields.
 
 Parameters
 ----------
-payload, training_config : dict or None
-    Full process payload and the corresponding training snapshot.
+payload : dict&#91;str, object&#93;
+    The whole payload of the process.
+training_config : dict&#91;str, object&#93; | None
+    The training snapshot that belongs to it.
 
 Returns
 -------
-tuple
+tuple&#91;dict&#91;str, object&#93;, dict&#91;str, object&#93; | None, bytes | None&#93;
     Small payload, small snapshot and canonical event bytes, when present.
 
 Raises
@@ -75453,8 +76068,13 @@ max_metadata_bytes : int
 
 Returns
 -------
-tuple
+tuple&#91;bytes, bytes | None&#93;
     Exact metadata frame and optional canonical event content.
+
+Raises
+------
+ValueError
+    If the metadata is larger than the limit.
 
 ### Function `decode_event_admission(metadata, *, max_metadata_bytes)`
 Read a small request without receiving content before policy authorization.
@@ -75468,8 +76088,13 @@ max_metadata_bytes : int
 
 Returns
 -------
-tuple
+tuple&#91;StorageNamedAdmissionRequest, EventAdmissionEnvelope | None&#93;
     Small request and optional bounded event transfer declaration.
+
+Raises
+------
+ValueError
+    If the metadata is larger than the limit.
 
 ### Function `send_event_admission_content(channel, content, *, expected_uid, frame_max_bytes, deadline)`
 Send admitted event bytes as exact frames under one deadline and peer UID.
@@ -75478,7 +76103,7 @@ Parameters
 ----------
 channel : socket.socket
     Exclusively owned authority connection.
-content : bytes, optional
+content : bytes | None
     Canonical declaration returned by the admission encoder.
 expected_uid : int
     Configured storage identity.
@@ -75496,7 +76121,7 @@ channel : socket.socket
     Authorized API connection.
 request : StorageNamedAdmissionRequest
     Small request decoded from its first frame.
-envelope : EventAdmissionEnvelope, optional
+envelope : EventAdmissionEnvelope | None
     Typed declaration bounded by the existing 64 MiB event custody limit.
 expected_uid : int
     Configured API identity.
@@ -75558,7 +76183,7 @@ supervisor : str
 
 Returns
 -------
-tuple
+_Answer
     ``("ready", None)`` to receive artefacts, or a final reply and reason.
 
 ### Function `commit_finish(ledger, request, *, supervisor)`
@@ -75580,7 +76205,7 @@ supervisor : str
 
 Returns
 -------
-tuple
+_Answer
     ``sealed``, or the answer for a job that became terminal meanwhile.
 
 ### Function `serve_finish(channel, *, ledger, workspace, expected_api_uid, frame_max_bytes, max_artifact_bytes, max_artifact_entries, deadline, initial_frame, recording_max_bytes)`
@@ -75598,23 +76223,30 @@ expected_api_uid : int
     Configured API identity.
 frame_max_bytes : int
     Ceiling for every frame, including one artefact.
-max_artifact_bytes, max_artifact_entries : int
-    Trusted aggregate artefact budgets.
+max_artifact_bytes : int
+    Largest size of all artefacts together.
+max_artifact_entries : int
+    Largest number of artefacts.
 deadline : float
     Absolute monotonic deadline for the whole exchange.
-initial_frame : bytes or None
+initial_frame : bytes | None, default=None
     First frame already read by the owning listener, if any.
+recording_max_bytes : int | None, default=None
+    Largest recording in bytes; none is taken without it.
 
 Raises
 ------
 ValueError
     Configuration, request, workspace or manifest is invalid; nothing is
     answered or sealed.
-PermissionError
-    The peer is not the configured API or its generation cannot be proved.
-TimeoutError, EOFError, OSError
-    Wire transfer fails; bytes sealed before the failure are only retained
-    for an identical retry.
+
+Notes
+-----
+A called function raises ``PermissionError``: the peer is not the configured API or its
+generation cannot be proved.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: wire transfer fails;
+bytes sealed before the failure are only retained for an identical retry.
 
 ---
 
@@ -75672,31 +76304,35 @@ Parameters
 ----------
 job_directory : int
     Held descriptor of ``<spool>/<job>/<generation>/<job>``.
-workspace, job_id : str
-    Configured workspace and the admitted job.
-outcome : FinishOutcome or None
+workspace : str
+    The configured workspace.
+job_id : str
+    The admitted job.
+outcome : FinishOutcome | None
     The API's own verdict (``cancelled``/``timed_out``/``failed``) or
     ``None`` to use the worker's report: ``completed`` only when the worker
     reported completion and exited with status 0, as embedded.
-exit_status : int or None
+exit_status : int | None
     Leader exit status reported by the launcher, if it ran.
 frame_max_bytes : int
     Ceiling for the result metadata and each artefact chunk frame.
-max_artifact_bytes, max_artifact_entries : int
-    Aggregate budgets the authority enforces; a worker declaring more is
-    refused before any artefact is read into memory.
-error : str or None
+max_artifact_bytes : int
+    Largest size of all artefacts together. A worker that declares more is refused before one is
+    read.
+max_artifact_entries : int
+    Largest number of artefacts, enforced in the same way.
+error : str | None, default=None
     The API's own error for an unsuccessful outcome; otherwise the worker's
     error or the embedded supervisor's wording is used.
-worker_reaped : bool
+worker_reaped : bool, default=True
     Whether the launcher confirmed that every process of the generation
     ended.
-stream_recording : bool
+stream_recording : bool, default=False
     Spool verified recording outputs to a private file for bounded transfer.
 
 Returns
 -------
-tuple
+tuple&#91;StorageFinishRequest, tuple&#91;FinishPayload, ...&#93;&#93;
     The validated request and ordered payloads. The caller owns any file handles.
 
 Raises
@@ -75715,7 +76351,7 @@ channel : socket.socket
     Connected Unix stream to the storage authority, closed on every outcome.
 request : StorageFinishRequest
     Request to send.
-payloads : sequence of bytes or RecordingArtifact
+payloads : Sequence&#91;FinishPayload&#93;
     Artefact bytes in manifest order.
 expected_service_uid : int
     Configured storage identity, checked before each frame.
@@ -75733,10 +76369,13 @@ Raises
 ------
 ValueError
     ``payloads`` do not match the manifest, or a reply is malformed.
-PermissionError
-    The peer is not the configured storage identity.
-TimeoutError, EOFError, OSError
-    The exchange failed; whether the authority sealed is unknown.
+
+Notes
+-----
+A called function raises ``PermissionError``: the peer is not the configured storage identity.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+whether the authority sealed is unknown.
 
 ---
 
@@ -75779,8 +76418,10 @@ artifacts : Sequence&#91;FinishArtifact&#93;
     Declared artefacts, from a request or a worker's own manifest.
 frame_max_bytes : int
     Positive ceiling for each chunk frame; artefacts may span frames.
-max_artifact_bytes, max_artifact_entries : int
-    Aggregate byte and entry budgets from trusted configuration.
+max_artifact_bytes : int
+    Largest size of all artefacts together, from trusted settings.
+max_artifact_entries : int
+    Largest number of artefacts, from trusted settings.
 
 Raises
 ------
@@ -75790,17 +76431,17 @@ ValueError
 ### Function `validate_finish_manifest(request, *, frame_max_bytes, max_artifact_bytes, max_artifact_entries)`
 Hold a request's manifest to the trusted artefact budgets.
 
-Raises
-------
-ValueError
-    The manifest exceeds a budget; see :func:`validate_artifact_budget`.
+Notes
+-----
+A called function raises ``ValueError``: the manifest exceeds a budget; see
+:func:`validate_artifact_budget`.
 
 ### Function `encode_finish_message(message)`
 Serialise a validated request or response as sorted compact JSON.
 
 Parameters
 ----------
-message : StorageFinishRequest or StorageFinishResponse
+message : StorageFinishRequest | StorageFinishResponse
     Already validated message.
 
 Returns
@@ -75823,11 +76464,10 @@ Returns
 StorageFinishRequest
     Strictly typed request; not an ownership decision.
 
-Raises
-------
-ValueError
-    Size, encoding, duplicate names, unknown fields or any field shape is
-    invalid.
+Notes
+-----
+A called function raises ``ValueError``: Size, encoding, duplicate names, unknown fields or any
+field shape is invalid.
 
 ### Function `decode_finish_response(payload, *, request, max_bytes)`
 Decode a response and require exact correlation with the sent request.
@@ -75874,14 +76514,28 @@ One admitted job whose delegated lease this API generation owns.
 ### Class `StartRefused`
 The authority did not register the worker; carries the finish verdict.
 
+Parameters
+----------
+outcome : FinishOutcome
+    The outcome.
+error : str | None
+    The error, when there is one.
+
 - **__init__**(outcome, error)
-  - Keep the outcome and error the job must finish with.
 
 ### Class `GenerationExchanges`
 Bounded exchanges of one API generation for one exact job generation.
 
+Parameters
+----------
+runtime : GenerationRuntime
+    The settings and services that every generation uses.
+job_id : str
+    Identifier of the job.
+generation : str
+    Random name of this run of the job, 128 bits.
+
 - **__init__**(runtime, \*, job_id, generation)
-  - Bind the runtime to the job and its 128-bit generation.
 - **launcher**(operation)
   - Send one launcher request; ``None`` when no valid reply arrived.
 - **launch**()
@@ -75902,8 +76556,16 @@ Bounded exchanges of one API generation for one exact job generation.
 ### Class `GenerationSupervisor`
 Supervise one job generation from spool staging to its finish reply.
 
+Parameters
+----------
+runtime : GenerationRuntime
+    The settings and services that every generation uses.
+job : GenerationJob
+    The admitted job.
+cancel : threading.Event
+    Set when the job has to stop.
+
 - **__init__**(runtime, job, \*, cancel)
-  - Choose the generation; nothing is staged, launched or sent yet.
 - **generation**()
   - Return the 128-bit launch generation of this supervisor.
 - **run**()
@@ -75927,10 +76589,9 @@ Returns
 StorageFinishResponse
     The authority's final reply.
 
-Raises
-------
-TimeoutError
-    The finish was never answered.
+Notes
+-----
+A called function raises ``TimeoutError``: the finish was never answered.
 
 ---
 
@@ -75939,8 +76600,18 @@ TimeoutError
 ### Class `IsolatedJobManager`
 Serve the API's job methods through the storage authority and launcher.
 
+Parameters
+----------
+runtime : GenerationRuntime
+    The settings and services that every generation uses.
+configuration : StorageBoundaryConfiguration
+    The configured boundary of the storage service.
+allowed_kinds : frozenset&#91;str&#93;
+    Kinds of jobs that may run.
+default_timeout_seconds : float
+    Time limit of a job that names none.
+
 - **__init__**(runtime, configuration, \*, allowed_kinds, default_timeout_seconds)
-  - Bind the trusted runtime and boundary; nothing is contacted yet.
 - **recording_staging**()
   - Delegate staging to the isolated storage authority.
 - **max_seed_file_bytes**()
@@ -75996,6 +76667,11 @@ default_timeout_seconds : float
 max_artifact_bytes : int
     Per-artefact budget handed to each worker, as the embedded setting.
 
+Returns
+-------
+IsolatedJobManager
+    The manager.
+
 ---
 
 ## Module `studio.platform.storage_isolated_submit`
@@ -76003,8 +76679,12 @@ max_artifact_bytes : int
 ### Class `GenerationThreads`
 The generations this API supervises, with their cancel and done events.
 
+Parameters
+----------
+runtime : GenerationRuntime
+    The settings and services that every generation uses.
+
 - **__init__**(runtime)
-  - Keep the runtime every supervised generation uses.
 - **failures**()
   - Return the generations that ended without a final finish reply.
 - **events**(job_id)
@@ -76017,6 +76697,39 @@ The generations this API supervises, with their cancel and done events.
 ### Function `submit_named(configuration, delegation, *, kind, owner, request_id, task_path, payload, timeout_seconds, seed_inputs, workspace, idempotency_key, experiment_sha256, admission, training_config, connect)`
 Admit one named job for the delegated requester.
 
+Parameters
+----------
+configuration : StorageBoundaryConfiguration
+    The configured boundary of the storage service.
+delegation : Delegation
+    The authorised request that asks for the job.
+kind : str
+    Kind of the job.
+owner : str
+    Owner of the job, as the reviewed task names it.
+request_id : str | None
+    Identifier of the request.
+task_path : str
+    Name of the reviewed task.
+payload : StudioProcessJobPayload
+    Input of the task.
+timeout_seconds : float
+    Time limit of the job in seconds.
+seed_inputs : Mapping&#91;str, bytes&#93;
+    Files that the job starts with, by their name.
+workspace : str | None
+    Workspace that the caller names; only the configured one is taken.
+idempotency_key : str | None
+    Key under which the same request gets the same job.
+experiment_sha256 : str | None
+    Digest of the experiment.
+admission : Mapping&#91;str, object&#93; | None
+    Further settings of the admission.
+training_config : Mapping&#91;str, object&#93; | None
+    Snapshot of the training settings.
+connect : Callable&#91;&#91;&#93;, socket.socket&#93;
+    Opens a connection to the storage service.
+
 Returns
 -------
 GenerationJob
@@ -76025,13 +76738,22 @@ GenerationJob
 
 Raises
 ------
-StudioJobRejected
-    Kind, owner, workspace, task or timeout is not the reviewed contract.
-StudioJobQueueFull
-    The authority refused for capacity.
-PermissionError, ValueError, TimeoutError, EOFError, OSError
-    The admission exchange failed or was refused; an identical submission
-    with the same idempotency key is answered with the same job.
+StudioJobRefused
+    If the time limit, the workspace, the kind, the owner or the training settings do not fit
+    the reviewed task.
+job_refusal
+    If the task does not belong to this route.
+
+Notes
+-----
+A called function raises ``StudioJobRejected``: Kind, owner, workspace, task or timeout is not
+the reviewed contract.
+
+A called function raises ``StudioJobQueueFull``: the authority refused for capacity.
+
+A called function raises ``PermissionError`` or ``ValueError`` or ``TimeoutError`` or
+``EOFError`` or ``OSError``: the admission exchange failed or was refused; an identical
+submission with the same idempotency key is answered with the same job.
 
 ---
 
@@ -76042,7 +76764,8 @@ Build a request with a fresh random request ID.
 
 Parameters
 ----------
-operation : {"launch", "stop", "status"}
+operation : LauncherOperation
+    One of "launch", "stop", "status".
     Requested launcher operation.
 job_id : str
     Admitted job ID, ``sj_`` plus 16 lowercase hexadecimal digits.
@@ -76054,10 +76777,10 @@ Returns
 LauncherRequest
     Validated request.
 
-Raises
-------
-pydantic.ValidationError
-    An identifier does not match the wire grammar.
+Notes
+-----
+A called function raises ``pydantic.ValidationError``: an identifier does not match the wire
+grammar.
 
 ### Function `exchange_launcher_request(socket_path, request, *, launcher_uid, deadline)`
 Deliver one request to the verified launcher and return its reply.
@@ -76080,17 +76803,20 @@ LauncherResponse
 
 Raises
 ------
-PermissionError
-    The endpoint is not owned by the configured launcher identity; no
-    request bytes were sent.
 TimeoutError
     The deadline expired; whether the launcher acted is unknown.
-EOFError
-    The launcher closed without a reply; whether it acted is unknown.
-ValueError
-    The reply is malformed or does not answer this request.
-OSError
-    The endpoint is missing or the transfer failed.
+
+Notes
+-----
+A called function raises ``PermissionError``: the endpoint is not owned by the configured
+launcher identity; no request bytes were sent.
+
+A called function raises ``EOFError``: the launcher closed without a reply; whether it acted is
+unknown.
+
+A called function raises ``ValueError``: the reply is malformed or does not answer this request.
+
+A called function raises ``OSError``: the endpoint is missing or the transfer failed.
 
 ---
 
@@ -76104,6 +76830,16 @@ How the API reaches the launcher and supervises launched generations.
 
 ### Function `parse_launcher_client(value)`
 Decode operator JSON for the launcher client; absence means none.
+
+Parameters
+----------
+value : str | None
+    The JSON text of the operator.
+
+Returns
+-------
+LauncherClientSettings | None
+    The settings, or None.
 
 Raises
 ------
@@ -76162,8 +76898,12 @@ traversal, so only the configured socket group (the API) can reach it.
 An existing entry is never adopted; shutdown unlinks only the unchanged
 inode this endpoint created.
 
+Parameters
+----------
+socket_path : Path
+    Path of the socket.
+
 - **__init__**(socket_path)
-  - Retain the configured endpoint path; nothing is bound yet.
 - **open**()
   - Bind and listen on a new socket through the held parent directory.
 - **close**()
@@ -76299,8 +77039,22 @@ handler that establishes worker custody before returning a durable outcome.
 A caller owns the service loop and calls :meth:`serve_once` repeatedly;
 this class does not claim a deployed isolated profile.
 
+Parameters
+----------
+configuration : StorageBoundaryConfiguration
+    The configured boundary of the storage service.
+ledger : StudioJobLedger
+    The ledger of the jobs.
+gateway : PolicyGateway
+    Decides about each request and writes it down.
+admit_named : NamedAdmissionHandler | None, default=None
+    Admits named jobs; they are refused without it.
+admission : SharedJobAdmission | None, default=None
+    Places for running and waiting jobs.
+recording_limits : RecordingLimits | None, default=None
+    Limits for recordings; those of the environment without them.
+
 - **__init__**(configuration, \*, ledger, gateway, admit_named, admission, recording_limits)
-  - Retain explicit configuration and existing authority collaborators.
 - **start**()
   - Bind a new socket through held descriptors after strict path checks.
 - **serve_once**()
@@ -76319,8 +77073,19 @@ this class does not claim a deployed isolated profile.
 ### Class `LiveSpools`
 Live worker directories held by this API generation, keyed by job.
 
+Parameters
+----------
+retain : int
+    Number of finished folders that are kept, not negative.
+max_seed_bytes : int
+    Largest control file in bytes, positive.
+
+Raises
+------
+ValueError
+    If one of the two limits lies outside its range.
+
 - **__init__**(\*, retain, max_seed_bytes)
-  - Keep ``retain`` finished directories; bound each control seed.
 - **attach**(job_id, generation)
   - Hold a duplicate of a staged generation's descriptor for ``job_id``.
 - **retire**(job_id)
@@ -76345,7 +77110,7 @@ Parsing ``isolated`` expresses intent, not availability or qualification.
 
 Parameters
 ----------
-value:
+value : str | None
     Environment value, or ``None`` when the option is absent.
 
 Returns
@@ -76368,7 +77133,7 @@ collaborator is created; it never falls back to a local ledger.
 
 Parameters
 ----------
-mode:
+mode : StudioStorageMode
     Validated storage selection from runtime settings.
 
 Raises
@@ -76409,18 +77174,28 @@ workspace : str
     Server-configured scope, never selected by the request.
 expected_api_uid : int
     Trusted configured API OS identity.
-frame_max_bytes, max_metadata_bytes : int
-    Framing and complete metadata byte ceilings.
-max_seed_bytes, max_seed_entries, max_manifest_bytes : int
-    Explicit aggregate seed, entry and UTF-8 name-byte ceilings.
+frame_max_bytes : int
+    Largest frame in bytes.
+max_metadata_bytes : int
+    Largest metadata in bytes.
+max_seed_bytes : int
+    Largest size of all seeds together.
+max_seed_entries : int
+    Largest number of seeds.
+max_manifest_bytes : int
+    Largest size of all names in UTF-8.
 deadline : float
     Absolute monotonic deadline shared by metadata and all seed frames.
-initial_frame : bytes or None
+initial_frame : bytes | None, default=None
     Optional metadata frame already read through this verified channel by
     its listener before operation dispatch. Direct callers leave it unset.
-authority_dirfd : int or None
+authority_dirfd : int | None, default=None
     Held private service-authority directory for file-backed seed ingress.
     When absent, use the existing bounded byte path for direct callers.
+recording_authority : RecordingUploads | None, default=None
+    Holds uploaded recordings; a job that needs one is refused without it.
+admission_resources : ExitStack | None, default=None
+    Keeps what has to stay open until the job is admitted.
 
 Returns
 -------
@@ -76434,14 +77209,19 @@ ValueError
     Request, task, workspace, frame or content contract is invalid.
 PermissionError
     Peer identity or the existing route policy refuses the requester.
-TimeoutError
-    The shared transfer deadline expires.
-EOFError
-    The peer disconnects before all declared bytes arrive.
-OSError
-    A socket transfer fails. Any failure closes the ambiguous stream.
-AuditSinkError
-    The policy audit cannot persist its decision.
+BaseException
+    On any other failure, after the staged seeds and the channel were closed.
+
+Notes
+-----
+A called function raises ``TimeoutError``: the shared transfer deadline expires.
+
+A called function raises ``EOFError``: the peer disconnects before all declared bytes arrive.
+
+A called function raises ``OSError``: a socket transfer fails. Any failure closes the ambiguous
+stream.
+
+A called function raises ``AuditSinkError``: the policy audit cannot persist its decision.
 
 ---
 
@@ -76456,6 +77236,11 @@ admission : SharedJobAdmission
     The service's configured admission over its ledger.
 workspace : str
     The server-bound workspace every admitted job belongs to.
+
+Returns
+-------
+NamedAdmissionHandler
+    The handler.
 
 ---
 
@@ -76495,8 +77280,13 @@ NamedStudioTask
 
 Raises
 ------
-ValueError
-    Name, route or their exact pairing is not in the reviewed catalogue.
+StudioJobRefused
+    If the name is invalid, or the task does not belong to this route.
+
+Notes
+-----
+A called function raises ``ValueError``: Name, route or their exact pairing is not in the
+reviewed catalogue.
 
 ### Function `named_studio_task_for_path(task_path, *, authorized_route)`
 Return the reviewed task that runs ``task_path`` on an authorised route.
@@ -76505,10 +77295,9 @@ The isolated API facade keeps the embedded ``submit_process_task``
 signature, whose callers name the task by import path; only a path that
 the catalogue names for this exact route becomes a named submission.
 
-Raises
-------
-ValueError
-    No reviewed task runs that path on this route.
+Notes
+-----
+A called function raises ``ValueError``: no reviewed task runs that path on this route.
 
 ---
 
@@ -76677,21 +77466,26 @@ Parameters
 ----------
 settings : StudioRuntimeSettings
     The runtime settings the API would start with.
-sysctl_root : Path
+sysctl_root : Path, default=_SYSCTL
     Directory holding the ``fs`` link-protection values; the host's
     ``/proc/sys/fs`` unless a caller inspects another tree.
 
 Returns
 -------
-tuple of PreflightFailure
+tuple&#91;PreflightFailure, ...&#93;
     Empty when every check passed.
 
 ### Function `require_isolated_preflight(settings)`
 Refuse to start an isolated API while any check fails.
 
+Parameters
+----------
+settings : StudioRuntimeSettings
+    Settings of the running API.
+
 Returns
 -------
-tuple
+tuple&#91;StorageBoundaryConfiguration, LauncherClientSettings&#93;
     The checked storage boundary and launcher client settings.
 
 Raises
@@ -76706,8 +77500,12 @@ RuntimeError
 ### Class `AuthorityCustody`
 The authority as a purge owner: its ledger and root, no local handles.
 
+Parameters
+----------
+ledger : StudioJobLedger
+    The ledger of the jobs.
+
 - **__init__**(ledger)
-  - Bind purging to the authority's ledger and the root that holds it.
 
 ### Function `apply_purge(custody, request, *, allowed)`
 Apply one decoded request whose workspace matched the service.
@@ -76731,21 +77529,25 @@ max_bytes : int
     Frame ceiling for request and response.
 deadline : float
     Absolute monotonic wire deadline.
-initial_frame : bytes or None
+initial_frame : bytes | None, default=None
     First frame already read by the owning listener, if any.
-max_content_bytes : int or None
+max_content_bytes : int | None, default=None
     Independent complete snapshot ceiling, validated before purging.
 
 Raises
 ------
 ValueError
     Configuration, request or workspace is invalid; nothing is purged.
-PermissionError
-    The peer is not the configured API.
-TimeoutError, EOFError, OSError
-    Wire transfer fails; read the record to learn whether it was purged.
-AuditSinkError
-    The policy audit cannot persist its decision; nothing is purged.
+
+Notes
+-----
+A called function raises ``PermissionError``: the peer is not the configured API.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: wire transfer fails;
+read the record to learn whether it was purged.
+
+A called function raises ``AuditSinkError``: the policy audit cannot persist its decision;
+nothing is purged.
 
 ---
 
@@ -76760,6 +77562,21 @@ Run one purge over a connected, exclusively owned stream.
 Frames obey ``max_bytes``; the full pre-purge snapshot independently obeys
 ``max_content_bytes``, defaulting to event custody plus one frame.
 
+Parameters
+----------
+channel : socket.socket
+    Connected stream that belongs to this exchange alone.
+request : StoragePurgeRequest
+    The request that is sent or answered.
+expected_service_uid : int
+    Configured identity of the storage service.
+max_bytes : int
+    Largest frame in bytes.
+deadline : float
+    Reading of the monotonic clock at which the exchange has to be finished.
+max_content_bytes : int | None, default=None
+    Largest complete record in bytes; the limit of event custody and one frame without it.
+
 Returns
 -------
 StudioJobRecord
@@ -76767,18 +77584,23 @@ StudioJobRecord
 
 Raises
 ------
-PermissionError
-    The peer is not the configured storage identity, or policy denied.
-KeyError
-    The job is not in the workspace.
-StudioJobPurgePending
-    The record is gone, and the removal of the job's files did not finish.
-StudioJobRefused
-    The ledger refused the purge.
 ValueError
     The reply is malformed or names another job.
-TimeoutError, EOFError, OSError
-    The exchange failed; read the record to learn whether it was purged.
+
+Notes
+-----
+A called function raises ``PermissionError``: the peer is not the configured storage identity,
+or policy denied.
+
+A called function raises ``KeyError``: the job is not in the workspace.
+
+A called function raises ``StudioJobPurgePending``: the record is gone, and the removal of the
+job's files did not finish.
+
+A called function raises ``StudioJobRefused``: the ledger refused the purge.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+read the record to learn whether it was purged.
 
 ---
 
@@ -76800,13 +77622,27 @@ Serialise a validated message as compact, sorted UTF-8 JSON.
 ### Function `decode_purge_request(payload, *, max_bytes)`
 Decode one exact request frame.
 
-Raises
-------
-ValueError
-    Size, encoding, duplicate names, unknown fields or any field is invalid.
+Notes
+-----
+A called function raises ``ValueError``: Size, encoding, duplicate names, unknown fields or any
+field is invalid.
 
 ### Function `decode_purge_response(payload, *, request, max_bytes)`
 Decode a response and require that it answers ``request``.
+
+Parameters
+----------
+payload : bytes
+    The received bytes.
+request : StoragePurgeRequest
+    The request that is sent or answered.
+max_bytes : int
+    Largest frame in bytes.
+
+Returns
+-------
+StoragePurgeResponse
+    The checked answer.
 
 Raises
 ------
@@ -76827,6 +77663,19 @@ StudioJobRefused
 
 ### Function `apply_query(ledger, admission, request, *, authorize, max_bytes)`
 Answer one decoded request whose workspace matched the service.
+
+Parameters
+----------
+ledger : StudioJobLedger
+    The ledger of the jobs.
+admission : SharedJobAdmission
+    Places for running and waiting jobs.
+request : StorageQueryRequest
+    The request that is sent or answered.
+authorize : Callable&#91;&#91;StorageQueryRequest&#93;, bool&#93;
+    Tells whether the requester may ask this.
+max_bytes : int
+    Largest answer in bytes.
 
 Returns
 -------
@@ -76854,9 +77703,9 @@ max_bytes : int
     Frame ceiling for request and response.
 deadline : float
     Absolute monotonic wire deadline.
-initial_frame : bytes or None
+initial_frame : bytes | None, default=None
     First frame already read by the owning listener, if any.
-max_content_bytes : int, optional
+max_content_bytes : int | None, default=None
     Independent total page ceiling; defaults to the event custody ceiling
     plus one frame. Oversized records are refused without truncation.
 
@@ -76864,12 +77713,15 @@ Raises
 ------
 ValueError
     Configuration, request or workspace is invalid; nothing is answered.
-PermissionError
-    The peer is not the configured API.
-TimeoutError, EOFError, OSError
-    Wire transfer fails.
-AuditSinkError
-    The policy audit cannot persist its decision; nothing is read.
+
+Notes
+-----
+A called function raises ``PermissionError``: the peer is not the configured API.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: wire transfer fails.
+
+A called function raises ``AuditSinkError``: the policy audit cannot persist its decision;
+nothing is read.
 
 ---
 
@@ -76878,8 +77730,22 @@ AuditSinkError
 ### Class `QueryReader`
 Read whole views through a connection factory and bounded exchanges.
 
+Parameters
+----------
+connect : Callable&#91;&#91;&#93;, socket.socket&#93;
+    Opens a connection to the storage service.
+workspace : str
+    The configured workspace.
+storage_uid : int
+    Configured identity of the storage service.
+max_bytes : int
+    Largest frame in bytes.
+timeout_seconds : float
+    Largest duration in seconds.
+max_content_bytes : int | None, default=None
+    Largest complete record in bytes; the limit of event custody and one frame without it.
+
 - **__init__**(connect, \*, workspace, storage_uid, max_bytes, timeout_seconds, max_content_bytes)
-  - Keep the trusted endpoint settings; nothing is sent yet.
 - **records**(requester, \*, candidate_only, graph_only)
   - Return workspace records or one requester-owned scientific job family.
 - **status**(requester)
@@ -76896,10 +77762,9 @@ The authority's workspace summary, exactly as it serialises it.
 ### Function `query_request(workspace, view, *, requester, limit, after)`
 Build a query with a fresh random request ID.
 
-Raises
-------
-pydantic.ValidationError
-    A field does not match the wire grammar.
+Notes
+-----
+A called function raises ``pydantic.ValidationError``: a field does not match the wire grammar.
 
 ### Function `exchange_query(channel, request, *, expected_service_uid, max_bytes, deadline, max_content_bytes)`
 Run one query over a connected, exclusively owned stream.
@@ -76908,14 +77773,16 @@ Each frame obeys ``max_bytes``; the complete reply independently obeys
 ``max_content_bytes``, defaulting to the event custody ceiling plus one
 frame. All frames share the original absolute deadline and peer identity.
 
-Raises
-------
-PermissionError
-    The peer is not the configured storage identity, or policy denied.
-ValueError
-    The reply is malformed, answers another request or refused the cursor.
-TimeoutError, EOFError, OSError
-    The exchange failed; reading again is safe.
+Notes
+-----
+A called function raises ``PermissionError``: the peer is not the configured storage identity,
+or policy denied.
+
+A called function raises ``ValueError``: the reply is malformed, answers another request or
+refused the cursor.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+reading again is safe.
 
 ---
 
@@ -76928,6 +77795,22 @@ Each item is measured by its own compact encoding plus one separator, and
 the envelope is measured with a cursor of full length, so the estimate
 never undercounts the encoded page. A shortened page carries a cursor to
 its last item, so the API continues where it stopped.
+
+Parameters
+----------
+request : StorageQueryRequest
+    The request that is answered.
+items : list&#91;dict&#91;str, JsonValue&#93;&#93;
+    The items of the page.
+more : bool
+    Whether more items follow them.
+max_bytes : int
+    Largest answer in bytes.
+
+Returns
+-------
+bytes
+    The encoded answer.
 
 Raises
 ------
@@ -76948,7 +77831,7 @@ max_bytes : int
 
 Returns
 -------
-tuple or None
+tuple&#91;list&#91;dict&#91;str, JsonValue&#93;&#93;, bool&#93; | None
     Complete records and whether another record remains; None for an unknown
     cursor. A cursor always names the last returned record, so budget cutoff
     never loses the first excluded item.
@@ -76986,13 +77869,27 @@ Serialise a validated message as compact, sorted UTF-8 JSON.
 ### Function `decode_query_request(payload, *, max_bytes)`
 Decode one exact request frame.
 
-Raises
-------
-ValueError
-    Size, encoding, duplicate names, unknown fields or any field is invalid.
+Notes
+-----
+A called function raises ``ValueError``: Size, encoding, duplicate names, unknown fields or any
+field is invalid.
 
 ### Function `decode_query_response(payload, *, request, max_bytes)`
 Decode a response and require that it answers ``request``.
+
+Parameters
+----------
+payload : bytes
+    The received bytes.
+request : StorageQueryRequest
+    The request that is sent or answered.
+max_bytes : int
+    Largest frame in bytes.
+
+Returns
+-------
+StorageQueryResponse
+    The checked answer.
 
 Raises
 ------
@@ -77026,10 +77923,10 @@ max_bytes : int
 deadline : float
     Absolute monotonic wire deadline. Audit/SQLite execution has separate
     bounds; this is not a service-wide scheduling deadline.
-initial_frame : bytes or None
+initial_frame : bytes | None, default=None
     Optional first frame already read through the same peer-verified channel
     by the owning listener. Direct callers leave this unset.
-max_content_bytes : int, optional
+max_content_bytes : int | None, default=None
     Independent total response ceiling; defaults to the event custody
     ceiling plus one frame.
 
@@ -77037,22 +77934,24 @@ Raises
 ------
 ValueError
     Configuration or wire request is invalid, or response exceeds its limit.
-PermissionError
-    The connection peer is not the configured trusted API.
-TimeoutError
-    A wire transfer exceeds the deadline.
-EOFError
-    Peer disconnects during a frame.
-OSError
-    Socket transfer fails.
-AuditSinkError
-    Existing policy audit cannot persist its decision; no record is sent.
 
 Notes
 -----
 Denied/missing reads return path-free outcomes, not internal exception text.
 Admin access remains cross-owner within the server-bound workspace. No job
 state, reservation, lease or transition is changed by this operation.
+
+A called function raises ``PermissionError``: the connection peer is not the configured trusted
+API.
+
+A called function raises ``TimeoutError``: a wire transfer exceeds the deadline.
+
+A called function raises ``EOFError``: peer disconnects during a frame.
+
+A called function raises ``OSError``: socket transfer fails.
+
+A called function raises ``AuditSinkError``: existing policy audit cannot persist its decision;
+no record is sent.
 
 ---
 
@@ -77074,7 +77973,7 @@ max_bytes : int
     Positive uint32 ceiling for each complete request and response frame.
 deadline : float
     Absolute monotonic deadline shared by both transfers, never renewed.
-max_content_bytes : int, optional
+max_content_bytes : int | None, default=None
     Independent total response ceiling, checked before content receipt.
 
 Returns
@@ -77082,26 +77981,26 @@ Returns
 StudioJobRecord
     Complete correlated native snapshot, without creating a local ledger.
 
-Raises
-------
-ValueError
-    Configuration, framing, schema, correlation or snapshot is invalid.
-PermissionError
-    Service peer identity or authority policy refuses the operation.
-KeyError
-    Authority reports no record in the configured workspace.
-TimeoutError
-    The transfer deadline expires.
-EOFError
-    The authority disconnects before a complete response arrives.
-OSError
-    Socket transfer fails.
-
 Notes
 -----
 No reconnect, retry, mutation, local fallback or isolated readiness claim.
 Connection establishment and protected endpoint configuration belong to the
 runtime lifecycle owner; this function consumes an already connected socket.
+
+A called function raises ``ValueError``: Configuration, framing, schema, correlation or snapshot
+is invalid.
+
+A called function raises ``PermissionError``: service peer identity or authority policy refuses
+the operation.
+
+A called function raises ``KeyError``: authority reports no record in the configured workspace.
+
+A called function raises ``TimeoutError``: the transfer deadline expires.
+
+A called function raises ``EOFError``: the authority disconnects before a complete response
+arrives.
+
+A called function raises ``OSError``: socket transfer fails.
 
 ### Function `read_storage_record_at_endpoint(configuration, *, request)`
 Read one record over the configured, peer-verified service endpoint.
@@ -77195,8 +78094,20 @@ Copy a bounded verified stream into a private response snapshot.
 ### Class `IsolatedRecordingUploads`
 Expose the staged recording operations over a trusted storage peer.
 
+Parameters
+----------
+connect : Callable&#91;&#91;&#93;, socket.socket&#93;
+    Opens a connection to the storage service.
+workspace : str
+    The configured workspace.
+service_uid : int
+    Configured identity of the storage service.
+frame_max_bytes : int
+    Largest frame in bytes.
+timeout_seconds : float
+    Largest duration in seconds.
+
 - **__init__**(connect, \*, workspace, service_uid, frame_max_bytes, timeout_seconds)
-  - Bind one configured storage endpoint and a transfer deadline.
 - **open**(actor, declaration)
   - Reserve one declared upload in the authority.
 - **append**(actor, upload_id, offset, chunk)
@@ -77257,12 +78168,19 @@ Open the delegation of one authorised request for its duration.
 
 Parameters
 ----------
-principal : Principal or None
+principal : Principal | None
     The gateway-authenticated principal; ``None`` for a public route.
-method, route : str
-    The HTTP method and route template the gateway authorised.
+method : str
+    The HTTP method that the gateway authorised.
+route : str
+    The template of the route that the gateway authorised.
 request_id : str
     The request's trace identifier.
+
+Yields
+------
+Delegation
+    The delegation, which ends with the block.
 
 ### Function `current_delegation()`
 Return the delegation of the request being served, if any.
@@ -77304,12 +78222,16 @@ Validate one declared seed manifest and return deterministic frame order.
 
 Parameters
 ----------
-manifest : mapping of str to int
+manifest : Mapping&#91;str, int&#93;
     Canonical relative seed names and their nonnegative byte lengths.
 frame_max_bytes : int
     Positive upper bound for a single nonempty seed frame.
-max_seed_bytes, max_seed_entries, max_manifest_bytes : int
-    Aggregate byte, entry and UTF-8 name-byte budgets from trusted settings.
+max_seed_bytes : int
+    Largest size of all seeds together, from trusted settings.
+max_seed_entries : int
+    Largest number of seeds, from trusted settings.
+max_manifest_bytes : int
+    Largest size of all names in UTF-8, from trusted settings.
 deadline : float
     One absolute monotonic transfer deadline.
 
@@ -77322,13 +78244,13 @@ Raises
 ------
 ValueError
     Manifest, path, size, limits or deadline shape is invalid.
-TimeoutError
-    The deadline has already expired.
 
 Notes
 -----
 The service and API client share this path, byte and resource contract.
 Validation does not read a socket or grant admission authority.
+
+A called function raises ``TimeoutError``: the deadline has already expired.
 
 ### Function `receive_storage_seeds(channel, *, manifest, expected_api_uid, frame_max_bytes, max_seed_bytes, max_seed_entries, max_manifest_bytes, deadline)`
 Read exactly the declared seeds in sorted-name order on one Unix stream.
@@ -77344,15 +78266,19 @@ Parameters
 ----------
 channel : socket.socket
     Exclusively owned connected Unix stream.
-manifest : mapping of str to int
+manifest : Mapping&#91;str, int&#93;
     Exact relative seed names and declared byte lengths from a bounded
     versioned request; no checksum or path is trusted as an authority.
 expected_api_uid : int
     Service-configured OS identity of the trusted API process.
 frame_max_bytes : int
     Positive maximum payload size of each nonempty frame.
-max_seed_bytes, max_seed_entries, max_manifest_bytes : int
-    Explicit aggregate seed, entry and UTF-8 name-byte ceilings.
+max_seed_bytes : int
+    Largest size of all seeds together.
+max_seed_entries : int
+    Largest number of seeds.
+max_manifest_bytes : int
+    Largest size of all names in UTF-8.
 deadline : float
     Absolute monotonic deadline shared by every frame in this transfer.
 
@@ -77365,14 +78291,20 @@ Raises
 ------
 ValueError
     Manifest, limits, frame length or deadline is invalid.
-PermissionError
-    The connected peer does not have the configured API identity.
-TimeoutError
-    The deadline expires, including a zero-byte transfer.
-EOFError
-    The peer closes before all declared bytes arrive.
-OSError
-    The socket transfer fails. Errors after validation close the stream.
+BaseException
+    On any other failure, after the channel was closed.
+
+Notes
+-----
+A called function raises ``PermissionError``: the connected peer does not have the configured
+API identity.
+
+A called function raises ``TimeoutError``: the deadline expires, including a zero-byte transfer.
+
+A called function raises ``EOFError``: the peer closes before all declared bytes arrive.
+
+A called function raises ``OSError``: the socket transfer fails. Errors after validation close
+the stream.
 
 ### Function `send_storage_seeds(channel, *, seed_inputs, manifest, expected_service_uid, frame_max_bytes, max_seed_bytes, max_seed_entries, max_manifest_bytes, deadline)`
 Send received API seed bytes in the receiver's deterministic order.
@@ -77386,16 +78318,20 @@ Parameters
 ----------
 channel : socket.socket
     Exclusively owned connected Unix stream.
-seed_inputs : mapping of str to bytes
+seed_inputs : Mapping&#91;str, bytes&#93;
     Immutable seed bytes from the authenticated API request.
-manifest : mapping of str to int
+manifest : Mapping&#91;str, int&#93;
     Name/size declarations already sent in the bounded request frame.
 expected_service_uid : int
     Trusted configured service OS identity.
 frame_max_bytes : int
     Positive maximum payload size of each nonempty frame.
-max_seed_bytes, max_seed_entries, max_manifest_bytes : int
-    Explicit aggregate seed, entry and UTF-8 name-byte ceilings.
+max_seed_bytes : int
+    Largest size of all seeds together.
+max_seed_entries : int
+    Largest number of seeds.
+max_manifest_bytes : int
+    Largest size of all names in UTF-8.
 deadline : float
     Absolute monotonic deadline shared by every frame in this transfer.
 
@@ -77403,12 +78339,18 @@ Raises
 ------
 ValueError
     Seeds, limits or deadline are invalid before transfer.
-PermissionError
-    The connected peer is not the configured service identity.
-TimeoutError
-    The absolute transfer deadline expires.
-OSError
-    The socket transfer fails. Ambiguous transfers close the stream.
+BaseException
+    On any other failure, after the channel was closed.
+
+Notes
+-----
+A called function raises ``PermissionError``: the connected peer is not the configured service
+identity.
+
+A called function raises ``TimeoutError``: the absolute transfer deadline expires.
+
+A called function raises ``OSError``: the socket transfer fails. Ambiguous transfers close the
+stream.
 
 ---
 
@@ -77616,10 +78558,10 @@ generation, which a duplicate of the descriptor keeps.
 ### Function `canonical_parts(relative_path)`
 Return the components of a printable, canonical, confined relative path.
 
-Raises
-------
-ValueError
-    The path is not text, not printable, escapes, or is not canonical.
+Notes
+-----
+A called function raises ``ValueError``: the path is not text, not printable, escapes, or is not
+canonical.
 
 ### Function `stage_generation(spool_root, descriptor, *, payload, seeds, group)`
 Create one generation's inputs and worker directory in the compute spool.
@@ -77632,7 +78574,7 @@ descriptor : WorkerDescriptor
     Validated descriptor naming the job, generation and task.
 payload : bytes
     Task payload JSON already validated for this job.
-seeds : Mapping&#91;str, bytes&#93;
+seeds : Mapping&#91;str, bytes | ReceivedStorageSeedFile&#93;
     Submission seeds by canonical relative path.
 group : int
     Compute group that must read the inputs and write the worker directory.
@@ -77646,12 +78588,18 @@ Raises
 ------
 ValueError
     The spool root is relative or a seed path is not canonical.
-PermissionError
-    A reused job directory has other ownership or mode.
-FileExistsError
-    The generation, or any entry inside it, already exists.
-OSError
-    A directory or file cannot be created, owned or written.
+BaseException
+    On any other failure, after the folders it held were closed.
+
+Notes
+-----
+A called function raises ``PermissionError``: a reused job directory has other ownership or
+mode.
+
+A called function raises ``FileExistsError``: the generation, or any entry inside it, already
+exists.
+
+A called function raises ``OSError``: a directory or file cannot be created, owned or written.
 
 ---
 
@@ -77664,7 +78612,7 @@ Parameters
 ----------
 ledger : StudioJobLedger
     Existing storage authority.
-request : SupervisionStartRequest or SupervisionHeartbeatRequest
+request : SupervisionStartRequest | SupervisionHeartbeatRequest
     Request whose workspace was already matched to ``workspace``.
 supervisor : str
     ``host:pid:token`` of the pidfd-verified API peer.
@@ -77693,17 +78641,20 @@ max_bytes : int
     Frame ceiling for request and response.
 deadline : float
     Absolute monotonic wire deadline.
-initial_frame : bytes or None
+initial_frame : bytes | None, default=None
     First frame already read by the owning listener, if any.
 
 Raises
 ------
 ValueError
     Configuration, request or workspace is invalid; nothing is written.
-PermissionError
-    The peer is not the configured API or its generation cannot be proved.
-TimeoutError, EOFError, OSError
-    Wire transfer fails.
+
+Notes
+-----
+A called function raises ``PermissionError``: the peer is not the configured API or its
+generation cannot be proved.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: wire transfer fails.
 
 ---
 
@@ -77748,7 +78699,7 @@ Parameters
 ----------
 channel : socket.socket
     Connected Unix stream to the storage authority, closed on every outcome.
-request : SupervisionStartRequest or SupervisionHeartbeatRequest
+request : SupervisionStartRequest | SupervisionHeartbeatRequest
     Request to send.
 expected_service_uid : int
     Configured storage identity, checked before each frame.
@@ -77762,14 +78713,14 @@ Returns
 StorageSupervisionResponse
     Outcome correlated with ``request``.
 
-Raises
-------
-ValueError
-    The reply is malformed or answers another request.
-PermissionError
-    The peer is not the configured storage identity.
-TimeoutError, EOFError, OSError
-    The exchange failed; whether the authority acted is unknown.
+Notes
+-----
+A called function raises ``ValueError``: the reply is malformed or answers another request.
+
+A called function raises ``PermissionError``: the peer is not the configured storage identity.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+whether the authority acted is unknown.
 
 ### Function `exchange_supervision_request(configuration, request)`
 Send one request to the configured, peer-verified storage endpoint.
@@ -77778,7 +78729,7 @@ Parameters
 ----------
 configuration : StorageBoundaryConfiguration
     Trusted endpoint, identities, frame ceiling and transfer timeout.
-request : SupervisionStartRequest or SupervisionHeartbeatRequest
+request : SupervisionStartRequest | SupervisionHeartbeatRequest
     Request for the configured workspace.
 
 Returns
@@ -77790,11 +78741,14 @@ Raises
 ------
 ValueError
     The request names another workspace, or the reply is malformed.
-PermissionError
-    This process is not the configured API identity, or the service peer
-    is not the configured storage identity.
-TimeoutError, EOFError, OSError
-    The exchange failed; whether the authority acted is unknown.
+
+Notes
+-----
+A called function raises ``PermissionError``: this process is not the configured API identity,
+or the service peer is not the configured storage identity.
+
+A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+whether the authority acted is unknown.
 
 ---
 
@@ -77827,7 +78781,7 @@ Serialise a validated request or response as sorted compact JSON.
 
 Parameters
 ----------
-message : SupervisionStartRequest, SupervisionHeartbeatRequest or StorageSupervisionResponse
+message : SupervisionStartRequest | SupervisionHeartbeatRequest | StorageSupervisionResponse
     Already validated message.
 
 Returns
@@ -77847,15 +78801,15 @@ max_bytes : int
 
 Returns
 -------
-SupervisionStartRequest or SupervisionHeartbeatRequest
+StorageSupervisionRequest
+    ``SupervisionStartRequest`` or ``SupervisionHeartbeatRequest``.
     Strictly typed request selected by ``operation``; not an ownership
     decision.
 
-Raises
-------
-ValueError
-    Size, encoding, duplicate names, unknown fields or any field shape is
-    invalid.
+Notes
+-----
+A called function raises ``ValueError``: Size, encoding, duplicate names, unknown fields or any
+field shape is invalid.
 
 ### Function `decode_supervision_response(payload, *, request, max_bytes)`
 Decode a response and require exact correlation with the sent request.
@@ -77864,7 +78818,7 @@ Parameters
 ----------
 payload : bytes
     Complete frame payload from the verified storage peer.
-request : SupervisionStartRequest or SupervisionHeartbeatRequest
+request : SupervisionStartRequest | SupervisionHeartbeatRequest
     The request this response must answer.
 max_bytes : int
     Configured frame ceiling.
@@ -77905,12 +78859,17 @@ Raises
 ------
 ValueError
     Invalid arguments or an empty/oversized declared payload.
-TimeoutError
-    The absolute deadline expires.
-EOFError
-    The peer closes before the complete frame arrives.
-OSError
-    Socket transfer fails. Transfer failures close the connection.
+BaseException
+    On any other failure, after the channel was closed.
+
+Notes
+-----
+A called function raises ``TimeoutError``: the absolute deadline expires.
+
+A called function raises ``EOFError``: the peer closes before the complete frame arrives.
+
+A called function raises ``OSError``: socket transfer fails. Transfer failures close the
+connection.
 
 ### Function `write_frame(channel, payload, *, max_bytes, deadline)`
 Send one nonempty byte payload under a single absolute deadline.
@@ -77931,15 +78890,19 @@ Raises
 ------
 ValueError
     Arguments or payload type/size are invalid; no transfer is attempted.
-TimeoutError
-    The total transfer deadline expires, including sender backpressure.
-OSError
-    Socket transfer fails. Transfer failures close the connection.
+BaseException
+    On any other failure, after the channel was closed.
 
 Notes
 -----
 Header and body use separate sends to avoid a combined payload allocation.
 Success restores the caller's timeout. Failure never retries a mutation.
+
+A called function raises ``TimeoutError``: the total transfer deadline expires, including sender
+backpressure.
+
+A called function raises ``OSError``: socket transfer fails. Transfer failures close the
+connection.
 
 ---
 
@@ -77956,7 +78919,7 @@ Parameters
 ----------
 frame_max_bytes : int
     Positive uint32 per-frame ceiling.
-maximum : int, optional
+maximum : int | None, default=None
     Trusted operator content ceiling; defaults to the existing event custody
     ceiling plus one frame of controls, within uint32.
 
@@ -77979,9 +78942,9 @@ channel : socket.socket
     Peer-verified connection whose read policy already allowed the response.
 content : bytes
     Complete serialized inner record or query response.
-content_schema : str
+content_schema : ViewSchema
     Inner response grammar, bound again by the receiver.
-request_id : str, optional
+request_id : str | None
     Correlation from the original read request.
 expected_uid : int
     Configured API peer identity.
@@ -77989,7 +78952,7 @@ frame_max_bytes : int
     Unchanged individual frame ceiling.
 deadline : float
     Absolute deadline shared by every response frame.
-max_content_bytes : int, optional
+max_content_bytes : int | None, default=None
     Independent trusted total response ceiling.
 
 Raises
@@ -78004,9 +78967,9 @@ Parameters
 ----------
 channel : socket.socket
     Same exclusively owned authority connection as the original request.
-content_schema : str
+content_schema : ViewSchema
     Expected inner grammar; a chunk header cannot select another one.
-request_id : str, optional
+request_id : str | None
     Original correlation checked before allocating content.
 expected_uid : int
     Configured storage authority identity, checked on every frame.
@@ -78014,7 +78977,7 @@ frame_max_bytes : int
     Unchanged positive uint32 frame ceiling.
 deadline : float
     One absolute request/response deadline.
-max_content_bytes : int, optional
+max_content_bytes : int | None, default=None
     Independent trusted total response ceiling checked before content receipt.
 
 Returns
@@ -78045,8 +79008,10 @@ Parameters
 ----------
 spool_root : Path
     Absolute compute spool root from the launcher configuration.
-job_id, generation : str
-    Launcher-supplied identifiers; the descriptor must repeat them.
+job_id : str
+    Identifier of the job from the launcher, which the descriptor must repeat.
+generation : str
+    Generation from the launcher, which the descriptor must repeat.
 server_uid : int
     Configured API identity that must own every spool directory used.
 
@@ -78062,15 +79027,17 @@ ValueError
 PermissionError
     A spool directory or the descriptor is not API-owned or is writable by
     others, or a path component is a symbolic link.
-OSError
-    A spool entry is missing.
+
+Notes
+-----
+A called function raises ``OSError``: a spool entry is missing.
 
 ### Function `main(argv)`
 Confine this process, read its descriptor and run the gated worker.
 
 Parameters
 ----------
-argv : Sequence&#91;str&#93; or None
+argv : Sequence&#91;str&#93; | None, default=None
     Launcher-built argument vector; ``None`` reads ``sys.argv``.
 
 Returns
@@ -78079,6 +79046,11 @@ int
     The existing worker's exit status, or ``2`` when confinement or the
     descriptor refuses before the worker starts. No task is imported on
     any refusal path.
+
+Raises
+------
+RuntimeError
+    If the launcher ended before the process was confined.
 
 ---
 
@@ -78091,6 +79063,13 @@ The grant endpoint's path does not fit a Unix socket address; the text names its
 ### Class `WorkerExitedBeforeGrant`
 The launched worker ended before it was granted.
 
+Parameters
+----------
+exit_status : int
+    How the worker ended.
+requested : bool, default=False
+    Whether it was told to.
+
 Attributes
 ----------
 exit_status : int
@@ -78100,7 +79079,6 @@ requested : bool
     waiting, not yet accepted, when its launcher reported it gone.
 
 - **__init__**(exit_status, \*, requested)
-  - Retain the observed exit status and whether it had asked, and state both.
 
 ### Class `ExpectedWorker`
 Worker process generation reported by the trusted launcher.
@@ -78120,8 +79098,16 @@ passes it to a worker. :meth:`open` refuses an existing entry, so a stale or
 substituted socket is never adopted. :meth:`close` removes only the inode it
 created. The endpoint grants at most one worker and then closes its listener.
 
+Parameters
+----------
+directory_fd : int
+    Descriptor of the folder.
+directory_path : Path
+    Its path.
+name : str
+    Name of the socket in it.
+
 - **__init__**(directory_fd, directory_path, name)
-  - Retain the held directory, its canonical path and the endpoint name.
 - **path**()
   - Return the absolute endpoint path the worker must connect to.
 - **open**()
@@ -78175,14 +79161,17 @@ Raises
 ------
 ValueError
     The path is relative or its name does not match the grant grammar.
-PermissionError
-    The connected server is not the configured API identity.
-RuntimeError
-    EOF, a malformed token, trailing bytes or the end of the time for the
-    grant (at least ``REGISTRATION_GRANT_SECONDS``) refuses it; no task
-    may be imported.
-OSError
-    The endpoint is missing or refuses the connection.
+
+Notes
+-----
+A called function raises ``PermissionError``: the connected server is not the configured API
+identity.
+
+A called function raises ``RuntimeError``: EOF, a malformed token, trailing bytes or the end of
+the time for the grant (at least ``REGISTRATION_GRANT_SECONDS``) refuses it; no task may be
+imported.
+
+A called function raises ``OSError``: the endpoint is missing or refuses the connection.
 
 ---
 
@@ -78198,8 +79187,12 @@ replies resolve to the same outcome. Between two requests the launcher
 removes the spool of generations that have stopped and that the API holds
 no longer, also those of an earlier launcher.
 
+Parameters
+----------
+configuration : LauncherConfiguration
+    Settings of the launcher.
+
 - **__init__**(configuration)
-  - Retain configuration; nothing is bound or spawned yet.
 - **privileged**()
   - Return whether this launcher can switch to a different compute UID.
 - **start**()
@@ -78232,8 +79225,10 @@ Parameters
 ----------
 root : Path
     Configured compute spool root.
-job_id, generation : str
-    Validated identifiers from the launcher request.
+job_id : str
+    Checked identifier of the job from the request.
+generation : str
+    Checked generation from the request.
 owner : int
     Configured API identity that must own both directories.
 
@@ -78257,8 +79252,10 @@ Parameters
 config : LauncherConfiguration
     Operator configuration supplying interpreter, import roots, spool,
     API identity, compute identity and ceilings.
-job_id, generation : str
-    Validated identifiers of the admitted job generation.
+job_id : str
+    Checked identifier of the admitted job.
+generation : str
+    Checked generation of the admitted job.
 privileged : bool
     Whether this launcher switches to the configured compute identity.
 
@@ -78269,10 +79266,10 @@ subprocess.Popen&#91;bytes&#93;
     and standard streams connected to ``/dev/null``. Its temporary files go
     into the generation, so they are removed with it.
 
-Raises
-------
-OSError
-    The interpreter cannot be executed or the identity switch fails.
+Notes
+-----
+A called function raises ``OSError``: the interpreter cannot be executed or the identity switch
+fails.
 
 ### Function `check_worker_interpreter(config, *, privileged, timeout)`
 Refuse a worker interpreter that cannot import the bootstrap as a worker will run it.
@@ -78292,7 +79289,7 @@ config : LauncherConfiguration
     Operator configuration supplying the interpreter, import roots and identity.
 privileged : bool
     Whether this launcher switches to the configured compute identity.
-timeout : float
+timeout : float, default=INTERPRETER_CHECK_SECONDS
     Seconds to wait for the import.
 
 Raises
@@ -78319,8 +79316,12 @@ The tree owns every pidfd it opens and closes them in :meth:`close`.
 ``leader`` must be a direct child of the launcher so the launcher can reap
 it; descendants are reaped by their parents or by :func:`reap_adopted`.
 
+Parameters
+----------
+leader : TrackedProcess
+    The first process of the worker.
+
 - **__init__**(leader)
-  - Take ownership of the leader pidfd.
 - **leader**()
   - Return the launched worker leader.
 - **owns**(pid)
@@ -78352,18 +79353,16 @@ OSError
 ### Function `become_child_subreaper()`
 Mark the calling process as a child subreaper.
 
-Raises
-------
-OSError
-    The kernel refuses the ``prctl`` call.
+Notes
+-----
+A called function raises ``OSError``: the kernel refuses the ``prctl`` call.
 
 ### Function `process_start_token(pid)`
 Return the ``/proc`` start time of ``pid`` as a decimal string.
 
-Raises
-------
-OSError
-    The process metadata is unavailable.
+Notes
+-----
+A called function raises ``OSError``: the process metadata is unavailable.
 
 ### Function `reap_adopted(trees, *, leaders)`
 Reap adopted zombies and kill adopted processes no tree has attributed.
@@ -78587,12 +79586,12 @@ Validate a public configuration and separate its complete event contract.
 
 Parameters
 ----------
-config : mapping
+config : Mapping&#91;str, object&#93;
     The complete public training configuration submitted with the payload.
 
 Returns
 -------
-tuple
+tuple&#91;str, str | None&#93;
     Canonical small configuration and an optional canonical event contract.
     Both belong to the same job admission transaction.
 
@@ -78607,14 +79606,14 @@ Verify stored event bytes before rebuilding a full public configuration.
 
 Parameters
 ----------
-payload : dict
+payload : dict&#91;str, Any&#93;
     Decoded configuration row, either a legacy inline value or a reference.
-event_json : str, optional
+event_json : str | None
     The same row's separate immutable event declaration.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Complete public configuration; no internal reference is exposed.
 
 Raises
@@ -78638,10 +79637,10 @@ Return a verified Training Monitor evidence summary when available.
 
 Parameters
 ----------
-record:
+record : StudioJobRecord
     Path-free Studio job record that may declare the Training Monitor
     evidence artifact.
-artifact_reader:
+artifact_reader : ArtifactReader
     Verified artifact reader, normally ``StudioJobManager.read_artifact``.
 
 Returns
@@ -78655,7 +79654,7 @@ Validate a portable Training Monitor evidence summary.
 
 Parameters
 ----------
-payload:
+payload : Mapping&#91;str, object&#93;
     Candidate ``studio.training.evidence-summary.v1`` object, normally
     embedded in a portable Training Monitor checkpoint.
 
@@ -78679,9 +79678,9 @@ Run one Studio training job in an isolated process.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Job sandbox used to write path-confined status and evidence artifacts.
-payload:
+payload : Mapping&#91;str, object&#93;
     JSON object matching the public ``/api/training/start`` configuration
     contract.
 
@@ -78692,9 +79691,13 @@ dict&#91;str, object&#93;
 
 Raises
 ------
-ValueError
-    If ``payload`` is not a JSON object suitable for a training
-    configuration.
+TrainingConfigError
+    If the settings of the job are invalid.
+
+Notes
+-----
+A called function raises ``ValueError`` if ``payload`` is not a JSON object suitable for a
+training configuration.
 
 ### Function `run_training_attach_process_task(context, payload)`
 Run a warm-start training job seeded with restored, verified weights.
@@ -78710,9 +79713,9 @@ architecture fails the job before training begins.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Job sandbox holding the confined seed inputs and artifact outputs.
-payload:
+payload : Mapping&#91;str, object&#93;
     JSON object with ``config`` (the target training configuration),
     ``restore_plan`` (the path-free restore plan), and
     ``architecture_fingerprint``.
@@ -78795,25 +79798,25 @@ TrainingRefusal
 ### Class `StudioTrainingWeightCheckpoint`
 Path-free metadata for a terminal Training Monitor weight artifact.
 
-Parameters
+Attributes
 ----------
-framework:
+framework : str
     Framework used to serialize the weight payload.
-format:
+format : str
     Serialized payload format.
-architecture:
+architecture : str
     Human-readable model architecture summary.
-parameter_count:
+parameter_count : int
     Number of serialized model parameters.
-config_sha256:
+config_sha256 : str
     SHA-256 digest of the canonical training configuration.
-weights_artifact:
+weights_artifact : StudioJobArtifact
     Manifest entry for the binary weight artifact.
-metadata_artifact:
+metadata_artifact : StudioJobArtifact
     Manifest entry for the JSON metadata artifact.
-final_metrics:
+final_metrics : dict&#91;str, JsonValue&#93; | None
     Terminal metric payload associated with the weights.
-schema_version:
+schema_version : str, default=STUDIO_TRAINING_WEIGHT_CHECKPOINT_SCHEMA_VERSION
     Schema identifier for this metadata contract.
 
 - **to_public_dict**()
@@ -78822,31 +79825,31 @@ schema_version:
 ### Class `StudioTrainingWeightRestorePlan`
 Path-free contract for reloading a Training Monitor weight artifact.
 
-Parameters
+Attributes
 ----------
-source_job_id:
+source_job_id : str
     Studio job ID that owns the published weight artifacts.
-source_status:
+source_status : str
     Source training job status reported by the checkpoint import.
-config_sha256:
+config_sha256 : str
     SHA-256 digest of the training configuration associated with weights.
-framework:
+framework : str
     Framework expected by the weight payload.
-format:
+format : str
     Serialized payload format.
-architecture:
+architecture : str
     Human-readable model architecture summary.
-parameter_count:
+parameter_count : int
     Number of serialized model parameters.
-weights_artifact:
+weights_artifact : dict&#91;str, JsonValue&#93;
     Path-free manifest entry for the binary weight artifact.
-metadata_artifact:
+metadata_artifact : dict&#91;str, JsonValue&#93;
     Path-free manifest entry for the JSON metadata artifact.
-artifact_route_template:
+artifact_route_template : str, default=TRAINING_WEIGHT_ARTIFACT_ROUTE_TEMPLATE
     Authenticated artifact download route template for this Studio API.
-loader_policy:
+loader_policy : str, default="download_from_authenticated_artifact_route_and_verify_sha256"
     Required loader trust boundary for clients that materialize weights.
-schema_version:
+schema_version : str, default=STUDIO_TRAINING_WEIGHT_RESTORE_PLAN_SCHEMA_VERSION
     Schema identifier for this restore-plan contract.
 
 - **to_public_dict**()
@@ -78855,27 +79858,27 @@ schema_version:
 ### Class `StudioTrainingWeightMaterialization`
 Trusted in-memory materialization of verified training weights.
 
-Parameters
+Attributes
 ----------
-source_job_id:
+source_job_id : str
     Studio job ID that owns the source weight artifacts.
-config_sha256:
+config_sha256 : str
     SHA-256 digest of the training configuration associated with weights.
-framework:
+framework : str
     Framework used by the trusted loader.
-format:
+format : str
     Serialized payload format consumed by the trusted loader.
-architecture:
+architecture : str
     Human-readable model architecture summary.
-parameter_count:
+parameter_count : int
     Number of parameters declared by the checkpoint metadata.
-state_dict:
+state_dict : Mapping&#91;str, object&#93;
     In-memory state dictionary returned by the trusted loader.
-weights_sha256:
+weights_sha256 : str
     Verified SHA-256 digest of the binary weight payload.
-metadata_sha256:
+metadata_sha256 : str
     Verified SHA-256 digest of the metadata payload.
-schema_version:
+schema_version : str, default="studio.training.weight-materialization.v1"
     Schema identifier for this materialization contract.
 
 - **to_public_dict**()
@@ -78902,17 +79905,17 @@ Write binary training weights and path-free metadata artifacts.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Confined Studio job context that owns artifact publication.
-weights_payload:
+weights_payload : bytes
     Serialized weight payload. The context enforces the byte ceiling.
-config:
+config : Mapping&#91;str, object&#93;
     Training configuration used to produce the weights.
-architecture:
+architecture : str
     Human-readable architecture summary.
-parameter_count:
+parameter_count : int
     Number of model parameters represented by ``weights_payload``.
-final_metrics:
+final_metrics : Mapping&#91;str, object&#93; | None
     Terminal training metrics attached to the checkpoint metadata.
 
 Returns
@@ -78922,22 +79925,26 @@ StudioTrainingWeightCheckpoint
 
 Raises
 ------
-ValueError
-    If the payload is empty, metadata is not portable JSON, or the context
-    rejects either artifact.
+TrainingRefusal
+    If there are no weights, or their number is invalid.
+
+Notes
+-----
+A called function raises ``ValueError`` if the payload is empty, metadata is not portable JSON,
+or the context rejects either artefact.
 
 ### Function `build_training_weight_restore_plan(*, source_job_id, source_status, weight_checkpoint, expected_config_sha256)`
 Build a safe restore plan from validated weight metadata.
 
 Parameters
 ----------
-source_job_id:
+source_job_id : str
     Studio job ID that owns the published training weight artifacts.
-source_status:
+source_status : str
     Source training job status associated with the checkpoint.
-weight_checkpoint:
+weight_checkpoint : Mapping&#91;str, object&#93;
     Path-free weight metadata from a portable training checkpoint.
-expected_config_sha256:
+expected_config_sha256 : str | None, default=None
     Optional training config digest that the metadata must match.
 
 Returns
@@ -78946,24 +79953,24 @@ StudioTrainingWeightRestorePlan
     Path-free restore plan that identifies the authenticated artifact route
     and digest checks required before a client materializes weights.
 
-Raises
-------
-ValueError
-    If source metadata is missing or the weight checkpoint is invalid.
+Notes
+-----
+A called function raises ``ValueError`` if source metadata is missing or the weight checkpoint
+is invalid.
 
 ### Function `materialize_training_weight_payload(*, restore_plan, metadata_payload, weights_payload, trusted_loader)`
 Validate and materialize a Training Monitor weight payload in memory.
 
 Parameters
 ----------
-restore_plan:
+restore_plan : Mapping&#91;str, object&#93;
     ``studio.training.weight-restore-plan.v1`` object produced by a
     validated checkpoint import.
-metadata_payload:
+metadata_payload : bytes
     Raw bytes fetched from the authenticated metadata artifact route.
-weights_payload:
+weights_payload : bytes
     Raw bytes fetched from the authenticated weight artifact route.
-trusted_loader:
+trusted_loader : TrainingWeightStateLoader
     Loader that deserializes ``weights_payload`` after all schema, size,
     and digest checks pass. Production PyTorch integrations should use a
     loader that restricts deserialization to state dictionaries.
@@ -78979,6 +79986,8 @@ Raises
 ValueError
     If the restore plan, metadata payload, artifact digests, artifact
     sizes, or loader output is invalid.
+TrainingRefusal
+    If the artefact, the architecture or the number of parameters differs from the plan.
 
 ### Function `build_training_weight_restore_evidence(materialization, *, source_status)`
 Wrap a verified weight materialization as path-free restore evidence.
@@ -78990,10 +79999,10 @@ materialization; the in-memory tensor state dictionary is never serialized.
 
 Parameters
 ----------
-materialization:
+materialization : StudioTrainingWeightMaterialization
     Verified, path-free materialization returned by
     :func:`materialize_training_weight_payload`.
-source_status:
+source_status : str
     Terminal status of the source training job that owns the restored
     weight artifacts.
 
@@ -79003,17 +80012,16 @@ dict&#91;str, JsonValue&#93;
     JSON-compatible restore evidence classified as training evidence with a
     completed terminal status.
 
-Raises
-------
-ValueError
-    If ``source_status`` is empty.
+Notes
+-----
+A called function raises ``ValueError`` if ``source_status`` is empty.
 
 ### Function `validate_training_weight_restore_evidence(payload)`
 Validate a path-free ``studio.training.weight-restore.v1`` evidence object.
 
 Parameters
 ----------
-payload:
+payload : Mapping&#91;str, object&#93;
     Candidate restore evidence object from a Studio API response or import.
 
 Returns
@@ -79023,9 +80031,13 @@ dict&#91;str, JsonValue&#93;
 
 Raises
 ------
-ValueError
-    If the schema, classification, status, source identifiers, or embedded
-    materialization summary are invalid.
+TrainingRefusal
+    If the evidence has another form or class, or is not complete.
+
+Notes
+-----
+A called function raises ``ValueError`` if the schema, classification, status, source
+identifiers, or embedded materialization summary are invalid.
 
 ### Function `training_architecture_fingerprint(config)`
 Return a SHA-256 fingerprint of a training config's architecture fields.
@@ -79040,7 +80052,7 @@ restored weights can be attached to a target training configuration.
 
 Parameters
 ----------
-config:
+config : Mapping&#91;str, object&#93;
     Training configuration following the ``/api/training/start`` contract.
 
 Returns
@@ -79059,18 +80071,18 @@ compatibility; the in-memory tensor state dictionary is never serialized.
 
 Parameters
 ----------
-materialization:
+materialization : StudioTrainingWeightMaterialization
     Verified, path-free materialization returned by
     :func:`materialize_training_weight_payload`.
-mode:
+mode : str
     Attach delivery mode: ``warm_start``, ``exact_resume`` or ``live``.
-target_job_id:
+target_job_id : str
     Studio job ID that received the attached weights.
-target_architecture:
+target_architecture : str
     Resolved architecture summary of the target model.
-target_parameter_count:
+target_parameter_count : int
     Number of parameters in the target model.
-architecture_fingerprint:
+architecture_fingerprint : str
     SHA-256 architecture fingerprint that gated the attach.
 
 Returns
@@ -79081,15 +80093,20 @@ dict&#91;str, JsonValue&#93;
 
 Raises
 ------
-ValueError
-    If the mode, target identifiers, or fingerprint are invalid.
+TrainingRefusal
+    If the mode, the number of parameters or the fingerprint is invalid.
+
+Notes
+-----
+A called function raises ``ValueError`` if the mode, target identifiers, or fingerprint are
+invalid.
 
 ### Function `validate_training_weight_restore_attach_evidence(payload)`
 Validate a ``studio.training.weight-restore-attach.v1`` evidence object.
 
 Parameters
 ----------
-payload:
+payload : Mapping&#91;str, object&#93;
     Candidate attach evidence object from a Studio API response or import.
 
 Returns
@@ -79099,19 +80116,24 @@ dict&#91;str, JsonValue&#93;
 
 Raises
 ------
-ValueError
-    If the schema, classification, status, mode, target identifiers,
-    fingerprint, or embedded materialization summary are invalid.
+TrainingRefusal
+    If the evidence has another form, class or mode, is not complete, or its fingerprint or
+    number of parameters is invalid.
+
+Notes
+-----
+A called function raises ``ValueError`` if the schema, classification, status, mode, target
+identifiers, fingerprint, or embedded materialization summary are invalid.
 
 ### Function `validate_training_weight_checkpoint_metadata(payload, *, expected_config_sha256)`
 Validate imported Training Monitor weight metadata.
 
 Parameters
 ----------
-payload:
+payload : Mapping&#91;str, object&#93;
     Path-free weight metadata from a ``studio.training.checkpoint.v1``
     payload.
-expected_config_sha256:
+expected_config_sha256 : str | None, default=None
     Optional checkpoint configuration digest that must match the weight
     metadata configuration digest.
 
@@ -79122,9 +80144,14 @@ dict&#91;str, JsonValue&#93;
 
 Raises
 ------
-ValueError
-    If the schema, framework, format, config digest, artifact paths,
-    artifact sizes, artifact hashes, or metadata payload are invalid.
+TrainingRefusal
+    If the metadata has another form, framework or format, lacks the architecture, or its number
+    of parameters, digest or metrics are invalid.
+
+Notes
+-----
+A called function raises ``ValueError`` if the schema, framework, format, config digest,
+artefact paths, artefact sizes, artefact hashes, or metadata payload are invalid.
 
 ---
 
@@ -79166,23 +80193,40 @@ Run float64, bit-true fixed-point and parameter-quantised comparisons.
 
 Parameters
 ----------
-equations, threshold, reset, params, init:
-    The equation system exactly as the playground runs it.
-dt, duration, current, protocol, frequency_hz:
-    The experiment; the same drive samples feed all three runs (encoded
-    to words for the kernel).
-q_format:
+equations : Sequence&#91;str&#93;
+    The equations as the playground runs them.
+threshold : str | None
+    Condition of a spike, as the playground runs it.
+reset : str | None
+    What a spike resets, as the playground runs it.
+params : Mapping&#91;str, float&#93; | None
+    Values of the parameters.
+init : Mapping&#91;str, float&#93; | None
+    State at the start.
+dt : float
+    Time step.
+duration : float
+    Duration of the experiment.
+current : float
+    Strength of the drive. Its samples feed all three runs; the kernel gets them as words.
+protocol : str, default="constant"
+    Shape of the drive.
+frequency_hz : float, default=10.0
+    Frequency of a periodic drive.
+q_format : str, default="Q8.8"
     Word format label (``Q8.8`` = 16 bits, 8 fractional).
-overflow, rounding:
-    Kernel accumulate overflow and product rounding policies.
-max_steps:
+overflow : str, default="saturate"
+    What the accumulator of the kernel does on overflow.
+rounding : str, default="truncate"
+    How the kernel rounds a product.
+max_steps : int, default=MAX_STEPS
     Synchronous step ceiling of the reference run.
-detection:
+detection : EventDetection, default=DEFAULT_EVENT_DETECTION
     Event rule of all three runs, as the playground counts it.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``float_result``, ``fixed_result`` and
     ``parameter_quantisation_result`` (each a complete custody payload),
     the ``arithmetic`` statement of the kernel, the ``encoding`` of every
@@ -79192,14 +80236,20 @@ dict
 
 Raises
 ------
-ModelInputError
-    For an unsupported format or mode, an unrepresentable value, an
-    invalid protocol, a state whose name no circuit can carry, or a run
-    exceeding the complete trace budget.
-ModelSimulationFailure
-    When the float64 reference run fails numerically.
-NativeToolUnavailable
-    When no C compiler is installed.
+_input_error
+    If a value lies outside its range, the run has no complete step or more than allowed, or the
+    drive does not fit the words.
+
+Notes
+-----
+A called function raises ``ModelInputError`` for an unsupported format or mode, an
+unrepresentable value, an invalid protocol, a state whose name no circuit can carry, or a run
+exceeding the complete trace budget.
+
+A called function raises ``ModelSimulationFailure`` when the float64 reference run fails
+numerically.
+
+A called function raises ``NativeToolUnavailable`` when no C compiler is installed.
 
 ---
 
@@ -79223,7 +80273,7 @@ preset_id : str
 
 Returns
 -------
-dict&#91;str, Any&#93; or None
+dict&#91;str, Any&#93; | None
     A copy of the definition, including nested action inputs, or None
     if the identifier is not registered.
 
@@ -79253,7 +80303,7 @@ action_id : str
 
 Returns
 -------
-dict&#91;str, Any&#93; or None
+dict&#91;str, Any&#93; | None
     A copy of the selected action and its payload, or None if absent.
 
 ### Function `list_preset_action_catalog()`
@@ -79321,12 +80371,17 @@ Raises
 ValueError
     The name is unusable, the state is not an object, or it carries an
     identifier that would later interpolate into HDL or MLIR source.
-WorkspaceAccessDenied
-    A non-admin attempted to modify a workspace owned by another actor.
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
-WorkspaceConflict
-    The workspace moved on while the caller was editing.
+
+Notes
+-----
+A called function raises ``WorkspaceAccessDenied``: a non-admin attempted to modify a workspace
+owned by another actor.
+
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
+
+A called function raises ``WorkspaceConflict``: the workspace moved on while the caller was
+editing.
 
 ### Function `load_project(name, *, revision, actor, is_admin, project_id)`
 Load one revision of a saved workspace, defaulting to the current one.
@@ -79352,16 +80407,19 @@ dict&#91;str, Any&#93;
     state, or ``{"error": ...}`` when the workspace or the requested revision does not
     exist or is not accessible.
 
-Raises
-------
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
-WorkspaceValueNotPortable
-    The revision holds a value that would not arrive as it is.
-WorkspaceSchemaError
-    The stored document is not a workspace that this build reads.
-ValueError
-    The name is unusable, or the document carries an unsafe HDL-facing identifier.
+Notes
+-----
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
+
+A called function raises ``WorkspaceValueNotPortable``: the revision holds a value that would
+not arrive as it is.
+
+A called function raises ``WorkspaceSchemaError``: the stored document is not a workspace that
+this build reads.
+
+A called function raises ``ValueError``: the name is unusable, or the document carries an unsafe
+HDL-facing identifier.
 
 ### Function `list_projects(*, actor, is_admin)`
 List every saved workspace accessible to ``actor`` with its current revision.
@@ -79401,10 +80459,9 @@ Returns
 OwnerAssignment
     The owner before and after.
 
-Raises
-------
-ProjectNameRefused
-    If the name cannot belong to a project.
+Notes
+-----
+A called function raises ``ProjectNameRefused`` if the name cannot belong to a project.
 
 ### Function `delete_project(name, *, actor, is_admin, project_id)`
 Move a workspace to the recoverable trash.
@@ -79430,10 +80487,10 @@ dict&#91;str, Any&#93;
     ``deleted`` name, ``recoverable`` and ``token``; or an ``error`` when there is no
     such workspace.
 
-Raises
-------
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
+Notes
+-----
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
 
 ### Function `list_deleted_projects(*, actor, is_admin)`
 List the accessible workspaces waiting in the recoverable trash, newest first.
@@ -79463,8 +80520,10 @@ Raises
 ------
 ProjectNameRefused
     The token is no recovery token.
-WorkspaceNameTaken
-    The name is in use.
+
+Notes
+-----
+A called function raises ``WorkspaceNameTaken``: the name is in use.
 
 ### Function `branch_refused_edit(name, state, *, base_revision, branch_name, owner, actor, is_admin, project_id)`
 Keep an edit a save conflict refused, as a branch of its own.
@@ -79500,10 +80559,10 @@ dict&#91;str, Any&#93;
     ``project_id`` of the branch; or an ``error`` when the source workspace or revision
     does not exist.
 
-Raises
-------
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
+Notes
+-----
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
 
 ### Function `fork_project(name, new_name, *, revision, owner, actor, is_admin, project_id)`
 Copy one revision of a workspace into a new one.
@@ -79533,12 +80592,12 @@ dict&#91;str, Any&#93;
     The names of both workspaces with the revision and the ``project_id`` of the copy, or
     an ``error`` when the source or its revision does not exist or is not accessible.
 
-Raises
-------
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
-WorkspaceConflict
-    A workspace of the new name already exists.
+Notes
+-----
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
+
+A called function raises ``WorkspaceConflict``: a workspace of the new name already exists.
 
 ### Function `project_revisions(name, *, actor, is_admin)`
 Return every stored revision of one workspace that can be read, oldest first.
@@ -79566,10 +80625,9 @@ KeyError
 ### Function `review_comments(name, *, revision, actor, is_admin)`
 Return a workspace's review comments, each checked against its revision.
 
-Raises
-------
-KeyError
-    The workspace does not exist or is not accessible.
+Notes
+-----
+A called function raises ``KeyError``: the workspace does not exist or is not accessible.
 
 ### Function `comment_on_revision(name, revision, *, author, body, reply_to, actor, is_admin, project_id, state_sha256, submission_key)`
 Append a review comment bound to one immutable revision.
@@ -79604,19 +80662,29 @@ dict&#91;str, Any&#93;
 
 Raises
 ------
-KeyError
-    The workspace or the revision does not exist or is not accessible.
-WorkspaceReviewRefused
-    The comment is empty or too long, replies to a comment on another revision, or its
-    submission key belongs to another comment of this author.
-ProjectNameRefused
-    The project name cannot address one local workspace.
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
-WorkspaceReviewStateChanged
-    The revision does not hold the state any more that the comment is about.
-WorkspaceReviewStorageError
-    The stored comments, or the revision that the comment is about, cannot be read safely.
+WorkspaceReviewMissing
+    If the revision does not exist.
+
+Notes
+-----
+A called function raises ``KeyError``: the workspace or the revision does not exist or is not
+accessible.
+
+A called function raises ``WorkspaceReviewRefused``: the comment is empty or too long, replies
+to a comment on another revision, or its submission key belongs to another comment of this
+author.
+
+A called function raises ``ProjectNameRefused``: the project name cannot address one local
+workspace.
+
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
+
+A called function raises ``WorkspaceReviewStateChanged``: the revision does not hold the state
+any more that the comment is about.
+
+A called function raises ``WorkspaceReviewStorageError``: the stored comments, or the revision
+that the comment is about, cannot be read safely.
 
 ### Function `export_project(name, *, revision, actor, is_admin, project_id)`
 Return one revision as a self-contained document for transfer.
@@ -79640,10 +80708,10 @@ dict&#91;str, Any&#93;
     The document, or an ``error`` when the workspace or its revision does not exist or is
     not accessible.
 
-Raises
-------
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
+Notes
+-----
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
 
 ### Function `import_project(name, document, *, owner, actor, is_admin)`
 Create a workspace from an exported document.
@@ -79666,10 +80734,10 @@ Returns
 dict&#91;str, Any&#93;
     The name, the first revision and the identity of the new project.
 
-Raises
-------
-WorkspaceSchemaError
-    The document is no workspace, or a later release wrote it. Nothing is stored.
+Notes
+-----
+A called function raises ``WorkspaceSchemaError``: the document is no workspace, or a later
+release wrote it. Nothing is stored.
 
 ---
 
@@ -79738,7 +80806,7 @@ Parameters
 ----------
 target : DatasetBlobRef
     The provider's declaration of the recording it wrote.
-inventory : mapping of str to tuple of int and bytes
+inventory : Mapping&#91;str, tuple&#91;int, bytes&#93;&#93;
     Length and SHA-256 digest of each evidence member, from
     :func:`inventory_dataset_evidence`.
 recording : str
@@ -79757,17 +80825,17 @@ Parameters
 ----------
 evidence : Path
     Directory holding exactly the export's evidence roots.
-roots : tuple of str
+roots : tuple&#91;str, ...&#93;
     The expected top-level names. A name starting with ``recording.`` is one
     regular file; every other root is a directory of regular files.
 limit : int
     Decoded byte budget shared by every member.
-checkpoint : callable
+checkpoint : Callable&#91;&#91;&#93;, None&#93;
     Called between reads; it raises to cancel the inventory.
 
 Returns
 -------
-dict of str to tuple of int and bytes
+dict&#91;str, tuple&#91;int, bytes&#93;&#93;
     Length and SHA-256 digest of every member, keyed by its relative POSIX path.
 
 Raises
@@ -79784,9 +80852,9 @@ Parameters
 ----------
 archive : Path
     The closed dataset ZIP.
-expected : mapping of str to tuple of int and bytes
+expected : Mapping&#91;str, tuple&#91;int, bytes&#93;&#93;
     Length and SHA-256 digest of each member, from :func:`inventory_dataset_evidence`.
-checkpoint : callable
+checkpoint : Callable&#91;&#91;&#93;, None&#93;
     Called between members; it raises to cancel the verification.
 
 Raises
@@ -79794,8 +80862,10 @@ Raises
 ValueError
     The member names or their count differ, or a member's length or content
     differs from ``expected``.
-zipfile.BadZipFile
-    The archive is not a readable ZIP.
+
+Notes
+-----
+A called function raises ``zipfile.BadZipFile``: the archive is not a readable ZIP.
 
 ---
 
@@ -79836,21 +80906,21 @@ Server-created association of an actor-owned import with a saved project revisio
 ### Class `StudioProjectSaveManifest`
 Path-free metadata returned after persisting a Studio project.
 
-Parameters
+Attributes
 ----------
-name:
+name : str
     Sanitized project name.
-saved_at:
+saved_at : float
     Unix timestamp stored in the project payload.
-version:
+version : str
     Studio project payload version.
-state_sha256:
+state_sha256 : str
     SHA-256 digest of the canonical project state JSON.
-project_sha256:
+project_sha256 : str
     SHA-256 digest of the canonical full project payload JSON.
-evidence_classification:
+evidence_classification : StudioEvidenceClassification, default="project_workspace"
     Stable evidence lane label for saved project workspaces.
-status:
+status : StudioEvidenceStatus, default="completed"
     Terminal status for this project-save evidence object.
 
 - **to_public_dict**()
@@ -79861,15 +80931,15 @@ Build digest-backed metadata for a persisted Studio project.
 
 Parameters
 ----------
-name:
+name : str
     Sanitized project name.
-saved_at:
+saved_at : float
     Unix timestamp stored in the project payload.
-version:
+version : str
     Studio project payload version.
-state:
+state : Mapping&#91;str, Any&#93;
     Project state object persisted under ``state``.
-project_payload:
+project_payload : Mapping&#91;str, Any&#93;
     Full persisted project payload.
 
 Returns
@@ -79878,10 +80948,10 @@ StudioProjectSaveManifest
     Path-free metadata suitable for API responses, logs, and evidence
     manifests.
 
-Raises
-------
-ValueError
-    If the state or payload cannot be encoded as portable JSON.
+Notes
+-----
+A called function raises ``ValueError`` if the state or payload cannot be encoded as portable
+JSON.
 
 ### Function `dump_project_payload(payload)`
 Return the durable JSON representation for a saved project payload.
@@ -79903,18 +80973,18 @@ Resolve the configured project directory without creating or moving data.
 
 Parameters
 ----------
-environ : mapping of str to str, optional
+environ : Mapping&#91;str, str&#93; | None, default=None
     Process configuration. A configured ``SC_NEUROCORE_STUDIO_PROJECT_ROOT``
     must be a nonempty absolute path, set before starting the application.
     When omitted, read the actual process environment.
-legacy_root : pathlib.Path, optional
+legacy_root : Path | None, default=None
     Existing project location when the override is absent. The default is
     ``~/.sc-neurocore/studio/projects``. Keeping this fallback preserves
     existing user data; selecting another root never migrates it silently.
 
 Returns
 -------
-pathlib.Path
+Path
     Absolute canonical directory shared by project I/O and backup planning.
 
 Raises
@@ -80054,7 +81124,7 @@ Cite one catalogue model from its own descriptor, or say it names no source.
 
 Parameters
 ----------
-class_name:
+class_name : str
     The catalogue class name.
 
 Returns
@@ -80067,13 +81137,13 @@ Return a Jupyter notebook (nbformat 4) that cites and replays ``pack``.
 
 Parameters
 ----------
-pack:
+pack : Mapping&#91;str, Any&#93;
     A sealed replay pack, as :func:`~sc_neurocore.studio.replay_pack.build_replay_pack`
     returns it.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The notebook document, ready to be written as ``.ipynb`` JSON.
 
 ---
@@ -80384,12 +81454,12 @@ Parameters
 ----------
 top : str
     Core module name.
-ports : Mapping
+ports : Mapping&#91;str, Mapping&#91;str, Any&#93;&#93;
     The core's ports from its Yosys JSON netlist (``direction`` and ``bits``).
 
 Returns
 -------
-tuple of (str, str, int, int)
+tuple&#91;str, str, int, int&#93;
     Harness Verilog, core port stub, input bits and output bits it shifts.
 
 ### Function `timing_met(clocks)`
@@ -80413,7 +81483,7 @@ Combine checks: any violation wins, then any undetermined, else pass.
 
 Parameters
 ----------
-checks : Sequence of Mapping
+checks : Sequence&#91;Mapping&#91;str, Any&#93;&#93;
     Checks with a ``verdict`` of pass, violation or undetermined.
 
 Returns
@@ -80433,21 +81503,21 @@ graph : FeedbackGraph
     A verified IR graph.
 clock_mhz : int
     Target clock in MHz; must be positive.
-target : str, default "ice40"
+target : str, default="ice40"
     Studio target; one of :data:`ENGINE_TARGETS`.
 timeout_seconds : float
     Wall-clock limit for each Yosys and nextpnr run, positive. The caller
     sets it for the host that runs the tools; no host-independent default
     exists.
-process_limits : EdaProcessLimits or None
+process_limits : EdaProcessLimits | None, default=None
     Optional CPU and memory ceilings for the tool processes.
-replay_directory : Path or None
+replay_directory : Path | None, default=None
     Retain the tools' inputs and raw report when routing completes and
     nextpnr emits a report. The ordinary feedback call keeps no files.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``schema_version``, ``target``, ``device``, ``clock_mhz``, the engine
     ``estimate``, ``toolchain`` versions, ``synthesis`` cell counts of the
     core, ``io`` (port bits against package pins), ``harness``,
@@ -80474,7 +81544,7 @@ Attributes
 ----------
 runtime : str
     Stable lane identifier, such as ``rust-batch``.
-exports : tuple of str
+exports : tuple&#91;str, ...&#93;
     Declared-state variable names the lane can return, in the model's own
     vocabulary. A lane that returns a value it cannot name in that
     vocabulary declares nothing for it.
@@ -80494,11 +81564,11 @@ Attributes
 ----------
 runtime : str
     The lane the coverage was computed for.
-carried : tuple of str
+carried : tuple&#91;str, ...&#93;
     Declared variables the lane returns, in declaration order.
-dropped : tuple of str
+dropped : tuple&#91;str, ...&#93;
     Declared variables it does not return.
-unnameable : tuple of str
+unnameable : tuple&#91;str, ...&#93;
     Values the lane exports that this model does not declare. They cannot
     be placed in the payload under those names, because the model has no
     such state.
@@ -80517,7 +81587,7 @@ Parameters
 ----------
 packet : RuntimeStatePacket
     The lane's transport contract.
-declared_names : sequence of str
+declared_names : Sequence&#91;str&#93;
     The model's declared state variables, in declaration order.
 
 Returns
@@ -80547,7 +81617,7 @@ n_steps : int
 
 Returns
 -------
-numpy.ndarray
+np.ndarray&#91;Any, np.dtype&#91;np.float64&#93;&#93;
     The trace as float64.
 
 Raises
@@ -80569,7 +81639,7 @@ n_steps : int
 
 Returns
 -------
-list of int
+list&#91;int&#93;
     The indices, in the order the lane produced them.
 
 Raises
@@ -80721,13 +81791,17 @@ Raises
 ValueError
     When the step limit or the timebase is invalid, the duration yields
     no complete step or the equations are invalid.
-ModelInputError
-    When the requested waveform is invalid or the observation interval
-    cannot express its measured firing rate.
-ModelSimulationFailure
-    When a step raises or a state variable becomes non-finite (reported
-    with the step index and the time that step started, never as a NaN
-    trace).
+_run_failure
+    If a step fails; it names the time of the step.
+
+Notes
+-----
+A called function raises ``ModelInputError`` when the requested waveform is invalid or the
+observation interval cannot express its measured firing rate.
+
+A called function raises ``ModelSimulationFailure`` when a step raises or a state variable
+becomes non-finite (reported with the step index and the time that step started, never as a NaN
+trace).
 
 ### Function `fi_curve(equations, threshold, reset, params, init, dt, duration, i_min, i_max, i_steps)`
 Sweep current and compute firing rate at each level.
@@ -80864,6 +81938,8 @@ Raises
 ------
 StudioJobRefused
     The verifier is unavailable or the selected evidence fails verification.
+ValueError
+    If the check did not cover the admitted recording, or there is nothing unsigned to check.
 
 ---
 
@@ -80882,38 +81958,38 @@ Return the admitted original in its verified unsigned reproduction scope.
 ### Class `DeclaredState`
 One state variable as the model declares it.
 
-Parameters
+Attributes
 ----------
 name : str
     Attribute name on the model instance (or variable name of an equation
     neuron).
-role : {"biological", "auxiliary", "unassigned"}
+role : StateRole
     Role from the canonical schema profile; ``unassigned`` when the class
     has no bound profile or the profile does not name the variable.
 unit : str
     Declared unit, empty when undeclared.
 meaning : str
     Declared meaning, empty when undeclared.
-declared_init : float or None
+declared_init : float | None
     Declared initial value, ``None`` when the declaration carries none.
 
 
 ### Class `ObservedState`
 A declared state variable with the shape observed on the instance.
 
-Parameters
+Attributes
 ----------
 declared : DeclaredState
     The declaration.
-kind : {"scalar", "vector"} or None
+kind : StateKind | None
     Observed kind; ``None`` when the variable is not observable.
-shape : tuple of int or None
+shape : tuple&#91;int, ...&#93; | None
     Observed shape (``()`` for a scalar); ``None`` when not observable.
 observable : bool
     Whether the run can record the variable.
 reason : str
     Why the variable is not observable (empty when it is).
-trace : {"per-step", "snapshots-only", "none"}
+trace : Literal&#91;"per-step", "snapshots-only", "none"&#93;
     How the run records the variable: every step, only in the initial and
     final snapshots (a vector beyond the raw budget), or not at all.
 
@@ -80925,17 +82001,19 @@ trace : {"per-step", "snapshots-only", "none"}
 ### Class `StateLayout`
 The declared state layout of one run and its custody verdict.
 
-Parameters
+Attributes
 ----------
-source : {"descriptor", "equations", "undeclared"}
+source : LayoutSource
     Where the declaration comes from.
 schema_profile : str
     Canonical schema stem whose profile assigned the roles, else empty.
-variables : tuple of ObservedState
+variables : tuple&#91;ObservedState, ...&#93;
     Every declared variable, observable or not.
-undeclared_mutable : tuple of str
+undeclared_mutable : tuple&#91;str, ...&#93;, default=()
     Instance attributes that changed between the initial and the final
     snapshot without being declared (private registers included).
+custody_notes : tuple&#91;str, ...&#93;, default=()
+    What the custody of this state cannot promise.
 
 - **observable**()
   - Variables the run records.
@@ -80976,7 +82054,7 @@ class_name : str
 
 Returns
 -------
-tuple
+tuple&#91;LayoutSource, str, tuple&#91;DeclaredState, ...&#93;&#93;
     ``(source, schema_profile, variables)``: ``descriptor`` with the
     committed ``&#91;state&#93;`` table joined with the canonical profile roles, or
     ``undeclared`` with no variables when the descriptor is absent or its
@@ -80995,11 +82073,16 @@ Return the declared state of an equation-playground neuron.
 
 Parameters
 ----------
-names : iterable of str
+names : Iterable&#91;str&#93;
     State variable names in the neuron's evaluation order.
-init : mapping or None
+init : Mapping&#91;str, float&#93; | None
     Initial values the request declared; a variable without one carries
     ``None``.
+
+Returns
+-------
+tuple&#91;DeclaredState, ...&#93;
+    One entry for each state variable.
 
 ### Function `scalar_value(value)`
 Return a declared state variable as a float, or ``None`` when it is not one.
@@ -81032,9 +82115,11 @@ Parameters
 ----------
 instance : object
     The model instance before its first step.
-source, schema_profile : str
+source : LayoutSource
     Provenance of the declaration (see :func:`declared_state`).
-declared : iterable of DeclaredState
+schema_profile : str
+    Provenance of the declaration (see :func:`declared_state`).
+declared : Iterable&#91;DeclaredState&#93;
     The declared variables.
 n_steps : int
     Steps the run will execute; decides whether a vector trace fits the
@@ -81050,6 +82135,18 @@ StateLayout
 
 ### Function `read_variable(instance, variable)`
 Read one observable variable and enforce its observed kind, shape and finiteness.
+
+Parameters
+----------
+instance : object
+    The neuron.
+variable : ObservedState
+    The declared variable.
+
+Returns
+-------
+float | np.ndarray&#91;Any, Any&#93;
+    Its value.
 
 Raises
 ------
@@ -81349,9 +82446,9 @@ resources : Mapping&#91;str, Any&#93;
     Counted resources of the design.
 capacity : Mapping&#91;str, int&#93;
     The device's capacity per resource.
-device : str or None, optional
+device : str | None, default=None
     The device the capacity describes, named with the verdict.
-uncounted : Mapping&#91;str, int&#93; or None, optional
+uncounted : Mapping&#91;str, int&#93; | None, default=None
     Cells whose cost is unknown, by type. With any, the counts are a
     floor: they can prove a design does not fit, never that it does.
 
@@ -81407,7 +82504,7 @@ cell_type : str
 
 Returns
 -------
-dict&#91;str, int&#93; or None
+dict&#91;str, int&#93; | None
     Resource amounts, empty for a cell that takes none, None for a cell
     whose cost the Studio does not know.
 
@@ -81463,7 +82560,7 @@ Describe registered targets without probing tools or running synthesis.
 
 Returns
 -------
-tuple of SynthesisTargetProfile
+tuple&#91;SynthesisTargetProfile, ...&#93;
     Independent snapshots in the same order as ``supported_targets``.
     Registration and reference capacity do not attest tool availability,
     compilation, timing closure, board execution or measured power.
@@ -81475,17 +82572,17 @@ tuple of SynthesisTargetProfile
 ### Class `StudioSynthesisToolProvenance`
 Version and availability evidence for one synthesis-related tool.
 
-Parameters
+Attributes
 ----------
-key:
+key : str
     Stable API key for the tool status entry.
-executable:
+executable : str
     Command name used by the Studio backend.
-role:
+role : str
     Tool role in the synthesis workflow.
-available:
+available : bool
     Whether the tool was detected by the backend.
-version:
+version : str | None
     First version line returned by the tool, when available.
 
 - **to_public_dict**()
@@ -81494,23 +82591,23 @@ version:
 ### Class `StudioSynthesisTargetProvenance`
 Path-free provenance for one Studio synthesis target.
 
-Parameters
+Attributes
 ----------
-target:
+target : str
     Studio target identifier.
-capacity:
+capacity : dict&#91;str, int&#93;
     Static capacity metadata used for resource utilisation.
-synthesis_command:
+synthesis_command : str
     Yosys synthesis command selected for the target.
-pnr_tool:
+pnr_tool : str | None
     Place-and-route command for the target, when one is configured.
-device:
+device : str | None
     Device selector passed to the PnR tool, when configured.
-tools:
+tools : tuple&#91;StudioSynthesisToolProvenance, ...&#93;
     Required tool provenance records for this target.
-evidence_classification:
+evidence_classification : StudioEvidenceClassification, default="synthesis"
     Stable evidence lane label for synthesis target provenance.
-status:
+status : StudioEvidenceStatus, default="completed"
     Terminal status for this synthesis target provenance object.
 
 - **provenance_grade**()
@@ -81523,13 +82620,13 @@ Build provenance metadata for one Studio synthesis target.
 
 Parameters
 ----------
-target:
+target : str
     Studio target identifier.
-target_config:
+target_config : TargetConfig
     Target configuration containing synthesis, PnR, and device selectors.
-capacity:
+capacity : Mapping&#91;str, int&#93;
     Static target capacity metadata.
-tool_status:
+tool_status : ToolStatusMap
     Path-free tool detection payload from ``check_tools``.
 
 Returns
@@ -81547,11 +82644,11 @@ Build a path-free provenance matrix for all Studio synthesis targets.
 
 Parameters
 ----------
-targets:
+targets : TargetConfigMap
     Mapping of target identifiers to backend target configuration.
-capacities:
+capacities : CapacityMap
     Mapping of target identifiers to static capacity metadata.
-tool_status:
+tool_status : ToolStatusMap
     Path-free tool detection payload from ``check_tools``.
 
 Returns
@@ -81625,13 +82722,13 @@ Preserve an imported trace and derive its comparison statistics.
 
 Parameters
 ----------
-data:
+data : Mapping&#91;str, object&#93;
     Voltage samples, optional millisecond timestamps, and the fallback
     millisecond spacing for a trace without timestamps.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     Time, voltage, threshold crossings and descriptive statistics.
 
 Raises
@@ -81646,11 +82743,11 @@ TraceImportError
 ### Class `DisplayProjection`
 The sample-index set of the viewport projection.
 
-Parameters
+Attributes
 ----------
-sample_index : numpy.ndarray
+sample_index : np.ndarray&#91;Any, Any&#93;
     Sorted raw step indices the projection shows.
-method : {"identity", "bucket-extrema"}
+method : ProjectionMethod
     ``identity`` when the run fits the point budget, otherwise per-bucket
     extrema of every series on a shared index set.
 bucket_count : int
@@ -81668,10 +82765,10 @@ Parameters
 ----------
 n_steps : int
     Number of raw steps.
-series : sequence of numpy.ndarray
+series : Sequence&#91;np.ndarray&#91;Any, Any&#93;&#93;
     Every scalar trace whose extrema must survive (states and drive), each
     of length ``n_steps`` and finite.
-max_points : int
+max_points : int, default=MAX_PLOT_POINTS
     Hard upper bound on the number of display points.
 
 Returns
@@ -81688,6 +82785,8 @@ ValueError
     When ``n_steps`` is not positive, ``max_points < 2`` or a series has
     the wrong length, contains non-finite values, or the point budget
     cannot guarantee the endpoints and every series' extrema.
+AssertionError
+    If more indices were chosen than the limit allows.
 
 ### Function `sample_times(n_steps, dt)`
 Return the post-step sample time of every raw step: ``(index + 1) * dt``.
@@ -81700,25 +82799,27 @@ Return the full-resolution raw block of a run.
 
 Parameters
 ----------
-dt, n_steps : float, int
-    Step and number of executed steps.
-scalar_traces : mapping
+dt : float
+    Time step.
+n_steps : int
+    Number of steps that were executed.
+scalar_traces : Mapping&#91;str, np.ndarray&#91;Any, Any&#93;&#93;
     Per-step float64 arrays of length ``n_steps`` for every scalar state.
-vector_traces : mapping
+vector_traces : Mapping&#91;str, np.ndarray&#91;Any, Any&#93;&#93;
     Per-step arrays of shape ``(n_steps, *shape)`` for vector states that
     fit the element budget.
-vector_omitted : sequence of str
+vector_omitted : Sequence&#91;str&#93;
     Vector states recorded in snapshots only.
-drive : numpy.ndarray
+drive : np.ndarray&#91;Any, Any&#93;
     The injected drive sample of every step.
-spikes : sequence of int
+spikes : Sequence&#91;int&#93;
     Raw step indices at which the model reported a spike.
-element_budget : int
+element_budget : int, default=RAW_ELEMENT_BUDGET
     Raw element budget the block was built against.
 
 Returns
 -------
-dict
+dict&#91;str, object&#93;
     ``included`` is ``False`` only when the scalar traces alone exceed the
     budget; nothing is shortened silently, the reason is stated instead.
 
@@ -81774,7 +82875,7 @@ Parameters
 ----------
 config : dict&#91;str, Any&#93;
     Training Monitor configuration.
-job_manager : StudioJobService or None, optional
+job_manager : StudioJobService | None, default=None
     Bounded job manager used by the Studio HTTP route.
 
 Returns
@@ -81816,11 +82917,10 @@ dict&#91;str, Any&#93;
     Job metadata including the mode, or a stable ``error`` code when a
     source precondition is unavailable.
 
-Raises
-------
-ValueError
-    If source checkpoint metadata or its expected digest is invalid, or an
-    exact resume has no epoch left.
+Notes
+-----
+A called function raises ``ValueError`` if source checkpoint metadata or its expected digest is
+invalid, or an exact resume has no epoch left.
 
 ### Function `request_live_training_weight_attach(target_job_id, source_job_id, job_manager, *, expected_config_sha256)`
 Deliver verified weights to a running training job.
@@ -81837,7 +82937,7 @@ source_job_id : str
     Completed source training job that published model weights.
 job_manager : StudioJobService
     Manager owning artifact reads and control-command delivery.
-expected_config_sha256 : str or None, optional
+expected_config_sha256 : str | None, default=None
     Optional digest that the source configuration must match.
 
 Returns
@@ -81846,10 +82946,10 @@ dict&#91;str, Any&#93;
     Attach-request metadata, or a stable ``error`` code for a failed
     precondition.
 
-Raises
-------
-ValueError
-    If source checkpoint metadata or its expected digest is invalid.
+Notes
+-----
+A called function raises ``ValueError`` if source checkpoint metadata or its expected digest is
+invalid.
 
 ### Function `stop_training(job_id, job_manager)`
 Request cooperative stop for a Studio training job.
@@ -81858,7 +82958,7 @@ Parameters
 ----------
 job_id : str
     Training Monitor job identifier.
-job_manager : StudioJobService or None, optional
+job_manager : StudioJobService | None, default=None
     Manager used to propagate cancellation into a process worker.
 
 Returns
@@ -81873,7 +82973,7 @@ Parameters
 ----------
 job_id : str
     Training Monitor job identifier.
-job_manager : StudioJobService or None, optional
+job_manager : StudioJobService | None, default=None
     Manager used to reconcile process state and verified evidence.
 
 Returns
@@ -81889,16 +82989,21 @@ Parameters
 ----------
 job_id : str
     Training Monitor job identifier.
-job_manager : StudioJobService or None, optional
+job_manager : StudioJobService | None, default=None
     Manager used to tail process-worker JSONL events.
 
 Yields
 ------
-str
+Any
     One SSE-formatted metric, heartbeat, terminal, or error event.
 
 ### Function `list_jobs(job_manager)`
 Return path-free summaries for known Studio training jobs.
+
+Parameters
+----------
+job_manager : StudioJobService | None, default=None
+    The service of the jobs; the one of this process without it.
 
 Returns
 -------
@@ -81915,7 +83020,7 @@ Parameters
 ----------
 job_id : str
     Training Monitor job identifier.
-job_manager : StudioJobService or None, optional
+job_manager : StudioJobService | None, default=None
     Manager used to attach verified terminal worker evidence.
 
 Returns
@@ -81938,10 +83043,10 @@ dict&#91;str, Any&#93;
     Validated source metadata, configuration, and optional weight-restore
     plan.
 
-Raises
-------
-ValueError
-    If the checkpoint schema or any protected digest is invalid.
+Notes
+-----
+A called function raises ``ValueError`` if the checkpoint schema or any protected digest is
+invalid.
 
 ---
 
@@ -81949,6 +83054,15 @@ ValueError
 
 ### Class `TrainingConfigError`
 Raised when a training request names something the Studio cannot run.
+
+Parameters
+----------
+field : str
+    Name of the setting.
+reason : str
+    Why it is refused.
+supported : Sequence&#91;str&#93;, default=()
+    The values that are possible.
 
 Attributes
 ----------
@@ -81970,29 +83084,37 @@ Attributes
 ----------
 dataset : str
     One of :data:`SUPPORTED_DATASETS`.
-epochs, batch_size, timesteps : int
-    Positive integers.
-learning_rate, max_grad_norm : float
-    Positive finite floats.
-hidden_widths : tuple of int
+epochs : int
+    Number of passes over the data, positive.
+batch_size : int
+    Samples of one update, positive.
+learning_rate : float
+    Learning rate, positive and finite.
+hidden_widths : tuple&#91;int, ...&#93;
     One width per hidden layer, in order, each honoured as given.
+timesteps : int
+    Time steps of one sample, positive.
 surrogate : str
     One of :data:`SUPPORTED_SURROGATES`.
-learn_beta, learn_threshold : bool
-    Whether the cell parameters are learned.
+learn_beta : bool
+    Whether the decay of the cells is learned.
+learn_threshold : bool
+    Whether the threshold of the cells is learned.
+max_grad_norm : float
+    Largest norm of a gradient, positive and finite.
 seed : int
     Seed applied to every relevant generator, so a run is replayable.
-event_data : EventTrainingContract or None
+event_data : EventTrainingContract | None, default=None
     Manifest-bound temporal input for an event dataset; absent for static data.
-preregistration : TrainingPreregistration or None
+preregistration : TrainingPreregistration | None, default=None
     The acceptance criterion declared before the run; stored with the
     configuration at submission and judged on the finished run.
-model_kind : str
+model_kind : str, default="spiking"
     One of :data:`SUPPORTED_MODEL_KINDS`. On ``qcfs_conversion``,
     ``timesteps`` is the QCFS step budget and the converted network's
     timestep budget, and the surrogate and cell flags keep their unused
     defaults.
-target_profile : str or None
+target_profile : str | None, default=None
     A registered hardware profile the converted network is calibrated
     for; only on ``qcfs_conversion``.
 
@@ -82028,7 +83150,7 @@ Return the hardware profiles a conversion run can be calibrated for.
 
 Returns
 -------
-list of dict
+list&#91;dict&#91;str, object&#93;&#93;
     Name, vendor, family, class and fixed-point format of every
     registered profile, ordered by name.
 
@@ -82092,15 +83214,20 @@ value : object
 
 Returns
 -------
-TrainingPreregistration or None
+TrainingPreregistration | None
     The criterion exactly as it will be judged.
 
 Raises
 ------
-ValueError
-    Unknown fields, an unknown metric, a bound outside the metric's range,
-    an over-long rationale, another schema version, or a stored digest that
-    does not match the criterion it accompanies.
+TrainingRefusal
+    If the criterion has unknown fields or another version, names no known metric, its threshold
+    or its reason is invalid, or its digest does not fit it.
+
+Notes
+-----
+A called function raises ``ValueError``: unknown fields, an unknown metric, a bound outside the
+metric's range, an over-long rationale, another schema version, or a stored digest that does not
+match the criterion it accompanies.
 
 ---
 
@@ -82139,7 +83266,7 @@ before it reports a figure for the split.
 
 Parameters
 ----------
-split : {"training", "validation"}
+split : Literal&#91;"training", "validation"&#93;
     The split the samples came from.
 served : int
     How many samples its loader served.
@@ -82445,15 +83572,16 @@ Returns
 WorkspaceRevision
     The first revision of the copy.
 
-Raises
-------
-KeyError
-    The source workspace or revision does not exist or is not accessible.
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
-WorkspaceConflict
-    The destination workspace already exists; forking never
-    overwrites one.
+Notes
+-----
+A called function raises ``KeyError``: the source workspace or revision does not exist or is not
+accessible.
+
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
+
+A called function raises ``WorkspaceConflict``: the destination workspace already exists;
+forking never overwrites one.
 
 ### Function `branch_conflicting_edit(store, name, state, *, base_revision, branch_name, owner, actor, is_admin, project_id)`
 Keep an edit that lost a save conflict, instead of asking for it again.
@@ -82485,15 +83613,16 @@ Returns
 WorkspaceRevision
     The first revision of the branch.
 
-Raises
-------
-KeyError
-    The source workspace or ``base_revision`` does not exist or is not
-    accessible.
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
-WorkspaceConflict
-    A workspace of that name already exists; branching never overwrites one.
+Notes
+-----
+A called function raises ``KeyError``: the source workspace or ``base_revision`` does not exist
+or is not accessible.
+
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
+
+A called function raises ``WorkspaceConflict``: a workspace of that name already exists;
+branching never overwrites one.
 
 ### Function `delete_workspace(store, name, *, actor, is_admin, project_id)`
 Move a workspace aside so it can be restored.
@@ -82524,8 +83653,11 @@ Raises
 ------
 KeyError
     The workspace does not exist or is not accessible to ``actor``.
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
+
+Notes
+-----
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
 
 ### Function `deleted_workspaces(store, *, actor, is_admin)`
 Return the workspaces waiting in the trash accessible to ``actor``, newest first.
@@ -82567,15 +83699,21 @@ str
 
 Raises
 ------
-ValueError
-    The token is not a single non-hidden path segment.
 KeyError
     No accessible deleted workspace carries that token.
-WorkspaceNameTaken
-    A live workspace already holds the name, also one that was saved before
-    revisions existed and was not opened since. Restoring would overwrite or
-    hide it, which is the loss this store exists to prevent. The empty directory
-    of a save that died before it wrote a file does not hold the name.
+_name_taken
+    If the name is used again by a workspace of the caller.
+_access_denied
+    If a workspace of that name belongs to somebody else.
+
+Notes
+-----
+A called function raises ``ValueError``: the token is not a single non-hidden path segment.
+
+A called function raises ``WorkspaceNameTaken``: a live workspace already holds the name, also
+one that was saved before revisions existed and was not opened since. Restoring would overwrite
+or hide it, which is the loss this store exists to prevent. The empty directory of a save that
+died before it wrote a file does not hold the name.
 
 ### Function `export_workspace(store, name, *, revision, actor, is_admin, project_id)`
 Return one revision as a self-contained document.
@@ -82601,22 +83739,23 @@ dict&#91;str, Any&#93;
     The stored document with the time of the export and the names of its state blocks.
     It is no project of this store, so it states no ``project_id``.
 
-Raises
-------
-KeyError
-    The workspace or revision does not exist or is not accessible.
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
+Notes
+-----
+A called function raises ``KeyError``: the workspace or revision does not exist or is not
+accessible.
+
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
 
 ### Function `import_workspace(store, name, document, *, owner, actor, is_admin)`
 Create a workspace from an exported document.
 
-Raises
-------
-WorkspaceSchemaError
-    The document is not a workspace this build reads.
-WorkspaceConflict
-    The destination already exists.
+Notes
+-----
+A called function raises ``WorkspaceSchemaError``: the document is not a workspace this build
+reads.
+
+A called function raises ``WorkspaceConflict``: the destination already exists.
 
 ---
 
@@ -82649,6 +83788,13 @@ tuple&#91;dict&#91;str, object&#93;, ...&#93;
 
 ### Class `WorkspaceLockTimeout`
 Raised when another writer held a workspace for longer than the wait.
+
+Parameters
+----------
+name : str
+    Name of the workspace.
+timeout : float
+    Number of seconds that were waited.
 
 Attributes
 ----------
@@ -82718,10 +83864,15 @@ Return the lock database of one workspace under a project root.
 
 Parameters
 ----------
-root : pathlib.Path
+root : Path
     The project root holding the workspaces.
 name : str
     Workspace name, one non-hidden path segment.
+
+Returns
+-------
+Path
+    Its path.
 
 Raises
 ------
@@ -82735,11 +83886,11 @@ Hold one workspace against every other writer for the block's duration.
 
 Parameters
 ----------
-root : pathlib.Path
+root : Path
     The project root holding the workspaces.
 name : str
     Workspace name.
-timeout : float, optional
+timeout : float, default=DEFAULT_LOCK_TIMEOUT
     How long to wait for another writer before refusing.
 
 Yields
@@ -82752,10 +83903,15 @@ Raises
 WorkspaceLockTimeout
     Another thread or process held the workspace for the whole wait.
     Nothing was written.
-WorkspaceLockUnavailable
-    The lock cannot be written, on a full disk for example. Nothing was written.
-ValueError
-    The name is not a single path segment.
+BaseException
+    On any other failure, after the lock was given back.
+
+Notes
+-----
+A called function raises ``WorkspaceLockUnavailable``: the lock cannot be written, on a full
+disk for example. Nothing was written.
+
+A called function raises ``ValueError``: the name is not a single path segment.
 
 ---
 
@@ -83093,29 +84249,50 @@ WorkspaceReviewRefused
     The body is empty or longer than :data:`MAX_COMMENT_CHARS`, comment
     text or author is not UTF-8, the reply is not on the same revision, or
     ``submission_key`` is malformed or belongs to another comment of the author.
-WorkspaceReplaced
-    The name does not hold the project ``project_id`` any more.
 WorkspaceReviewStateChanged
     The revision holds another state than ``state_sha256``, or than the comment that
     this one answers was written about.
-WorkspaceReviewStorageError
-    The stored comments are damaged; nothing is appended.
 WorkspaceReviewedRevisionUnreadable
     The revision cannot be read; nothing is appended.
-OSError
-    The comment could not be stored; the file is as it was before.
+
+Notes
+-----
+A called function raises ``WorkspaceReplaced``: the name does not hold the project
+``project_id`` any more.
+
+A called function raises ``WorkspaceReviewStorageError``: the stored comments are damaged;
+nothing is appended.
+
+A called function raises ``OSError``: the comment could not be stored; the file is as it was
+before.
 
 ### Function `list_comments(store, name, *, revision)`
 Return a workspace's comments, each checked against its revision, and its ``project_id``.
+
+Parameters
+----------
+store : WorkspaceStore
+    The workspaces.
+name : str
+    Name of the workspace.
+revision : int | None, default=None
+    Only the comments on this revision; all without it.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The comments and the identity of the project.
 
 Raises
 ------
 WorkspaceReviewMissing
     The workspace does not exist.
-WorkspaceReviewStorageError
-    The stored comments are damaged.
 WorkspaceReviewedRevisionUnreadable
     A revision that a comment is about cannot be read.
+
+Notes
+-----
+A called function raises ``WorkspaceReviewStorageError``: the stored comments are damaged.
 
 ---
 
@@ -83134,13 +84311,13 @@ Bring one stored workspace document forward to this schema.
 
 Parameters
 ----------
-document : mapping
+document : Mapping&#91;str, Any&#93;
     The parsed contents of a revision file, or a legacy single-file
     project payload.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The document at the current schema version.
 
 Raises
@@ -83188,9 +84365,13 @@ payload : str
 
 Raises
 ------
-OSError
-    A write, replace or directory sync failed. Once a replace has
-    succeeded the new file may already be visible even if syncing fails.
+BaseException
+    On any failure, after the temporary file was removed.
+
+Notes
+-----
+A called function raises ``OSError``: a write, replace or directory sync failed. Once a replace
+has succeeded the new file may already be visible even if syncing fails.
 
 ### Function `parse_document(path, *, directory)`
 Read one stored file as the JSON value it holds, before any migration.
@@ -83228,18 +84409,17 @@ Returns
 dict&#91;str, Any&#93;
     The document at the current schema version.
 
-Raises
-------
-WorkspaceSchemaError
-    The file is unreadable, is not JSON, or is not a workspace this build
-    understands. The message never contains the path.
+Notes
+-----
+A called function raises ``WorkspaceSchemaError``: the file is unreadable, is not JSON, or is
+not a workspace this build understands. The message never contains the path.
 
 ### Function `head_revision(head)`
 Return the current revision that a workspace head names.
 
 Parameters
 ----------
-head : mapping
+head : Mapping&#91;str, Any&#93;
     The parsed head document.
 
 Returns
@@ -83262,6 +84442,13 @@ Raised when a non-admin caller attempts to modify another user's workspace.
 
 ### Class `WorkspaceConflict`
 Raised when a save is made from a revision that is not the current one.
+
+Parameters
+----------
+expected : int | None
+    Revision that the save started from.
+actual : int
+    The present revision.
 
 Attributes
 ----------
@@ -83344,11 +84531,11 @@ A directory of workspaces, each an append-only list of revisions.
 
 Parameters
 ----------
-root : pathlib.Path
+root : Path
     Directory holding one subdirectory per workspace.
-clock : callable, optional
+clock : Any, default=None
     Returns the current Unix timestamp; defaults to :func:`time.time`.
-lock_timeout : float, optional
+lock_timeout : float, default=DEFAULT_LOCK_TIMEOUT
     How long an operation waits for another writer of the same workspace
     before being refused with
     :class:`~sc_neurocore.studio.workspace_lock.WorkspaceLockTimeout`.
@@ -83409,7 +84596,7 @@ Return the owner that a workspace head records.
 
 Parameters
 ----------
-head : mapping
+head : Mapping&#91;str, Any&#93;
     The parsed head document.
 
 Returns

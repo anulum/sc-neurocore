@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Float64 versus bit-true fixed-point comparison of an equation run
@@ -457,23 +457,40 @@ def precision_compare(
 
     Parameters
     ----------
-    equations, threshold, reset, params, init:
-        The equation system exactly as the playground runs it.
-    dt, duration, current, protocol, frequency_hz:
-        The experiment; the same drive samples feed all three runs (encoded
-        to words for the kernel).
-    q_format:
+    equations : Sequence[str]
+        The equations as the playground runs them.
+    threshold : str | None
+        Condition of a spike, as the playground runs it.
+    reset : str | None
+        What a spike resets, as the playground runs it.
+    params : Mapping[str, float] | None
+        Values of the parameters.
+    init : Mapping[str, float] | None
+        State at the start.
+    dt : float
+        Time step.
+    duration : float
+        Duration of the experiment.
+    current : float
+        Strength of the drive. Its samples feed all three runs; the kernel gets them as words.
+    protocol : str, default="constant"
+        Shape of the drive.
+    frequency_hz : float, default=10.0
+        Frequency of a periodic drive.
+    q_format : str, default="Q8.8"
         Word format label (``Q8.8`` = 16 bits, 8 fractional).
-    overflow, rounding:
-        Kernel accumulate overflow and product rounding policies.
-    max_steps:
+    overflow : str, default="saturate"
+        What the accumulator of the kernel does on overflow.
+    rounding : str, default="truncate"
+        How the kernel rounds a product.
+    max_steps : int, default=MAX_STEPS
         Synchronous step ceiling of the reference run.
-    detection:
+    detection : EventDetection, default=DEFAULT_EVENT_DETECTION
         Event rule of all three runs, as the playground counts it.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``float_result``, ``fixed_result`` and
         ``parameter_quantisation_result`` (each a complete custody payload),
         the ``arithmetic`` statement of the kernel, the ``encoding`` of every
@@ -483,14 +500,20 @@ def precision_compare(
 
     Raises
     ------
-    ModelInputError
-        For an unsupported format or mode, an unrepresentable value, an
-        invalid protocol, a state whose name no circuit can carry, or a run
-        exceeding the complete trace budget.
-    ModelSimulationFailure
-        When the float64 reference run fails numerically.
-    NativeToolUnavailable
-        When no C compiler is installed.
+    _input_error
+        If a value lies outside its range, the run has no complete step or more than allowed, or the
+        drive does not fit the words.
+
+    Notes
+    -----
+    A called function raises ``ModelInputError`` for an unsupported format or mode, an
+    unrepresentable value, an invalid protocol, a state whose name no circuit can carry, or a run
+    exceeding the complete trace budget.
+
+    A called function raises ``ModelSimulationFailure`` when the float64 reference run fails
+    numerically.
+
+    A called function raises ``NativeToolUnavailable`` when no C compiler is installed.
     """
     for field, value in (("dt", dt), ("duration", duration)):
         if isinstance(value, bool) or not math.isfinite(value) or value <= 0:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio evidence chain verification
@@ -90,7 +90,7 @@ class EvidenceChainEntry:
     ----------
     name : str
         Pack-relative name of the subject, used for operator reporting.
-    verdict : str
+    verdict : EvidenceVerdict
         One of the :data:`EvidenceVerdict` values.
     receipt_id : str
         Receipt identifier, empty for an ``unsealed`` subject.
@@ -119,7 +119,7 @@ class EvidenceChainReport:
 
     Attributes
     ----------
-    entries : tuple of EvidenceChainEntry
+    entries : tuple[EvidenceChainEntry, ...]
         One entry per subject, in the order supplied.
     verified : bool
         True when nothing in the pack contradicts anything else in it.
@@ -174,9 +174,9 @@ def verify_evidence_chain(
 
     Parameters
     ----------
-    subjects : mapping of str to mapping
+    subjects : Mapping[str, Mapping[str, object]]
         Pack-relative name to payload, as read back from the exported files.
-    now : datetime, optional
+    now : datetime | None, default=None
         Verification time recorded in the report.
 
     Returns
@@ -184,11 +184,10 @@ def verify_evidence_chain(
     EvidenceChainReport
         One verdict per subject, plus whether the pack verified as a whole.
 
-    Raises
-    ------
-    EvidenceReceiptError
-        If a receipt is present but cannot be read. A malformed receipt is a
-        broken pack, not a subject that merely failed.
+    Notes
+    -----
+    A called function raises ``EvidenceReceiptError`` if a receipt is present but cannot be read. A
+    malformed receipt is a broken pack, not a subject that merely failed.
     """
     receipts: dict[str, EvidenceReceipt | None] = {}
     resealed: dict[str, str] = {}

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — bounded named storage admission client
@@ -80,7 +80,7 @@ def send_named_admission_request(
         Exclusively owned connected Unix stream to the configured service.
     request : StorageNamedAdmissionRequest
         Typed named metadata built from trusted API identity and route context.
-    seed_inputs : mapping of str to bytes
+    seed_inputs : Mapping[str, bytes]
         Exact immutable seed content corresponding to the request manifest.
     configuration : StorageBoundaryConfiguration
         Trusted workspace, service UID, byte budgets and transfer timeout.
@@ -95,12 +95,17 @@ def send_named_admission_request(
     ------
     ValueError
         Request, workspace, metadata, manifest or seed bytes are invalid.
-    PermissionError
-        The connected service peer has the wrong kernel UID.
-    TimeoutError
-        The one absolute transfer deadline expires.
-    OSError
-        A socket transfer fails; the ambiguous stream is closed.
+    BaseException
+        On any other failure, after the channel was closed.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: the connected service peer has the wrong kernel
+    UID.
+
+    A called function raises ``TimeoutError``: the one absolute transfer deadline expires.
+
+    A called function raises ``OSError``: a socket transfer fails; the ambiguous stream is closed.
     """
     try:
         if not isinstance(request, StorageNamedAdmissionRequest):
@@ -218,18 +223,22 @@ def read_named_admission_result(channel: socket.socket, *, pending: PendingNamed
 
     Raises
     ------
-    StudioJobQueueFull
-        A correlated capacity refusal returned by the service.
     ValueError
         Pending state, framing, schema or response correlation is invalid.
-    PermissionError
-        The connected service peer UID differs from the sent snapshot.
-    TimeoutError
-        The original absolute transfer deadline expires.
-    EOFError
-        The service disconnects before a complete result arrives.
-    OSError
-        Socket transfer fails.
+
+    Notes
+    -----
+    A called function raises ``StudioJobQueueFull``: a correlated capacity refusal returned by the
+    service.
+
+    A called function raises ``PermissionError``: the connected service peer UID differs from the
+    sent snapshot.
+
+    A called function raises ``TimeoutError``: the original absolute transfer deadline expires.
+
+    A called function raises ``EOFError``: the service disconnects before a complete result arrives.
+
+    A called function raises ``OSError``: socket transfer fails.
     """
     with channel:
         if not isinstance(pending, PendingNamedAdmission):

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio backup planning
@@ -31,28 +31,28 @@ StudioBackupTargetKind = Literal["file", "directory"]
 class StudioBackupPlanItem:
     """One durable Studio state target that must be backed up.
 
-    Parameters
+    Attributes
     ----------
-    item_id:
+    item_id : str
         Stable item identifier for operator automation.
-    target_kind:
+    target_kind : StudioBackupTargetKind
         Expected filesystem object kind.
-    description:
+    description : str
         Operator-facing state description.
-    source_label:
+    source_label : str
         Path-free source label, normally an environment variable name or a
         documented Studio default.
-    configured:
+    configured : bool
         Whether the target is configured for this runtime.
-    exists:
+    exists : bool
         Whether the current target exists.
-    required:
+    required : bool
         Whether this target is required by the active deployment profile.
-    backup_actions:
+    backup_actions : tuple[str, ...]
         Path-free actions for capturing the target.
-    restore_actions:
+    restore_actions : tuple[str, ...]
         Path-free actions for restoring the target.
-    local_path:
+    local_path : Path | None, default=None
         Optional resolved path. This is emitted only when the operator requests
         local-path disclosure for an internal handoff.
     """
@@ -90,17 +90,17 @@ class StudioBackupPlanItem:
 class StudioBackupPlan:
     """Machine-readable Studio backup and restore plan.
 
-    Parameters
+    Attributes
     ----------
-    deployment_profile:
+    deployment_profile : str
         Active Studio deployment profile.
-    storage_mode:
+    storage_mode : StudioStorageMode
         Selected storage runtime. Isolated storage has no integrated authority yet.
-    items:
+    items : tuple[StudioBackupPlanItem, ...]
         Durable state targets that an operator backup must capture.
-    include_local_paths:
+    include_local_paths : bool, default=False
         Whether public serialization should include resolved local paths.
-    schema_version:
+    schema_version : str, default=STUDIO_BACKUP_PLAN_SCHEMA_VERSION
         Stable schema identifier.
     """
 
@@ -156,13 +156,13 @@ def build_studio_backup_plan(
 
     Parameters
     ----------
-    settings:
+    settings : StudioRuntimeSettings | None, default=None
         Runtime settings that define identity, audit, and job state locations.
         When omitted, settings are read from the current environment.
-    include_local_paths:
+    include_local_paths : bool, default=False
         Include resolved local paths in the serialized plan. Keep this disabled
         for deployment logs that may leave the host.
-    project_root:
+    project_root : Path | None, default=None
         Optional Studio project workspace root for embedded tools. Otherwise use
         the same configured or legacy directory as project persistence.
 

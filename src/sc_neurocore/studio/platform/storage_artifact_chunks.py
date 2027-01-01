@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded sealed artefact reception
@@ -36,8 +36,10 @@ def receive_artifact_chunks(
         Strict declaration from the correlated authority response.
     expected_service_uid : int
         Configured storage UID.
-    frame_max_bytes, max_artifact_bytes : int
-        Independent frame and complete-content limits configured at the API.
+    frame_max_bytes : int
+        Largest frame, as set at the API.
+    max_artifact_bytes : int
+        Largest complete content, as set at the API.
     deadline : float
         Absolute deadline shared with the request and declaration transfer.
 
@@ -46,15 +48,15 @@ def receive_artifact_chunks(
     bytes
         Exact content after full size and digest verification.
 
-    Raises
-    ------
-    ValueError
-        A local budget is invalid.
-    StudioJobArtifactUnavailable
-        Declared content exceeds the budget, chunks have incorrect boundaries,
-        or the full content digest differs.
-    PermissionError, TimeoutError, EOFError, OSError
-        Peer verification or transfer fails.
+    Notes
+    -----
+    A called function raises ``ValueError``: a local budget is invalid.
+
+    A called function raises ``StudioJobArtifactUnavailable``: declared content exceeds the budget,
+    chunks have incorrect boundaries, or the full content digest differs.
+
+    A called function raises ``PermissionError`` or ``TimeoutError`` or ``EOFError`` or ``OSError``:
+    peer verification or transfer fails.
     """
     return b"".join(
         stream_artifact_chunks(

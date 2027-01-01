@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio workspace revision schema and durable writes
@@ -72,13 +72,13 @@ def migrate_document(document: Mapping[str, Any]) -> dict[str, Any]:
 
     Parameters
     ----------
-    document : mapping
+    document : Mapping[str, Any]
         The parsed contents of a revision file, or a legacy single-file
         project payload.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The document at the current schema version.
 
     Raises
@@ -181,9 +181,13 @@ def write_atomic(path: Path, payload: str) -> None:
 
     Raises
     ------
-    OSError
-        A write, replace or directory sync failed. Once a replace has
-        succeeded the new file may already be visible even if syncing fails.
+    BaseException
+        On any failure, after the temporary file was removed.
+
+    Notes
+    -----
+    A called function raises ``OSError``: a write, replace or directory sync failed. Once a replace
+    has succeeded the new file may already be visible even if syncing fails.
     """
     directory = path.parent
     # A part of the name, because the longest one that a file may have leaves no room for more.
@@ -256,11 +260,10 @@ def read_document(path: Path, *, directory: int | None = None) -> dict[str, Any]
     dict[str, Any]
         The document at the current schema version.
 
-    Raises
-    ------
-    WorkspaceSchemaError
-        The file is unreadable, is not JSON, or is not a workspace this build
-        understands. The message never contains the path.
+    Notes
+    -----
+    A called function raises ``WorkspaceSchemaError``: the file is unreadable, is not JSON, or is
+    not a workspace this build understands. The message never contains the path.
     """
     return migrate_document(parse_document(path, directory=directory))
 
@@ -270,7 +273,7 @@ def head_revision(head: Mapping[str, Any]) -> int:
 
     Parameters
     ----------
-    head : mapping
+    head : Mapping[str, Any]
         The parsed head document.
 
     Returns

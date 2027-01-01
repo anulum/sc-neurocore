@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded training configuration and event input custody
@@ -41,12 +41,12 @@ def prepare_training_config(config: Mapping[str, object]) -> tuple[str, str | No
 
     Parameters
     ----------
-    config : mapping
+    config : Mapping[str, object]
         The complete public training configuration submitted with the payload.
 
     Returns
     -------
-    tuple
+    tuple[str, str | None]
         Canonical small configuration and an optional canonical event contract.
         Both belong to the same job admission transaction.
 
@@ -78,14 +78,14 @@ def restore_training_config(payload: dict[str, Any], event_json: str | None) -> 
 
     Parameters
     ----------
-    payload : dict
+    payload : dict[str, Any]
         Decoded configuration row, either a legacy inline value or a reference.
-    event_json : str, optional
+    event_json : str | None
         The same row's separate immutable event declaration.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Complete public configuration; no internal reference is exposed.
 
     Raises

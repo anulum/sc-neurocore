@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio project save manifests
@@ -34,21 +34,21 @@ JsonValue: TypeAlias = JsonScalar | list["JsonValue"] | dict[str, "JsonValue"]
 class StudioProjectSaveManifest:
     """Path-free metadata returned after persisting a Studio project.
 
-    Parameters
+    Attributes
     ----------
-    name:
+    name : str
         Sanitized project name.
-    saved_at:
+    saved_at : float
         Unix timestamp stored in the project payload.
-    version:
+    version : str
         Studio project payload version.
-    state_sha256:
+    state_sha256 : str
         SHA-256 digest of the canonical project state JSON.
-    project_sha256:
+    project_sha256 : str
         SHA-256 digest of the canonical full project payload JSON.
-    evidence_classification:
+    evidence_classification : StudioEvidenceClassification, default="project_workspace"
         Stable evidence lane label for saved project workspaces.
-    status:
+    status : StudioEvidenceStatus, default="completed"
         Terminal status for this project-save evidence object.
     """
 
@@ -88,15 +88,15 @@ def build_project_save_manifest(
 
     Parameters
     ----------
-    name:
+    name : str
         Sanitized project name.
-    saved_at:
+    saved_at : float
         Unix timestamp stored in the project payload.
-    version:
+    version : str
         Studio project payload version.
-    state:
+    state : Mapping[str, Any]
         Project state object persisted under ``state``.
-    project_payload:
+    project_payload : Mapping[str, Any]
         Full persisted project payload.
 
     Returns
@@ -105,10 +105,10 @@ def build_project_save_manifest(
         Path-free metadata suitable for API responses, logs, and evidence
         manifests.
 
-    Raises
-    ------
-    ValueError
-        If the state or payload cannot be encoded as portable JSON.
+    Notes
+    -----
+    A called function raises ``ValueError`` if the state or payload cannot be encoded as portable
+    JSON.
     """
     return StudioProjectSaveManifest(
         name=name,

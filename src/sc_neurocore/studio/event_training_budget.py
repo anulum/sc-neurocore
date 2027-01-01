@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Event tensor input admission
@@ -27,23 +27,23 @@ def admit_event_training_input(
 
     Parameters
     ----------
-    contract:
+    contract : EventTrainingContract
         Structurally validated temporal input and complete split plan.
-    batch_size:
+    batch_size : int
         Requested positive batch size. Accounting uses the largest actual
         batch possible in the selected training and evaluation parts.
 
     Returns
     -------
-    dict
+    dict[str, int | str]
         Path-free accounting receipt with explicit sample, collation and
         boolean encoding buffers, dimensions and operator limit.
 
     Raises
     ------
-    ValueError
-        Batch size cannot be represented by the loader, the operator limit
-        is invalid, or the accounted input buffers exceed that limit.
+    TrainingRefusal
+        If the batch size or the limit of the operator is no positive integer, a part is empty, or
+        the buffers need more than the limit allows.
 
     Notes
     -----
@@ -51,6 +51,9 @@ def admit_event_training_input(
     process memory. Raw recording arrays, model parameters, optimiser state,
     activations and library overhead require the worker's separate resource
     limits. No tensor is allocated to calculate this receipt.
+
+    A called function raises ``ValueError``: batch size cannot be represented by the loader, the
+    operator limit is invalid, or the accounted input buffers exceed that limit.
     """
     if isinstance(batch_size, bool) or not isinstance(batch_size, int):
         raise TrainingRefusal("event batch size must be a positive integer")

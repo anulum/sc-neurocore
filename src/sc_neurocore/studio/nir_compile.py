@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio server-side NIR -> FPGA Verilog compilation
@@ -60,9 +60,9 @@ def validate_nir_upload(
     ----------
     data : bytes
         Uploaded ``.nir`` HDF5 bytes.
-    module_name : str, optional
+    module_name : str, default="sc_nir_network"
         Target Verilog top-module identifier.
-    source_kind : str, optional
+    source_kind : str, default="lfsr"
         Stochastic bitstream source kind (``"lfsr"`` or ``"sobol"``).
 
     Returns
@@ -174,11 +174,11 @@ def compile_nir_file_bytes(data: bytes, **options: Any) -> dict[str, Any]:
         The result of :func:`compile_nir_graph` and ``nir_version``, the NIR
         version the document stores (``None`` when it stores none).
 
-    Raises
-    ------
-    NirRefusal
-        If NIR cannot read the document as a graph, or the document refers to values
-        outside itself or holds more than :data:`MAX_NIR_CONTENT_BYTES` of them.
+    Notes
+    -----
+    A called function raises ``NirRefusal`` if NIR cannot read the document as a graph, or the
+    document refers to values outside itself or holds more than :data:`MAX_NIR_CONTENT_BYTES` of
+    them.
     """
     module_name = options.get("module_name", "sc_nir_network")
     source_kind = options.get("source_kind", "lfsr")

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — API staging of one launch generation's compute spool
@@ -169,10 +169,10 @@ def _write(parent: int, name: str, payload: bytes, *, group: int) -> None:
 def canonical_parts(relative_path: str) -> tuple[str, ...]:
     """Return the components of a printable, canonical, confined relative path.
 
-    Raises
-    ------
-    ValueError
-        The path is not text, not printable, escapes, or is not canonical.
+    Notes
+    -----
+    A called function raises ``ValueError``: the path is not text, not printable, escapes, or is not
+    canonical.
     """
     if not isinstance(relative_path, str) or not relative_path.isprintable():
         from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
@@ -284,7 +284,7 @@ def stage_generation(
         Validated descriptor naming the job, generation and task.
     payload : bytes
         Task payload JSON already validated for this job.
-    seeds : Mapping[str, bytes]
+    seeds : Mapping[str, bytes | ReceivedStorageSeedFile]
         Submission seeds by canonical relative path.
     group : int
         Compute group that must read the inputs and write the worker directory.
@@ -298,12 +298,18 @@ def stage_generation(
     ------
     ValueError
         The spool root is relative or a seed path is not canonical.
-    PermissionError
-        A reused job directory has other ownership or mode.
-    FileExistsError
-        The generation, or any entry inside it, already exists.
-    OSError
-        A directory or file cannot be created, owned or written.
+    BaseException
+        On any other failure, after the folders it held were closed.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: a reused job directory has other ownership or
+    mode.
+
+    A called function raises ``FileExistsError``: the generation, or any entry inside it, already
+    exists.
+
+    A called function raises ``OSError``: a directory or file cannot be created, owned or written.
     """
     if not spool_root.is_absolute():
         raise ValueError("spool root must be absolute")

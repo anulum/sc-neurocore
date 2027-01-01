@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — launcher-held worker process tree custody
@@ -73,10 +73,9 @@ def process_control(option: int, value: int) -> None:
 def become_child_subreaper() -> None:
     """Mark the calling process as a child subreaper.
 
-    Raises
-    ------
-    OSError
-        The kernel refuses the ``prctl`` call.
+    Notes
+    -----
+    A called function raises ``OSError``: the kernel refuses the ``prctl`` call.
     """
     process_control(_PR_SET_CHILD_SUBREAPER, 1)
 
@@ -89,10 +88,9 @@ def _stat_fields(pid: int) -> list[str]:
 def process_start_token(pid: int) -> str:
     """Return the ``/proc`` start time of ``pid`` as a decimal string.
 
-    Raises
-    ------
-    OSError
-        The process metadata is unavailable.
+    Notes
+    -----
+    A called function raises ``OSError``: the process metadata is unavailable.
     """
     return _stat_fields(pid)[19]
 
@@ -141,10 +139,14 @@ class WorkerTree:
     The tree owns every pidfd it opens and closes them in :meth:`close`.
     ``leader`` must be a direct child of the launcher so the launcher can reap
     it; descendants are reaped by their parents or by :func:`reap_adopted`.
+
+    Parameters
+    ----------
+    leader : TrackedProcess
+        The first process of the worker.
     """
 
     def __init__(self, leader: TrackedProcess) -> None:
-        """Take ownership of the leader pidfd."""
         self._leader = leader
         self._members: dict[int, TrackedProcess] = {leader.pid: leader}
 
@@ -184,6 +186,11 @@ class WorkerTree:
         -------
         bool
             ``True`` when no tracked member remains live after the last pass.
+
+        Raises
+        ------
+        ValueError
+            If the number of rounds is not positive.
 
         Notes
         -----

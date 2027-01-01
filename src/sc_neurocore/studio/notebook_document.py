@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Shared Jupyter document construction for Studio exports
@@ -21,12 +21,12 @@ def markdown_cell(text: str) -> dict[str, Any]:
 
     Parameters
     ----------
-    text:
+    text : str
         Source text as stored in the notebook.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         An unrendered Markdown notebook cell.
     """
     return {"cell_type": "markdown", "metadata": {}, "source": text}
@@ -37,12 +37,12 @@ def code_cell(text: str) -> dict[str, Any]:
 
     Parameters
     ----------
-    text:
+    text : str
         Source text as stored in the notebook.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         An unexecuted code cell with an empty output list.
     """
     return {
@@ -59,15 +59,15 @@ def python_notebook(cells: list[dict[str, Any]], studio_metadata: dict[str, Any]
 
     Parameters
     ----------
-    cells:
+    cells : list[dict[str, Any]]
         Ordered cells of the generated document. The same order yields the
         same IDs, including when cells contain identical text.
-    studio_metadata:
+    studio_metadata : dict[str, Any]
         Provenance carried in the notebook's SC-NeuroCore namespace.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         A Python notebook ready for JSON serialisation.
     """
     return {

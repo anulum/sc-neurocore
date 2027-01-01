@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded storage query page materialisation
@@ -55,6 +55,22 @@ def fit_page(
     never undercounts the encoded page. A shortened page carries a cursor to
     its last item, so the API continues where it stopped.
 
+    Parameters
+    ----------
+    request : StorageQueryRequest
+        The request that is answered.
+    items : list[dict[str, JsonValue]]
+        The items of the page.
+    more : bool
+        Whether more items follow them.
+    max_bytes : int
+        Largest answer in bytes.
+
+    Returns
+    -------
+    bytes
+        The encoded answer.
+
     Raises
     ------
     ValueError
@@ -95,7 +111,7 @@ def read_record_page(
 
     Returns
     -------
-    tuple or None
+    tuple[list[dict[str, JsonValue]], bool] | None
         Complete records and whether another record remains; None for an unknown
         cursor. A cursor always names the last returned record, so budget cutoff
         never loses the first excluded item.

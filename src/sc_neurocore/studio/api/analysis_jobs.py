@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Asynchronous Studio analysis job validation and execution
@@ -130,17 +130,25 @@ def validate_analysis_job_request(
 ) -> tuple[AnalysisKind, dict[str, Any], int, float, float]:
     """Validate the job request and return kind, payload dump, and cost hints.
 
+    Parameters
+    ----------
+    req : AnalysisJobRequest
+        The request.
+
     Returns
     -------
-    tuple
+    tuple[AnalysisKind, dict[str, Any], int, float, float]
         ``(analysis, payload_dump, projected_simulations, duration_ms, dt_ms)``.
 
     Raises
     ------
     AnalysisJobValidationError
         When the payload does not match the selected analysis schema.
-    ExperimentRejected
-        When a trial cannot run on the selected source or conflicts with a seed axis.
+
+    Notes
+    -----
+    A called function raises ``ExperimentRejected`` when a trial cannot run on the selected source
+    or conflicts with a seed axis.
     """
     analysis = req.analysis
     try:
@@ -324,9 +332,9 @@ def execute_analysis_process_task(
 
     Parameters
     ----------
-    job_context:
+    job_context : StudioJobContext
         Context supplied by the registered process worker, never serialised.
-    payload:
+    payload : Mapping[str, object]
         JSON object with ``analysis``, ``payload`` and ``parameter_order``.
         The explicit parameter-name sequence preserves stable sensitivity
         ordering across transports that sort JSON object keys.
@@ -338,8 +346,12 @@ def execute_analysis_process_task(
 
     Raises
     ------
-    ValueError
-        The envelope or selected analysis payload is invalid.
+    AnalysisJobValidationError
+        If the request does not have the form of its kind.
+
+    Notes
+    -----
+    A called function raises ``ValueError``: the envelope or selected analysis payload is invalid.
     """
     if set(payload) != {"analysis", "payload", "parameter_order"}:
         raise AnalysisJobValidationError("invalid_analysis_payload")
@@ -376,9 +388,9 @@ def submit_analysis_job(
         Existing job admission and custody owner.
     req : AnalysisJobRequest
         Scientific analysis request, validated before admission.
-    owner : str
+    owner : str, default=LOCAL_OWNER
         Who asked for the job and may follow it; the local owner without an identity.
-    request_id : str or None
+    request_id : str | None, default=None
         Middleware-normalized HTTP trace, if submitted through an HTTP route.
         This is neither an identity assertion nor an idempotency key.
 

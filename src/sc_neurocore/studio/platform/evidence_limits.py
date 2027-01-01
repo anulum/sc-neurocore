@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Evidence export input budget
@@ -39,7 +39,7 @@ def parse_evidence_input_limit(value: str | None) -> int:
 
     Parameters
     ----------
-    value : str or None
+    value : str | None
         Explicit byte count, or None for the 256 MiB operational default.
 
     Returns
@@ -47,10 +47,10 @@ def parse_evidence_input_limit(value: str | None) -> int:
     int
         Validated aggregate input limit, independent of per-artifact limits.
 
-    Raises
-    ------
-    ValueError
-        An explicit value is empty, non-integral or non-positive.
+    Notes
+    -----
+    A called function raises ``ValueError``: an explicit value is empty, non-integral or
+    non-positive.
     """
     if value is None:
         return DEFAULT_EVIDENCE_MAX_INPUT_BYTES

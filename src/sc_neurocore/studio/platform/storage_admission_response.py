@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — correlated storage admission outcome
@@ -116,7 +116,7 @@ def encode_named_admission_response(
         Exact request already authorized and prepared by the service.
     replay : StorageAdmissionReplay
         Service-derived content identity used in the durable transaction.
-    outcome : StudioJobSubmission, StudioJobQueueFull or StudioJobConflict
+    outcome : StudioJobSubmission | StudioJobQueueFull | StudioJobConflict
         Admission or capacity refusal returned by the authority transaction.
     max_bytes : int
         Positive trusted maximum response-frame payload bytes.

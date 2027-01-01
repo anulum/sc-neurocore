@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7362
+expected_file_count = 7380
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -993,6 +993,10 @@ path = "src/sc_neurocore/studio/_training_weight_capture.py"
 rationale = "Bytes that a finished training leaves: the weights and the position from which it goes on."
 
 [[file]]
+path = "src/sc_neurocore/studio/analysis_manifest.py"
+rationale = "Path-free manifests that let an analysis be repeated."
+
+[[file]]
 path = "src/sc_neurocore/studio/api/cosim.py"
 rationale = "The co-simulation route names its refusals and carries the event rule of the equations."
 
@@ -1029,6 +1033,14 @@ path = "src/sc_neurocore/studio/event_detection.py"
 rationale = "One reader of the event rule for runs, analyses, the compiler and stored documents of Studio."
 
 [[file]]
+path = "src/sc_neurocore/studio/event_training_data.py"
+rationale = "Event recordings from the local folder of the operator, verified before use."
+
+[[file]]
+path = "src/sc_neurocore/studio/evidence_classification.py"
+rationale = "Classes of evidence that all workflow manifests share."
+
+[[file]]
 path = "src/sc_neurocore/studio/function_choice.py"
 rationale = "Name the function lowerings for the command line program, which loads neither the compiler nor NumPy."
 
@@ -1061,6 +1073,10 @@ path = "src/sc_neurocore/studio/platform/policy_audit_integrity.py"
 rationale = "Integrity, quarantine, and export helpers for the Studio JSONL audit sink."
 
 [[file]]
+path = "src/sc_neurocore/studio/platform/policy_gateway.py"
+rationale = "Registry of the route policies and the gateway that refuses without one."
+
+[[file]]
 path = "src/sc_neurocore/studio/platform/policy_models.py"
 rationale = "Immutable contracts shared by Studio policy and audit components."
 
@@ -1069,12 +1085,68 @@ path = "src/sc_neurocore/studio/platform/requested_jobs.py"
 rationale = "Which job records belong to the analysis and the model-scan address, by a mark that admission sets."
 
 [[file]]
+path = "src/sc_neurocore/studio/platform/storage_event_admission.py"
+rationale = "Transfer of event declarations apart from the small metadata."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_isolated_runtime.py"
+rationale = "Builder of the isolated job facade from checked settings."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_launcher_client.py"
+rationale = "Client of the worker launcher for the trusted API."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_launcher_endpoint.py"
+rationale = "Unix endpoint of the launcher in its private folder."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_mode.py"
+rationale = "Requested isolation of the storage, apart from the HTTP policy."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_named_admit.py"
+rationale = "Admission of one named job at the storage authority."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_preflight.py"
+rationale = "Checks of the boundary before an isolated API starts."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_requester.py"
+rationale = "Decision of the gateway for one request, carried to the storage."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_seed_ingress.py"
+rationale = "Exact transfer of seed bytes before the admission."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_supervision.py"
+rationale = "Start and heartbeat of a job at the storage authority."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_supervision_client.py"
+rationale = "Client that starts and renews a job of the calling API."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_worker_tree.py"
+rationale = "Tracking and end of a worker and all its descendants."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/training_evidence.py"
+rationale = "Summaries of training evidence that an operator may see."
+
+[[file]]
 path = "src/sc_neurocore/studio/simulation_cache.py"
 rationale = "Keep the results of recent simulations for requests that ask for the same run."
 
 [[file]]
 path = "src/sc_neurocore/studio/simulation_manifest.py"
 rationale = "The run manifest of a Studio simulation and its digests."
+
+[[file]]
+path = "src/sc_neurocore/studio/synthesis_provenance.py"
+rationale = "Path-free contracts that name the target of a synthesis."
 
 [[file]]
 path = "src/sc_neurocore/studio/workspace_ownership.py"

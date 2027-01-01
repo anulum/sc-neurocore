@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — API client for sealed artefact reads
@@ -73,29 +73,33 @@ def exchange_artifact(
         Route-authorised read with a fresh correlation identifier.
     expected_service_uid : int
         Configured storage identity, checked for each frame.
-    max_bytes, max_artifact_bytes : int
-        Independent frame and complete-content ceilings from trusted settings.
+    max_bytes : int
+        Largest frame, from trusted settings.
     deadline : float
         Absolute monotonic deadline covering the entire exchange.
+    max_artifact_bytes : int, default=64 * 1024 * 1024
+        Largest complete content, from trusted settings.
 
     Returns
     -------
     StudioJobArtifactPayload
         Complete bytes after exact chunk, size and digest verification.
 
-    Raises
-    ------
-    PermissionError
-        The peer is not the configured storage identity, or policy denied.
-    KeyError
-        The job or its declared artefact is not in the workspace.
-    StudioJobArtifactUnavailable
-        The authority could not serve trusted bytes, or the received bytes
-        differ from the declaration.
-    ValueError
-        A reply is malformed or answers another request or artefact.
-    TimeoutError, EOFError, OSError
-        The exchange failed; reading again is safe.
+    Notes
+    -----
+    A called function raises ``PermissionError``: the peer is not the configured storage identity,
+    or policy denied.
+
+    A called function raises ``KeyError``: the job or its declared artefact is not in the workspace.
+
+    A called function raises ``StudioJobArtifactUnavailable``: the authority could not serve trusted
+    bytes, or the received bytes differ from the declaration.
+
+    A called function raises ``ValueError``: a reply is malformed or answers another request or
+    artefact.
+
+    A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+    reading again is safe.
     """
     with channel:
         write_verified_frame(

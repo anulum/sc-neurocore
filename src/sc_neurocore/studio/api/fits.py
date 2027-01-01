@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio routes for parameter fitting
@@ -136,7 +136,7 @@ def refusal_message(exc: Exception) -> str:
 
     Parameters
     ----------
-    exc:
+    exc : Exception
         The exception that stopped the request.
 
     Returns
@@ -186,7 +186,7 @@ def fit_replay_request(result: dict[str, Any]) -> FitRequest:
 
     Parameters
     ----------
-    result:
+    result : dict[str, Any]
         The exported problem, optimiser provenance and result digest.
 
     Returns
@@ -222,8 +222,13 @@ def build_fits_router(context: StudioApiContext) -> APIRouter:
 
     Parameters
     ----------
-    context:
+    context : StudioApiContext
         Shared runtime state, including the existing background process manager.
+
+    Returns
+    -------
+    APIRouter
+        The routes.
     """
     router = APIRouter()
 

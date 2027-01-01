@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — API client for delegated job finish
@@ -59,12 +59,28 @@ _READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
 def _read_stable(name: str, parent: int, *, limit: int) -> bytes:
     """Read one regular file relative to ``parent`` that does not change meanwhile.
 
+    Parameters
+    ----------
+    name : str
+        Name of the file.
+    parent : int
+        Descriptor of its folder.
+    limit : int
+        Largest size in bytes.
+
+    Returns
+    -------
+    bytes
+        Its content.
+
     Raises
     ------
     ValueError
         The entry is not a regular file, exceeds ``limit`` or changed while read.
-    OSError
-        It cannot be opened without following links.
+
+    Notes
+    -----
+    A called function raises ``OSError``: it cannot be opened without following links.
     """
     descriptor = os.open(name, _READ, dir_fd=parent)
     try:
@@ -158,31 +174,35 @@ def spool_finish_request(
     ----------
     job_directory : int
         Held descriptor of ``<spool>/<job>/<generation>/<job>``.
-    workspace, job_id : str
-        Configured workspace and the admitted job.
-    outcome : FinishOutcome or None
+    workspace : str
+        The configured workspace.
+    job_id : str
+        The admitted job.
+    outcome : FinishOutcome | None
         The API's own verdict (``cancelled``/``timed_out``/``failed``) or
         ``None`` to use the worker's report: ``completed`` only when the worker
         reported completion and exited with status 0, as embedded.
-    exit_status : int or None
+    exit_status : int | None
         Leader exit status reported by the launcher, if it ran.
     frame_max_bytes : int
         Ceiling for the result metadata and each artefact chunk frame.
-    max_artifact_bytes, max_artifact_entries : int
-        Aggregate budgets the authority enforces; a worker declaring more is
-        refused before any artefact is read into memory.
-    error : str or None
+    max_artifact_bytes : int
+        Largest size of all artefacts together. A worker that declares more is refused before one is
+        read.
+    max_artifact_entries : int
+        Largest number of artefacts, enforced in the same way.
+    error : str | None, default=None
         The API's own error for an unsuccessful outcome; otherwise the worker's
         error or the embedded supervisor's wording is used.
-    worker_reaped : bool
+    worker_reaped : bool, default=True
         Whether the launcher confirmed that every process of the generation
         ended.
-    stream_recording : bool
+    stream_recording : bool, default=False
         Spool verified recording outputs to a private file for bounded transfer.
 
     Returns
     -------
-    tuple
+    tuple[StorageFinishRequest, tuple[FinishPayload, ...]]
         The validated request and ordered payloads. The caller owns any file handles.
 
     Raises
@@ -300,7 +320,7 @@ def exchange_finish(
         Connected Unix stream to the storage authority, closed on every outcome.
     request : StorageFinishRequest
         Request to send.
-    payloads : sequence of bytes or RecordingArtifact
+    payloads : Sequence[FinishPayload]
         Artefact bytes in manifest order.
     expected_service_uid : int
         Configured storage identity, checked before each frame.
@@ -318,10 +338,13 @@ def exchange_finish(
     ------
     ValueError
         ``payloads`` do not match the manifest, or a reply is malformed.
-    PermissionError
-        The peer is not the configured storage identity.
-    TimeoutError, EOFError, OSError
-        The exchange failed; whether the authority sealed is unknown.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: the peer is not the configured storage identity.
+
+    A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
+    whether the authority sealed is unknown.
     """
     if len(payloads) != len(request.artifacts):
         raise ValueError("artefact bytes do not match the manifest")

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — One-command hardware path for authored equations
@@ -63,15 +63,15 @@ def run_equation_hardware_path(
         Ordered equation, state, parameter, timing and event declarations.
     out_dir : Path
         New or empty directory for the hardware-path manifest and artefacts.
-    q_format : str, optional
+    q_format : str, default="Q8.8"
         Signed fixed-point format with 8, 16 or 32 total bits.
-    current : float, optional
+    current : float, default=DEFAULT_CURRENT
         Constant drive before the mandatory stress schedule.
-    n_steps : int, optional
+    n_steps : int, default=DEFAULT_N_STEPS
         Number of constant-drive cycles, from 1 to 2048.
-    target : str, optional
+    target : str, default=DEFAULT_TARGET
         Studio synthesis target. Route where the relevant nextpnr is available.
-    module_name : str, optional
+    module_name : str, default="sc_equation_neuron"
         Unescaped Verilog top-level name.
 
     Returns

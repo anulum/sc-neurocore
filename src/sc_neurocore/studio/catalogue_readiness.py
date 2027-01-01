@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Catalogue receipt snapshots and verified detail
@@ -20,16 +20,15 @@ ReceiptIndex = Mapping[tuple[str, str, str], tuple[Path, FacetReceipt]]
 
 
 class ReceiptSnapshot:
-    """Load one receipt inventory lazily for one catalogue, detail or seal operation."""
+    """Load one receipt inventory lazily for one catalogue, detail or seal operation.
+
+    Parameters
+    ----------
+    directory : Path, default=RECEIPT_DIR
+        Actual append-only facet receipt store for this operation.
+    """
 
     def __init__(self, directory: Path = RECEIPT_DIR) -> None:
-        """Select an input directory without reading or verifying any receipt.
-
-        Parameters
-        ----------
-        directory : pathlib.Path
-            Actual append-only facet receipt store for this operation.
-        """
         self._directory = directory
         self._receipts: ReceiptIndex | None = None
 
@@ -38,15 +37,15 @@ class ReceiptSnapshot:
 
         Returns
         -------
-        mapping
+        ReceiptIndex
             Newest parsed receipt for each exact class, facet and profile.
 
-        Raises
-        ------
-        FacetReceiptError
-            A malformed receipt prevents a complete inventory from being read.
-        OSError
-            An input cannot be read.
+        Notes
+        -----
+        A called function raises ``FacetReceiptError``: a malformed receipt prevents a complete
+        inventory from being read.
+
+        A called function raises ``OSError``: an input cannot be read.
         """
         if self._receipts is None:
             self._receipts = latest_receipts(self._directory)
@@ -62,14 +61,14 @@ def receipt_verified_detail(
     ----------
     class_name : str
         Registered canonical class name.
-    profile : str or None
+    profile : str | None
         Exact Studio schema profile, or the verifier's normal profile selection.
-    snapshot : ReceiptSnapshot or None
+    snapshot : ReceiptSnapshot | None, default=None
         Operation-local parsed inputs; an independent call reads fresh inputs.
 
     Returns
     -------
-    dict
+    dict[str, object]
         Verified profile, science/silicon tiers and every facet's status,
         receipt, changed subjects, problems and evidence references.
     """

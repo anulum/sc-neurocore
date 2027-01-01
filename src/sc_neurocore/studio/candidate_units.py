@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Located dimensional admission of candidate model packages
@@ -44,14 +44,14 @@ def candidate_unit_diagnostics(document: Mapping[str, Any]) -> tuple[tuple[str, 
 
     Parameters
     ----------
-    document : mapping
+    document : Mapping[str, Any]
         Candidate JSON already accepted by the structural and DSL gates. State
         and parameter numbers retain their declared magnitudes; units supply
         metadata, never a conversion request.
 
     Returns
     -------
-    tuple of pairs
+    tuple[tuple[str, str], ...]
         JSON pointers and deliberately authored refusal messages. Dynamics are
         derivatives for ODE profiles and next-state values for maps; resets
         retain state units, rates use inverse declared time, probabilities and

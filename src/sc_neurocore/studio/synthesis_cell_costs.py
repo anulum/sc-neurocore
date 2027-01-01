@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — FPGA primitive resource costs
@@ -114,7 +114,7 @@ def cell_cost(target: str, cell_type: str) -> dict[str, int] | None:
 
     Returns
     -------
-    dict[str, int] or None
+    dict[str, int] | None
         Resource amounts, empty for a cell that takes none, None for a cell
         whose cost the Studio does not know.
     """

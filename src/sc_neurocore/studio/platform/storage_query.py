@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — storage authority read-only views
@@ -119,6 +119,19 @@ def apply_query(
 ) -> bytes:
     """Answer one decoded request whose workspace matched the service.
 
+    Parameters
+    ----------
+    ledger : StudioJobLedger
+        The ledger of the jobs.
+    admission : SharedJobAdmission
+        Places for running and waiting jobs.
+    request : StorageQueryRequest
+        The request that is sent or answered.
+    authorize : Callable[[StorageQueryRequest], bool]
+        Tells whether the requester may ask this.
+    max_bytes : int
+        Largest answer in bytes.
+
     Returns
     -------
     bytes
@@ -173,9 +186,9 @@ def serve_query(
         Frame ceiling for request and response.
     deadline : float
         Absolute monotonic wire deadline.
-    initial_frame : bytes or None
+    initial_frame : bytes | None, default=None
         First frame already read by the owning listener, if any.
-    max_content_bytes : int, optional
+    max_content_bytes : int | None, default=None
         Independent total page ceiling; defaults to the event custody ceiling
         plus one frame. Oversized records are refused without truncation.
 
@@ -183,12 +196,15 @@ def serve_query(
     ------
     ValueError
         Configuration, request or workspace is invalid; nothing is answered.
-    PermissionError
-        The peer is not the configured API.
-    TimeoutError, EOFError, OSError
-        Wire transfer fails.
-    AuditSinkError
-        The policy audit cannot persist its decision; nothing is read.
+
+    Notes
+    -----
+    A called function raises ``PermissionError``: the peer is not the configured API.
+
+    A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: wire transfer fails.
+
+    A called function raises ``AuditSinkError``: the policy audit cannot persist its decision;
+    nothing is read.
     """
     with channel:
         if not isinstance(workspace, str) or not workspace:

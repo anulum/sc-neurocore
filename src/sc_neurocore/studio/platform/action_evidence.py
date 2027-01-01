@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio action evidence manifests
@@ -69,27 +69,27 @@ def write_studio_action_evidence_manifest(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Job sandbox used to write the path-confined evidence artifact.
-    action_kind:
+    action_kind : str
         Stable Studio action identifier, such as ``studio.compile``.
-    result:
+    result : Mapping[str, object]
         Portable JSON result payload whose canonical SHA-256 digest is recorded.
-    result_artifact:
+    result_artifact : StudioJobArtifact
         Manifest entry for the result artifact produced by the same job.
-    evidence_artifact_path:
+    evidence_artifact_path : str
         Relative path for the evidence manifest artifact.
-    evidence_classification:
+    evidence_classification : EvidenceClassification
         Controlled evidence class used by bundle and operator views.
-    replay_route:
+    replay_route : str
         HTTP method and route template used to reproduce the action.
-    status:
+    status : EvidenceStatus, default="completed"
         Terminal action status.
-    request_id:
+    request_id : str | None, default=None
         Optional request correlation identifier.
-    principal_id:
+    principal_id : str | None, default=None
         Optional authenticated principal identifier.
-    error_message:
+    error_message : str | None, default=None
         Optional bounded terminal error message.
 
     Returns
@@ -97,10 +97,10 @@ def write_studio_action_evidence_manifest(
     StudioActionEvidence
         Path-free evidence payload plus its artifact manifest entry.
 
-    Raises
-    ------
-    ValueError
-        If any controlled field is invalid or ``result`` is not portable JSON.
+    Notes
+    -----
+    A called function raises ``ValueError`` if any controlled field is invalid or ``result`` is not
+    portable JSON.
     """
     _validate_manifest_fields(
         action_kind=action_kind,

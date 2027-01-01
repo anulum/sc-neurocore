@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Research analysis functions for Studio
@@ -71,15 +71,19 @@ def fi_curve_sweep(
 
     Parameters
     ----------
-    simulate_fn:
+    simulate_fn : Callable[..., dict[str, Any]]
         Callable accepting ``current=`` and returning a run result with
         ``stats.rate_hz``.
-    i_min, i_max, i_steps:
-        Inclusive current range and number of levels.
+    i_min : float
+        Lowest current, which is part of the sweep.
+    i_max : float
+        Highest current, which is part of the sweep.
+    i_steps : int
+        Number of currents.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``currents``, ``rates`` and the metric contract.
     """
     currents = np.linspace(i_min, i_max, i_steps).tolist()
@@ -160,29 +164,35 @@ def bifurcation_sweep(
 
     Parameters
     ----------
-    simulate_fn:
+    simulate_fn : Callable[..., dict[str, Any]]
         Callable accepting ``params=`` (and the other base-config keys) and
         returning a run result with raw traces.
-    base_config:
+    base_config : dict[str, Any]
         Run configuration shared by every sweep point (``protocol`` is
         reported).
-    param_name, param_min, param_max, n_values:
-        Swept parameter and its inclusive range.
-    variable:
+    param_name : str
+        Name of the swept parameter.
+    param_min : float
+        Its lowest value, which is part of the sweep.
+    param_max : float
+        Its highest value, which is part of the sweep.
+    n_values : int, default=30
+        Number of values.
+    variable : str | None, default=None
         State variable analysed; the first raw trace when ``None``.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``param_name``, ``param_values``, ``attractors`` (one list per
         value), ``attractor_kinds`` (``extrema`` / ``fixed_point`` /
         ``insufficient_samples``), ``variable``, ``protocol`` and the
         metric contract.
 
-    Raises
-    ------
-    ModelInputError
-        When no run of the sweep records ``variable``, or any scalar state.
+    Notes
+    -----
+    A called function raises ``ModelInputError`` when no run of the sweep records ``variable``, or
+    any scalar state.
     """
     param_values = np.linspace(param_min, param_max, n_values).tolist()
     attractors: list[list[float]] = []
@@ -268,19 +278,19 @@ def sensitivity_analysis(
 
     Parameters
     ----------
-    simulate_fn:
+    simulate_fn : Callable[..., dict[str, Any]]
         Callable accepting ``params=`` and returning a run result with
         ``stats.rate_hz``.
-    base_config:
+    base_config : dict[str, Any]
         Run configuration; ``params`` holds the base values.
-    param_names:
+    param_names : Sequence[str]
         Parameters to perturb.
-    perturbation:
+    perturbation : float, default=SENSITIVITY_PERTURBATION
         Relative perturbation of each parameter.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``base_rate``, ``sensitivities`` (sorted, undefined last) and the
         metric contract; each row carries ``sensitivity`` (or ``null``),
         ``reason`` when undefined, ``rate_minus`` / ``rate_plus`` when
@@ -373,10 +383,17 @@ _HEATMAP_FAILURE_SAMPLE_LIMIT = 8
 
 
 class HeatmapRefused(AuthoredRefusal):
-    """Report an invalid grid or incomplete firing-rate map with bounded detail."""
+    """Report an invalid grid or incomplete firing-rate map with bounded detail.
+
+    Parameters
+    ----------
+    message : str
+        The message that was written for the caller.
+    **detail : object
+        The fields that the answer may show.
+    """
 
     def __init__(self, message: str, **detail: object) -> None:
-        """Keep the authored message and only controlled structured fields."""
         super().__init__(message)
         self.detail = detail
 
@@ -598,12 +615,12 @@ def _mean_of_windows(windows: np.ndarray[Any, np.dtype[np.float64]]) -> np.ndarr
 
     Parameters
     ----------
-    windows : numpy.ndarray
+    windows : np.ndarray[Any, np.dtype[np.float64]]
         One window per row, all of one length.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         The mean of each column.
     """
     with np.errstate(over="ignore", invalid="ignore"):

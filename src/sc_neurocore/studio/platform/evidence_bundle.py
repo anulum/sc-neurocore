@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio evidence bundle export
@@ -70,15 +70,15 @@ StudioArtifactReader: TypeAlias = Callable[[str, str], StudioJobArtifactPayload]
 class StudioEvidenceBundleResult:
     """Path-free result returned after writing a Studio evidence bundle.
 
-    Parameters
+    Attributes
     ----------
-    bundle_id:
+    bundle_id : str
         Stable bundle identifier derived from the evidence job ID.
-    manifest:
+    manifest : dict[str, JsonValue]
         JSON manifest describing every file written into the bundle.
-    summary:
+    summary : dict[str, JsonValue]
         Path-free aggregate counts for operator review and UI rendering.
-    artifact_paths:
+    artifact_paths : tuple[str, ...]
         Bundle-relative artifact paths written through the Studio job context.
     """
 
@@ -178,12 +178,15 @@ def write_studio_evidence_bundle(
 
     Raises
     ------
-    EvidenceRecordRefused
-        If a supplied record or the replay metadata cannot go into a bundle, or if
-        records contradict each other. Nothing is written for a record that is refused.
     ValueError
         If job artifacts are supplied without an artifact reader or do not match
         their record.
+
+    Notes
+    -----
+    A called function raises ``EvidenceRecordRefused`` if a supplied record or the replay metadata
+    cannot go into a bundle, or if records contradict each other. Nothing is written for a record
+    that is refused.
     """
     now = (clock or _utc_now)().astimezone(UTC).replace(microsecond=0)
     bundle_id = f"seb_{context.job_id}"

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Embedded Studio worker resource limits
@@ -24,15 +24,15 @@ DEFAULT_WORKER_MAX_FILE_BYTES = 8 * 1024**3
 class StudioWorkerLimits:
     """Per-process ceilings for embedded Studio jobs.
 
-    Parameters
+    Attributes
     ----------
-    max_data_bytes:
+    max_data_bytes : int
         Private writable allocation ceiling in bytes.
-    max_open_files:
+    max_open_files : int
         Maximum number of open file descriptors.
-    max_file_bytes:
+    max_file_bytes : int
         Maximum size in bytes of any file written by the worker.
-    max_cpu_seconds:
+    max_cpu_seconds : int | None, default=None
         CPU seconds per process. ``None`` derives a ceiling from the job's
         wall-clock timeout and the host CPU count.
     """
@@ -77,7 +77,7 @@ class StudioWorkerLimits:
 
         Parameters
         ----------
-        timeout_seconds:
+        timeout_seconds : float
             Finite positive wall-clock timeout of the job.
 
         Returns
@@ -119,13 +119,13 @@ def apply_worker_limits(
 
     Parameters
     ----------
-    max_data_bytes:
+    max_data_bytes : int
         Private writable allocation ceiling in bytes.
-    max_cpu_seconds:
+    max_cpu_seconds : int
         CPU seconds before ``SIGXCPU``.
-    max_open_files:
+    max_open_files : int
         Maximum open file descriptors.
-    max_file_bytes:
+    max_file_bytes : int
         Maximum bytes in one output file.
     """
     require_worker_host()

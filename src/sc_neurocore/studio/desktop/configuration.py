@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Persistent desktop origin and project configuration
@@ -32,7 +32,7 @@ class DesktopConfiguration:
     ----------
     port : int
         Reserved listening port, retained to preserve browser storage origin.
-    project_root : pathlib.Path
+    project_root : Path
         Absolute project location selected before the backend starts.
     """
 
@@ -45,20 +45,23 @@ def read_configuration(path: Path) -> DesktopConfiguration | None:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Configuration file in the user's XDG configuration directory.
 
     Returns
     -------
-    DesktopConfiguration or None
+    DesktopConfiguration | None
         Valid retained configuration, or no prior successful launch.
 
     Raises
     ------
     DesktopStartRefused
         The file is unreadable, non-regular, malformed, oversized, or unsupported.
-    StudioProjectRootRefused
-        The retained project directory is unusable.
+
+    Notes
+    -----
+    A called function raises ``StudioProjectRootRefused``: the retained project directory is
+    unusable.
     """
     try:
         with open(
@@ -94,16 +97,15 @@ def write_configuration(path: Path, configuration: DesktopConfiguration) -> None
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         File whose parent directory was prepared by the desktop launcher.
     configuration : DesktopConfiguration
         Configuration from a backend that passed readiness admission.
 
-    Raises
-    ------
-    OSError
-        The write or atomic replacement failed. The previous file is preserved
-        unless replacement completed.
+    Notes
+    -----
+    A called function raises ``OSError``: the write or atomic replacement failed. The previous file
+    is preserved unless replacement completed.
     """
     payload = {
         "schema_version": CONFIGURATION_SCHEMA,

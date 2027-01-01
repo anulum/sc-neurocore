@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — isolated submission of named process jobs
@@ -49,10 +49,15 @@ from sc_neurocore.studio.platform.storage_requester import Delegation
 
 
 class GenerationThreads:
-    """The generations this API supervises, with their cancel and done events."""
+    """The generations this API supervises, with their cancel and done events.
+
+    Parameters
+    ----------
+    runtime : GenerationRuntime
+        The settings and services that every generation uses.
+    """
 
     def __init__(self, runtime: GenerationRuntime) -> None:
-        """Keep the runtime every supervised generation uses."""
         self._runtime = runtime
         self._lock = threading.Lock()
         self._cancel: dict[str, threading.Event] = {}
@@ -77,7 +82,7 @@ class GenerationThreads:
 
         Parameters
         ----------
-        job_id:
+        job_id : str
             Locally supervised generation identifier.
 
         Returns
@@ -95,7 +100,7 @@ class GenerationThreads:
 
         Parameters
         ----------
-        job:
+        job : GenerationJob
             Authority-admitted job with its original task and admission route.
 
         Returns
@@ -103,10 +108,9 @@ class GenerationThreads:
         bool
             False when this generation is already supervised; otherwise True.
 
-        Raises
-        ------
-        ValueError
-            The task or its admission route is not registered.
+        Notes
+        -----
+        A called function raises ``ValueError``: the task or its admission route is not registered.
         """
         cancel, done = threading.Event(), threading.Event()
         task = resolve_named_studio_task(job.task_name, authorized_route=job.authorized_route)
@@ -152,6 +156,39 @@ def submit_named(
 ) -> GenerationJob:
     """Admit one named job for the delegated requester.
 
+    Parameters
+    ----------
+    configuration : StorageBoundaryConfiguration
+        The configured boundary of the storage service.
+    delegation : Delegation
+        The authorised request that asks for the job.
+    kind : str
+        Kind of the job.
+    owner : str
+        Owner of the job, as the reviewed task names it.
+    request_id : str | None
+        Identifier of the request.
+    task_path : str
+        Name of the reviewed task.
+    payload : StudioProcessJobPayload
+        Input of the task.
+    timeout_seconds : float
+        Time limit of the job in seconds.
+    seed_inputs : Mapping[str, bytes]
+        Files that the job starts with, by their name.
+    workspace : str | None
+        Workspace that the caller names; only the configured one is taken.
+    idempotency_key : str | None
+        Key under which the same request gets the same job.
+    experiment_sha256 : str | None
+        Digest of the experiment.
+    admission : Mapping[str, object] | None
+        Further settings of the admission.
+    training_config : Mapping[str, object] | None
+        Snapshot of the training settings.
+    connect : Callable[[], socket.socket]
+        Opens a connection to the storage service.
+
     Returns
     -------
     GenerationJob
@@ -160,13 +197,22 @@ def submit_named(
 
     Raises
     ------
-    StudioJobRejected
-        Kind, owner, workspace, task or timeout is not the reviewed contract.
-    StudioJobQueueFull
-        The authority refused for capacity.
-    PermissionError, ValueError, TimeoutError, EOFError, OSError
-        The admission exchange failed or was refused; an identical submission
-        with the same idempotency key is answered with the same job.
+    StudioJobRefused
+        If the time limit, the workspace, the kind, the owner or the training settings do not fit
+        the reviewed task.
+    job_refusal
+        If the task does not belong to this route.
+
+    Notes
+    -----
+    A called function raises ``StudioJobRejected``: Kind, owner, workspace, task or timeout is not
+    the reviewed contract.
+
+    A called function raises ``StudioJobQueueFull``: the authority refused for capacity.
+
+    A called function raises ``PermissionError`` or ``ValueError`` or ``TimeoutError`` or
+    ``EOFError`` or ``OSError``: the admission exchange failed or was refused; an identical
+    submission with the same idempotency key is answered with the same job.
     """
     if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
         raise StudioJobRefused("Studio job timeout must be finite and positive.")

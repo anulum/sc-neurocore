@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Desktop backend admission and process custody
@@ -57,9 +57,11 @@ class DesktopInstance:
         Direct owned child process, also its session/group leader.
     origin : str
         Stable IPv4 loopback origin used by HTTP, WebSocket and browser storage.
-    version, ui_sha256 : str
-        Source package version and exact served interface entry digest.
-    project_root : pathlib.Path
+    version : str
+        Version of the source package.
+    ui_sha256 : str
+        Digest of the entry page that is served.
+    project_root : Path
         Selected project namespace, outside installation resources.
     """
 
@@ -71,16 +73,15 @@ class DesktopInstance:
 
 
 class DesktopBackend:
-    """Own one backend and retain custody across startup failure and window exit."""
+    """Own one backend and retain custody across startup failure and window exit.
+
+    Parameters
+    ----------
+    environ : Mapping[str, str] | None, default=None
+        Actual user environment by default; copied without mutating the caller.
+    """
 
     def __init__(self, environ: Mapping[str, str] | None = None) -> None:
-        """Resolve one profile without starting a process or creating directories.
-
-        Parameters
-        ----------
-        environ : mapping of str to str, optional
-            Actual user environment by default; copied without mutating the caller.
-        """
         self.environ = dict(os.environ if environ is None else environ)
         self.paths = DesktopPaths.from_environment(self.environ)
         self._process: subprocess.Popen[bytes] | None = None
@@ -104,7 +105,7 @@ class DesktopBackend:
 
         Parameters
         ----------
-        timeout_seconds : float
+        timeout_seconds : float, default=30.0
             Finite positive time that the backend may stand still before the start is
             given up. A backend that gets on, however slowly, keeps its start.
 
@@ -121,6 +122,8 @@ class DesktopBackend:
             persistence fails.
         ValueError
             The time is not finite and positive or this owner already started.
+        BaseException
+            On any other failure, after the backend was closed.
         """
         if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
             raise ValueError("Desktop startup timeout must be finite and positive.")
@@ -218,7 +221,7 @@ class DesktopBackend:
 
         Returns
         -------
-        ReapReport or None
+        ReapReport | None
             Verified group cleanup, an unreaped report, or no child was started.
             Repeated calls after successful cleanup never signal a recycled PID.
         """

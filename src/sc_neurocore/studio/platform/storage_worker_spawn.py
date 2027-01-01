@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — fixed worker bootstrap spawn
@@ -44,8 +44,10 @@ def generation_spool_ready(root: Path, job_id: str, generation: str, owner: int)
     ----------
     root : Path
         Configured compute spool root.
-    job_id, generation : str
-        Validated identifiers from the launcher request.
+    job_id : str
+        Checked identifier of the job from the request.
+    generation : str
+        Checked generation from the request.
     owner : int
         Configured API identity that must own both directories.
 
@@ -99,8 +101,10 @@ def spawn_worker_bootstrap(
     config : LauncherConfiguration
         Operator configuration supplying interpreter, import roots, spool,
         API identity, compute identity and ceilings.
-    job_id, generation : str
-        Validated identifiers of the admitted job generation.
+    job_id : str
+        Checked identifier of the admitted job.
+    generation : str
+        Checked generation of the admitted job.
     privileged : bool
         Whether this launcher switches to the configured compute identity.
 
@@ -111,10 +115,10 @@ def spawn_worker_bootstrap(
         and standard streams connected to ``/dev/null``. Its temporary files go
         into the generation, so they are removed with it.
 
-    Raises
-    ------
-    OSError
-        The interpreter cannot be executed or the identity switch fails.
+    Notes
+    -----
+    A called function raises ``OSError``: the interpreter cannot be executed or the identity switch
+    fails.
     """
     return subprocess.Popen(
         _bootstrap_command(config, job_id=job_id, generation=generation),
@@ -141,8 +145,10 @@ def _bootstrap_command(config: LauncherConfiguration, *, job_id: str, generation
     ----------
     config : LauncherConfiguration
         Operator configuration supplying interpreter, spool, API identity and ceilings.
-    job_id, generation : str
-        Validated identifiers of the admitted job generation.
+    job_id : str
+        Checked identifier of the admitted job.
+    generation : str
+        Checked generation of the admitted job.
 
     Returns
     -------
@@ -254,7 +260,7 @@ def check_worker_interpreter(
         Operator configuration supplying the interpreter, import roots and identity.
     privileged : bool
         Whether this launcher switches to the configured compute identity.
-    timeout : float
+    timeout : float, default=INTERPRETER_CHECK_SECONDS
         Seconds to wait for the import.
 
     Raises
@@ -312,10 +318,13 @@ def _import_bootstrap(
 
     Raises
     ------
-    OSError
-        The interpreter cannot be executed or the identity switch fails.
     subprocess.TimeoutExpired
         The import did not finish in time; the session has been killed.
+
+    Notes
+    -----
+    A called function raises ``OSError``: the interpreter cannot be executed or the identity switch
+    fails.
     """
     startup = f"import {BOOTSTRAP_MODULE}"
     if config.spike_log_input is not None:

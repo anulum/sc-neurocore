@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Desktop page navigation and request policy
@@ -34,18 +34,17 @@ def _owned_url(url: QUrl, origin: QUrl, *, websocket: bool = False) -> bool:
 
 
 class DesktopRequestPolicy(QWebEngineUrlRequestInterceptor):
-    """Admit only owned HTTP/WebSocket traffic and local renderer resources."""
+    """Admit only owned HTTP/WebSocket traffic and local renderer resources.
+
+    Parameters
+    ----------
+    origin : str
+        Exact origin returned by desktop backend admission.
+    parent : QObject
+        Qt owner retaining the interceptor for the profile lifetime.
+    """
 
     def __init__(self, origin: str, parent: QObject) -> None:
-        """Bind a renderer to its admitted backend origin.
-
-        Parameters
-        ----------
-        origin : str
-            Exact origin returned by desktop backend admission.
-        parent : PySide6.QtCore.QObject
-            Qt owner retaining the interceptor for the profile lifetime.
-        """
         super().__init__(parent)
         self._origin = QUrl(origin)
         self._blob_prefix = "blob:" + origin + "/"
@@ -55,7 +54,7 @@ class DesktopRequestPolicy(QWebEngineUrlRequestInterceptor):
 
         Parameters
         ----------
-        info : PySide6.QtWebEngineCore.QWebEngineUrlRequestInfo
+        info : QWebEngineUrlRequestInfo
             Actual renderer request, modified in place when refused.
         """
         url = info.requestUrl()
@@ -69,20 +68,19 @@ class DesktopRequestPolicy(QWebEngineUrlRequestInterceptor):
 
 
 class DesktopPage(QWebEnginePage):
-    """Keep application navigation local; user-selected external links use the OS."""
+    """Keep application navigation local; user-selected external links use the OS.
+
+    Parameters
+    ----------
+    profile : QWebEngineProfile
+        User-specific persistent browser profile.
+    origin : str
+        Exact admitted application origin.
+    parent : QObject
+        Qt owner of the page.
+    """
 
     def __init__(self, profile: QWebEngineProfile, origin: str, parent: QObject) -> None:
-        """Use one persistent profile without exposing any native web channel.
-
-        Parameters
-        ----------
-        profile : PySide6.QtWebEngineCore.QWebEngineProfile
-            User-specific persistent browser profile.
-        origin : str
-            Exact admitted application origin.
-        parent : PySide6.QtCore.QObject
-            Qt owner of the page.
-        """
         super().__init__(profile, parent)
         self._origin = QUrl(origin)
         self.newWindowRequested.connect(self._new_window)
@@ -94,9 +92,9 @@ class DesktopPage(QWebEnginePage):
 
         Parameters
         ----------
-        url : PySide6.QtCore.QUrl or str
+        url : QUrl | str
             Requested navigation target.
-        navigation_type : PySide6.QtWebEngineCore.QWebEnginePage.NavigationType
+        navigation_type : QWebEnginePage.NavigationType
             Qt's actual navigation cause, including user link activation.
         is_main_frame : bool
             Whether the request would replace the application document.

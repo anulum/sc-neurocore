@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Per-user desktop data and runtime locations
@@ -26,9 +26,15 @@ class DesktopPaths:
 
     Attributes
     ----------
-    config, data, state, cache : pathlib.Path
-        Canonical per-user locations outside the application installation.
-    legacy_projects : pathlib.Path
+    config : Path
+        Folder of the settings of this user.
+    data : Path
+        Folder of the data of this user.
+    state : Path
+        Folder of the state of this user.
+    cache : Path
+        Folder of the cache of this user. None of the four lies in the installation.
+    legacy_projects : Path
         Existing standalone project namespace; never moved automatically.
     """
 
@@ -44,7 +50,7 @@ class DesktopPaths:
 
         Parameters
         ----------
-        environ : mapping of str to str, optional
+        environ : Mapping[str, str] | None, default=None
             User environment. Empty XDG values use the specified defaults.
 
         Returns
@@ -52,10 +58,10 @@ class DesktopPaths:
         DesktopPaths
             Absolute locations for the selected user profile.
 
-        Raises
-        ------
-        DesktopStartRefused
-            A configured base directory is relative or unresolvable.
+        Notes
+        -----
+        A called function raises ``DesktopStartRefused``: a configured base directory is relative or
+        unresolvable.
         """
         source = os.environ if environ is None else environ
         home = _absolute(source.get("HOME") or str(Path.home()), "HOME")
@@ -76,10 +82,9 @@ class DesktopPaths:
     def prepare(self) -> None:
         """Create private profile directories without touching installation resources.
 
-        Raises
-        ------
-        OSError
-            A location cannot be created as a directory.
+        Notes
+        -----
+        A called function raises ``OSError``: a location cannot be created as a directory.
         """
         for directory in (self.config, self.data, self.state, self.cache):
             directory.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -89,22 +94,24 @@ class DesktopPaths:
 
         Parameters
         ----------
-        environ : mapping of str to str
+        environ : Mapping[str, str]
             Process environment; an explicit project override takes precedence.
-        stored : pathlib.Path, optional
+        stored : Path | None, default=None
             Directory retained by a previous successful desktop launch.
 
         Returns
         -------
-        pathlib.Path
+        Path
             Canonical project namespace. No files are migrated or created.
 
         Raises
         ------
         DesktopStartRefused
             Existing legacy data cannot be inspected safely.
-        StudioProjectRootRefused
-            The selected directory is unusable.
+
+        Notes
+        -----
+        A called function raises ``StudioProjectRootRefused``: the selected directory is unusable.
         """
         if PROJECT_ROOT_ENV in environ:
             return resolve_studio_project_root(environ=environ)

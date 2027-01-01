@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Isolated recording staging client
@@ -33,7 +33,21 @@ from sc_neurocore.studio.recording_request import SourceDeclaration
 
 
 class IsolatedRecordingUploads:
-    """Expose the staged recording operations over a trusted storage peer."""
+    """Expose the staged recording operations over a trusted storage peer.
+
+    Parameters
+    ----------
+    connect : Callable[[], socket.socket]
+        Opens a connection to the storage service.
+    workspace : str
+        The configured workspace.
+    service_uid : int
+        Configured identity of the storage service.
+    frame_max_bytes : int
+        Largest frame in bytes.
+    timeout_seconds : float
+        Largest duration in seconds.
+    """
 
     def __init__(
         self,
@@ -44,7 +58,6 @@ class IsolatedRecordingUploads:
         frame_max_bytes: int,
         timeout_seconds: float,
     ) -> None:
-        """Bind one configured storage endpoint and a transfer deadline."""
         self._connect = connect
         self._workspace = workspace
         self._service_uid = service_uid
