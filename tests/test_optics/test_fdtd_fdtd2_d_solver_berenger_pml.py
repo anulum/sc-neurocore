@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestFDTD2DSolverBerengerPML from former test_fdtd.py
@@ -83,6 +83,57 @@ class TestFDTD2DSolverBerengerPML:
         e0 = solver.field_energy()
         assert e0 > 0.0
         assert np.isfinite(e0)
+
+    def test_a_source_keeps_its_energy(self) -> None:
+        """The field of a source is still there after the first step and the wave goes on."""
+        solver = FDTD2DSolver(nx=160, ny=160)
+        solver.inject_source(80, 80, sigma_cells=6)
+        energy = solver.field_energy()
+        solver.step(1)
+        assert solver.ez[80, 80] == pytest.approx(1.0, abs=0.02)
+        assert solver.field_energy() == pytest.approx(energy, rel=0.01)
+        solver.step(99)
+        assert solver.field_energy() == pytest.approx(energy, rel=0.01)
+        # The way of 35 cells, half a diagonal step at a time.
+        front = np.argmax(np.abs(solver.ez[80:, 80]))
+        assert front == pytest.approx(35, abs=4)
+
+    def test_a_source_has_the_wavelength_of_its_waveguide(self) -> None:
+        """Light of 1392 nm has 40 cells in silicon, along the waveguide."""
+        solver = FDTD2DSolver(nx=160, ny=60)
+        solver.set_waveguide(y_center=30, width_cells=12, refractive_index=3.48)
+        solver.inject_source(80, 30, wavelength_nm=1392.0, sigma_cells=20)
+        envelope = np.exp(-0.5 * (np.array([0, 10, 20]) / 20.0) ** 2)
+        np.testing.assert_allclose(
+            solver.ez[[80, 90, 100], 30], envelope * [1.0, 0.0, -1.0], atol=1e-12
+        )
+        assert solver.ez[80, 50] == pytest.approx(np.exp(-0.5))
+
+    def test_two_sources_add_up(self) -> None:
+        """A second source leaves the first one in its place, also in the next step."""
+        both, first, second = (FDTD2DSolver(nx=60, ny=50) for _ in range(3))
+        first.inject_source(25, 25, sigma_cells=4)
+        second.inject_source(32, 25, sigma_cells=4)
+        both.inject_source(25, 25, sigma_cells=4)
+        both.inject_source(32, 25, sigma_cells=4)
+        for solver in (both, first, second):
+            solver.step(5)
+        np.testing.assert_allclose(both.ez, first.ez + second.ez, atol=1e-14)
+
+    @pytest.mark.parametrize(("index", "dy_um"), [(1.0, 0.01), (3.48, 0.01), (1.0, 0.03)])
+    def test_the_layers_return_little_in_every_material(self, index: float, dy_um: float) -> None:
+        """Less than a millionth of the energy comes back into the grid."""
+        solver = FDTD2DSolver(nx=80, ny=80, dy_um=dy_um)
+        free = FDTD2DSolver(nx=240, ny=240, dy_um=dy_um)
+        for grid, centre in ((solver, 40), (free, 120)):
+            grid.n_map[:] = index
+            grid.inject_source(centre, centre, sigma_cells=6)
+        sent = float(np.sum(solver.ez**2))
+        steps = int(75 * index * dy_um / 0.01 * np.sqrt(2.0) / 0.5)
+        solver.step(steps)
+        free.step(steps)
+        returned = (solver.ez - free.ez[80:160, 80:160])[12:68, 12:68]
+        assert np.sum(returned**2) < 1e-6 * sent
 
     def test_step_preserves_finiteness_under_cfl(self, solver: FDTD2DSolver) -> None:
         """Two hundred steps keep every field finite."""

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Photonic responsibility and fidelity contracts
@@ -17,7 +17,6 @@ import inspect
 import json
 from pathlib import Path
 import pickle
-from typing import Any
 
 import numpy as np
 
@@ -25,8 +24,6 @@ import sc_neurocore.optics.photonic_emitter as facade
 from sc_neurocore.optics.photonic_emitter import (
     BitstreamToOptical,
     CrosstalkModel,
-    FDTD2DSolver,
-    FDTDSolver,
     PhotonicCompiler,
     PhotonicEmitter,
     PhotonicTarget,
@@ -51,12 +48,6 @@ class _Graph:
 def _json_digest(value: object) -> str:
     """Return a canonical SHA-256 digest for JSON-compatible evidence."""
     payload = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-    return hashlib.sha256(payload).hexdigest()
-
-
-def _array_digest(value: np.ndarray[Any, Any]) -> str:
-    """Hash dtype, shape, and byte-exact array content."""
-    payload = value.dtype.str.encode() + repr(value.shape).encode() + value.tobytes()
     return hashlib.sha256(payload).hexdigest()
 
 
@@ -171,26 +162,6 @@ def test_valid_outputs_remain_byte_exact_after_responsibility_split() -> None:
     assert _json_digest(PhotonicEmitter("imec").emit_lumerical_netlist(graph)) == (
         "a1866a2fac4824fe8cc4fb3af0a92d3616da908a58a754d23de0def8cfb7b7ce"
     )
-
-    one_d = FDTDSolver(grid_size=96, boundary_cells=8)
-    one_d.inject_pulse(24, amplitude=0.7, phase=0.2)
-    one_d.set_loss(1.5)
-    one_d.step(7)
-    ez, hy = one_d.snapshot()
-    assert _array_digest(np.concatenate((ez, hy))) == (
-        "54f718a7fde7c14ecc1a0c8aac682f8e76bf63705b904d0548d74f2e69840241"
-    )
-    assert one_d.field_energy() == 14.952394987886558
-
-    two_d = FDTD2DSolver(nx=24, ny=18, pml_layers=3)
-    two_d.set_waveguide(9, 4)
-    two_d.inject_source(5, 9, sigma_cells=2)
-    two_d.step(3)
-    ez2, hx2, hy2 = two_d.snapshot()
-    assert _array_digest(np.concatenate((ez2.ravel(), hx2.ravel(), hy2.ravel()))) == (
-        "e47fe8d88913ec7727999852306b6b664363dd558049945f2bc782e6bdf197ee"
-    )
-    assert two_d.field_energy() == 0.01806380172177048
 
     compiler = PhotonicCompiler(PhotonicTarget.lightmatter())
     assert _json_digest(compiler.generate_mzi_verilog(12)) == (

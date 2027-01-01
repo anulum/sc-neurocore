@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Photonic compiler and layout export
@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 import textwrap
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
@@ -132,7 +133,11 @@ class PhotonicCompiler:
         run_fdtd: bool = False,
         fdtd_steps: int = 100,
     ) -> CompilationResult:
-        """Compile one non-empty binary SC bitstream to a photonic deployment."""
+        """Compile one non-empty binary SC bitstream to a photonic deployment.
+
+        With ``run_fdtd`` one pulse of the mean optical power starts in the middle of
+        500 cells of silicon, and ``fdtd_energy`` is what is left after ``fdtd_steps``.
+        """
         if bitstream is None:
             raise ValueError("Input bitstream cannot be empty.")
         if not isinstance(run_fdtd, bool):
@@ -169,8 +174,10 @@ class PhotonicCompiler:
 
         fdtd_energy = 0.0
         if run_fdtd:
-            solver = FDTDSolver(grid_size=500, refractive_index=self.target.wavelength_nm / 450.0)
-            solver.inject_pulse(50, self.target.wavelength_nm, amplitude=float(np.mean(power)))
+            solver = FDTDSolver(grid_size=500)
+            solver.inject_pulse(
+                250, self.target.wavelength_nm, amplitude=math.sqrt(float(np.mean(power)))
+            )
             solver.step(fdtd_steps)
             fdtd_energy = solver.field_energy()
 

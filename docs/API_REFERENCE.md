@@ -54920,7 +54920,7 @@ Berenger PML is required.
 - **step**(n_steps)
   - Advance the simulation by ``n_steps`` timesteps.
 - **field_energy**()
-  - Return total squared electromagnetic field energy.
+  - Return the energy of both fields in units of half a cell of vacuum at 1 V/m.
 - **snapshot**()
   - Return independent copies of the electric and magnetic fields.
 
@@ -54935,7 +54935,7 @@ Two-dimensional TE Yee-grid solver with split-field Berenger PML.
 - **step**(n_steps)
   - Advance the TE simulation by ``n_steps`` timesteps.
 - **field_energy**()
-  - Return total squared electromagnetic field energy.
+  - Return the energy of all fields in units of half a cell of vacuum at 1 V/m.
 - **field_at_point**(x, y)
   - Return the electric field at one in-bounds grid point.
 - **cross_section**(x)

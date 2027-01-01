@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Photonic FDTD solvers
@@ -19,12 +19,31 @@ import numpy.typing as npt
 from ._photonic_types import _require_finite, _require_non_negative, _require_positive
 
 
+_EPS0 = 8.854e-12
+_MU0 = 4.0 * math.pi * 1e-7
+_IMPEDANCE_SQUARED = _MU0 / _EPS0
+# Attenuation of the field on the way through a one-dimensional boundary and back.
+_ABSORPTION_NEPER = 7.0
+
+
 def _require_count(value: int, name: str, minimum: int = 0) -> None:
     """Reject a Boolean, non-integer, or undersized count."""
     if isinstance(value, bool) or not isinstance(value, int):
         raise TypeError(f"{name} must be an integer")
     if value < minimum:
         raise ValueError(f"{name} must be >= {minimum}, got {value}")
+
+
+def _boundary_depth(
+    cells: int, layers: int
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+    """Return how deep each electric and magnetic sample lies in a boundary, from 0 to 1."""
+    places = np.arange(cells, dtype=np.float64)
+    electric, magnetic = (
+        np.maximum(0.0, layers - np.minimum(at, cells - 1 - at)) / layers
+        for at in (places, places + 0.5)
+    )
+    return electric, magnetic
 
 
 class FDTDSolver:
@@ -50,9 +69,11 @@ class FDTDSolver:
             raise ValueError("boundary_cells cannot exceed grid_size")
         _require_positive(dx_um, "dx_um")
         _require_positive(dt_factor, "dt_factor")
-        if dt_factor > 1.0:
-            raise ValueError("dt_factor must not exceed the one-dimensional CFL limit of 1")
         _require_positive(refractive_index, "refractive_index")
+        if dt_factor > min(1.0, refractive_index):
+            raise ValueError(
+                "dt_factor must not exceed the one-dimensional CFL limit of 1, nor refractive_index"
+            )
 
         self.grid_size = grid_size
         self.dx = dx_um * 1e-6
@@ -65,11 +86,12 @@ class FDTDSolver:
         self._loss_per_metre = 0.0
 
         self.boundary_cells = boundary_cells
-        self._abc_taper: npt.NDArray[np.float64] = np.ones(grid_size, dtype=np.float64)
-        for i in range(boundary_cells):
-            strength = 1.0 - 0.8 * ((boundary_cells - i) / boundary_cells) ** 2
-            self._abc_taper[i] = strength
-            self._abc_taper[max(0, grid_size - 1 - i)] = strength
+        # Both fields lose the same share at each place, which matches the impedance.
+        depth = _boundary_depth(grid_size, boundary_cells)
+        cells_per_step = self.v * self.dt / self.dx
+        rate = 2.0 * _ABSORPTION_NEPER * cells_per_step / boundary_cells
+        self._abc_taper: npt.NDArray[np.float64] = np.exp(-rate * depth[0] ** 3)
+        self._abc_taper_h: npt.NDArray[np.float64] = np.exp(-rate * depth[1] ** 3)
 
     def set_loss(self, loss_db_per_cm: float) -> None:
         """Set non-negative propagation loss in decibels per centimetre."""
@@ -91,36 +113,33 @@ class FDTDSolver:
         _require_non_negative(amplitude, "amplitude")
         _require_finite(phase, "phase")
 
-        freq = self.c0 / (wavelength_nm * 1e-9)
         sigma = 20
-        for i in range(max(0, position - 3 * sigma), min(self.grid_size, position + 3 * sigma)):
-            r = (i - position) / sigma
-            envelope = amplitude * math.exp(-0.5 * r * r)
-            self.ez[i] = envelope * math.cos(2 * math.pi * freq * 0 + phase)
+        cells = np.arange(
+            max(0, position - 3 * sigma), min(self.grid_size, position + 3 * sigma + 1)
+        )
+        offset = cells - position
+        wavenumber = 2.0 * math.pi * self.n * self.dx / (wavelength_nm * 1e-9)
+        envelope = amplitude * np.exp(-0.5 * (offset / sigma) ** 2)
+        self.ez[cells] += envelope * np.cos(wavenumber * offset + phase)
 
     def step(self, n_steps: int = 1) -> None:
         """Advance the simulation by ``n_steps`` timesteps."""
         _require_count(n_steps, "n_steps")
-        coeff_e = self.dt / (self.dx * self.n**2 * 8.854e-12)
-        coeff_h = self.dt / (self.dx * 4 * math.pi * 1e-7)
+        coeff_e = self.dt / (self.dx * self.n**2 * _EPS0)
+        coeff_h = self.dt / (self.dx * _MU0)
 
-        if self._loss_per_metre > 0:
-            alpha = self._loss_per_metre * np.log(10) / 20.0
-            loss_factor = math.exp(-alpha * self.dx)
-        else:
-            loss_factor = 1.0
+        # The way of the wave in one timestep, in metres, decides its loss.
+        loss_factor = 10.0 ** (-self._loss_per_metre * self.v * self.dt / 20.0)
 
         for _ in range(n_steps):
             self.hy[:-1] += coeff_h * (self.ez[1:] - self.ez[:-1])
             self.ez[1:] += coeff_e * (self.hy[1:] - self.hy[:-1])
-            if loss_factor < 1.0:
-                self.ez *= loss_factor
-            self.ez *= self._abc_taper
-            self.hy *= self._abc_taper
+            self.ez *= loss_factor * self._abc_taper
+            self.hy *= loss_factor * self._abc_taper_h
 
     def field_energy(self) -> float:
-        """Return total squared electromagnetic field energy."""
-        return float(np.sum(self.ez**2) + np.sum(self.hy**2))
+        """Return the energy of both fields in units of half a cell of vacuum at 1 V/m."""
+        return float(np.sum((self.n * self.ez) ** 2) + _IMPEDANCE_SQUARED * np.sum(self.hy**2))
 
     def snapshot(self) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
         """Return independent copies of the electric and magnetic fields."""
@@ -171,14 +190,15 @@ class FDTD2DSolver:
 
     def _build_pml(self) -> None:
         """Construct Berenger PML electric-conductivity profiles."""
-        p = self.pml_layers
-        sigma_max = 5.0 / (120.0 * math.pi * self.dx)
-        for i in range(p):
-            sx = sigma_max * ((p - i) / p) ** 3
-            self.sigma_x[i, :] = sx
-            self.sigma_x[self.nx - 1 - i, :] = sx
-            self.sigma_y[:, i] = sx
-            self.sigma_y[:, self.ny - 1 - i] = sx
+        x_depth = _boundary_depth(self.nx, self.pml_layers)
+        y_depth = _boundary_depth(self.ny, self.pml_layers)
+        x_max = 5.0 / (120.0 * math.pi * self.dx)
+        y_max = 5.0 / (120.0 * math.pi * self.dy)
+        self.sigma_x[:] = x_max * x_depth[0][:, None] ** 3
+        self.sigma_y[:] = y_max * y_depth[0][None, :] ** 3
+        # The magnetic fields lie half a cell further on.
+        self._sigma_x_h = x_max * x_depth[1][:, None] ** 3
+        self._sigma_y_h = y_max * y_depth[1][None, :] ** 3
 
     def set_waveguide(
         self,
@@ -226,13 +246,18 @@ class FDTD2DSolver:
         if not (0 <= x < self.nx) or not (0 <= y < self.ny):
             raise ValueError(f"Source injection ({x}, {y}) out of bounds [{self.nx}, {self.ny}]")
 
-        freq = self.c0 / (wavelength_nm * 1e-9)
-        for ix in range(max(0, x - 3 * sigma_cells), min(self.nx, x + 3 * sigma_cells)):
-            for iy in range(max(0, y - 3 * sigma_cells), min(self.ny, y + 3 * sigma_cells)):
-                dx_r = (ix - x) / sigma_cells
-                dy_r = (iy - y) / sigma_cells
-                envelope = amplitude * math.exp(-0.5 * (dx_r**2 + dy_r**2))
-                self.ez[ix, iy] = envelope * math.cos(2 * math.pi * freq * 0)
+        reach = 3 * sigma_cells
+        rows = np.arange(max(0, x - reach), min(self.nx, x + reach + 1))
+        columns = np.arange(max(0, y - reach), min(self.ny, y + reach + 1))
+        wavenumber = 2.0 * math.pi * self.n_map[x, y] * self.dx / (wavelength_nm * 1e-9)
+        along = np.exp(-0.5 * ((rows - x) / sigma_cells) ** 2) * np.cos(wavenumber * (rows - x))
+        across = np.exp(-0.5 * ((columns - y) / sigma_cells) ** 2)
+        source = amplitude * np.outer(along, across)
+        # Both parts of the split field carry half of it, or the next step would drop it.
+        place = np.ix_(rows, columns)
+        self.ezx[place] += 0.5 * source
+        self.ezy[place] += 0.5 * source
+        self.ez[place] += source
 
     def step(self, n_steps: int = 1) -> None:
         """Advance the TE simulation by ``n_steps`` timesteps."""
@@ -240,20 +265,20 @@ class FDTD2DSolver:
         if not np.all(np.isfinite(self.n_map)) or np.any(self.n_map <= 0):
             raise ValueError("Refractive index must be finite and > 0 in all cells.")
 
-        eps0 = 8.854e-12
-        mu0 = 4 * math.pi * 1e-7
-        eps_map = eps0 * self.n_map**2
-        cx_a = (eps_map - self.sigma_x * self.dt / 2.0) / (eps_map + self.sigma_x * self.dt / 2.0)
-        cx_b = self.dt / ((eps_map + self.sigma_x * self.dt / 2.0) * self.dx)
-        cy_a = (eps_map - self.sigma_y * self.dt / 2.0) / (eps_map + self.sigma_y * self.dt / 2.0)
-        cy_b = self.dt / ((eps_map + self.sigma_y * self.dt / 2.0) * self.dy)
-
-        smag_y = self.sigma_y * (mu0 / eps0)
-        smag_x = self.sigma_x * (mu0 / eps0)
-        chx_a = (mu0 - smag_y * self.dt / 2.0) / (mu0 + smag_y * self.dt / 2.0)
-        chx_b = self.dt / ((mu0 + smag_y * self.dt / 2.0) * self.dy)
-        chy_a = (mu0 - smag_x * self.dt / 2.0) / (mu0 + smag_x * self.dt / 2.0)
-        chy_b = self.dt / ((mu0 + smag_x * self.dt / 2.0) * self.dx)
+        # A rate of decay that is the same in every material keeps the layers matched.
+        half = self.dt / (2.0 * _EPS0)
+        loss_x, loss_y = self.sigma_x * half, self.sigma_y * half
+        loss_x_h, loss_y_h = self._sigma_x_h * half, self._sigma_y_h * half
+        per_eps = self.dt / (_EPS0 * self.n_map**2)
+        cx_a = (1.0 - loss_x) / (1.0 + loss_x)
+        cx_b = per_eps / ((1.0 + loss_x) * self.dx)
+        cy_a = (1.0 - loss_y) / (1.0 + loss_y)
+        cy_b = per_eps / ((1.0 + loss_y) * self.dy)
+        shape = (self.nx, self.ny)
+        chx_a = np.broadcast_to((1.0 - loss_y_h) / (1.0 + loss_y_h), shape)
+        chx_b = np.broadcast_to(self.dt / (_MU0 * (1.0 + loss_y_h) * self.dy), shape)
+        chy_a = np.broadcast_to((1.0 - loss_x_h) / (1.0 + loss_x_h), shape)
+        chy_b = np.broadcast_to(self.dt / (_MU0 * (1.0 + loss_x_h) * self.dx), shape)
 
         for _ in range(n_steps):
             self.hx[:, :-1] = chx_a[:, :-1] * self.hx[:, :-1] - chx_b[:, :-1] * (
@@ -271,8 +296,9 @@ class FDTD2DSolver:
             self.ez = self.ezx + self.ezy
 
     def field_energy(self) -> float:
-        """Return total squared electromagnetic field energy."""
-        return float(np.sum(self.ez**2) + np.sum(self.hx**2) + np.sum(self.hy**2))
+        """Return the energy of all fields in units of half a cell of vacuum at 1 V/m."""
+        electric = np.sum((self.n_map * self.ez) ** 2)
+        return float(electric + _IMPEDANCE_SQUARED * (np.sum(self.hx**2) + np.sum(self.hy**2)))
 
     def field_at_point(self, x: int, y: int) -> float:
         """Return the electric field at one in-bounds grid point."""

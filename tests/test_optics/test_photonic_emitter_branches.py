@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Branch tests for photonic emitter helpers
@@ -23,6 +23,7 @@ from sc_neurocore.optics.photonic_emitter import (
     CompilationResult,
     CrosstalkModel,
     FDTD2DSolver,
+    FDTDSolver,
     OpticalModulation,
     PhotonicCompiler,
     PhotonicTarget,
@@ -83,7 +84,23 @@ def test_photonic_compiler_microring_netlist_and_fdtd() -> None:
     assert isinstance(result, CompilationResult)
     assert "MICRORING ring_0" in result.netlist
     assert result.num_modulators >= 1
-    assert result.fdtd_energy >= 0.0
+    assert result.fdtd_energy > 0.0
+
+
+def test_the_simulated_pulse_carries_the_mean_power() -> None:
+    """The energy is the one of a pulse whose square is the power after the insertion loss."""
+    target = PhotonicTarget.silicon_photonics()
+    bits = np.array([1, 0, 1, 1], dtype=np.uint8)
+    solver = FDTDSolver(grid_size=500)
+    solver.inject_pulse(250, target.wavelength_nm)
+    energies = [
+        PhotonicCompiler(target).compile_bitstream(stream, run_fdtd=True, fdtd_steps=steps)
+        for stream, steps in ((bits, 0), (bits, 300), (np.ones(4, dtype=np.uint8), 0))
+    ]
+    expected = solver.field_energy() * 0.75 * 10 ** (-target.insertion_loss_db / 10)
+    assert energies[0].fdtd_energy == pytest.approx(expected)
+    assert energies[1].fdtd_energy == pytest.approx(expected, rel=1e-3)
+    assert energies[2].fdtd_energy == pytest.approx(expected / 0.75)
 
 
 def test_coupled_waveguide_analyzer_paths() -> None:

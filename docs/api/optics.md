@@ -154,19 +154,28 @@ E_z^{n}[i]
 \end{aligned}
 $$
 
+``inject_pulse`` adds a Gaussian envelope of 20 cells standard deviation with a
+carrier of the given wavelength in the medium, $\lambda / n$. Without a magnetic
+field of its own the pulse leaves in both directions, each half with half of the
+amplitude. ``set_loss`` takes the given decibels per centimetre off both fields
+along the way $c_0 \Delta t / n$ that the wave goes in one step.
+
 SC-NeuroCore's 1D solver adds a **multiplicative absorbing boundary**
-at each end — a quadratic-ramp taper $s_i = 1 - 0.8\,((N-i)/N)^2$ over
-the outermost $N$ cells:
+over the outermost $N$ cells at each end:
 
 $$
-E_z[i] \leftarrow s_i\, E_z[i], \qquad H_y[i] \leftarrow s_i\, H_y[i],
-\qquad 0 \le i < N \text{ or } N_x - N \le i < N_x.
+E_z[i] \leftarrow s(i)\, E_z[i], \qquad
+H_y[i+\tfrac{1}{2}] \leftarrow s(i+\tfrac{1}{2})\, H_y[i+\tfrac{1}{2}],
+\qquad s(x) = \exp\!\big(-r\,d(x)^3\big),
 $$
 
-This is **not** a split-field Berenger PML. 1D has no transverse
-dimension into which energy could scatter, so the σ-matched split
-formulation is neither required nor implemented. Reflection is
-< −30 dB for wavelengths much smaller than the boundary depth.
+where $d$ grows from 0 to 1 towards the end of the grid and $r$ is chosen so
+that a wave loses a factor $e^{7}$ on its way to the end and back. Both fields
+lose the same share, which keeps the impedance, so nothing but the coarseness
+of the grid reflects. This is **not** a split-field Berenger PML; 1D has no
+transverse dimension that would need the split. With the default grid in
+silicon, between 850 nm and 1550 nm, the returning amplitude measured at most
+−50 dB of the arriving one; the tests hold it below −45 dB.
 
 ### 1.5 FDTD: 2D split-field Berenger PML
 
@@ -181,8 +190,10 @@ $$
 \sigma^*_y = \sigma_y \cdot \frac{\mu_0}{\varepsilon_0}.
 $$
 
-The matched-impedance condition guarantees that the wave enters the
-PML without reflection. The split-field updates, using
+The matched-impedance condition lets the wave enter the PML without
+reflection. In a material of index $n$ the solver uses $n^2\sigma$, so that the
+electric and the magnetic field go on decaying at the same rate. The
+split-field updates, using
 Taflove-Hagness discretisation:
 
 $$
@@ -200,18 +211,24 @@ $$
 with coefficient arrays
 
 $$
-c^a_x[i,j] = \frac{\varepsilon_{i,j} - \sigma_x[i,j]\,\Delta t/2}
-                   {\varepsilon_{i,j} + \sigma_x[i,j]\,\Delta t/2},
+c^a_x[i,j] = \frac{1 - \sigma_x[i,j]\,\Delta t/(2\varepsilon_0)}
+                   {1 + \sigma_x[i,j]\,\Delta t/(2\varepsilon_0)},
 \qquad
 c^b_x[i,j] = \frac{\Delta t}
-  {(\varepsilon_{i,j} + \sigma_x[i,j]\,\Delta t/2)\,\Delta x},
+  {\varepsilon_{i,j}\,(1 + \sigma_x[i,j]\,\Delta t/(2\varepsilon_0))\,\Delta x},
 $$
 
 and analogously for $c^a_y, c^b_y$. The conductivity profile inside
 the PML uses a cubic ramp,
 $\sigma(i) = \sigma_\text{max}\,((P-i)/P)^3$, over $P$ PML layers.
-$\sigma_\text{max} = 5 / (120\pi\,\Delta x)$ is the standard
-Taflove-Hagness recommendation for < −60 dB reflection.
+$\sigma_\text{max} = 5 / (120\pi\,\Delta x)$, with $\Delta y$ for the layers along
+$y$; the magnetic profile is taken half a cell further on. With ten layers the
+energy that came back into the grid measured less than $10^{-6}$ of the energy
+sent, in vacuum, in silicon and with cells of 10 nm by 30 nm.
+
+``inject_source`` adds a Gaussian spot with a carrier along $x$ whose wavelength
+is the one in the material at its centre. Each part of the split field takes
+half of it.
 
 ### 1.6 CFL stability
 
@@ -223,8 +240,12 @@ $$
 $$
 
 The 1D solver uses $\Delta t = \mathrm{CFL}\cdot\Delta x / c_0$ — same
-condition collapsed to 1D. Both are verified by the
-``test_step_preserves_finiteness_under_cfl`` test group.
+condition collapsed to 1D.
+
+``field_energy()`` of both solvers returns
+$\sum n^2 E_z^2 + \tfrac{\mu_0}{\varepsilon_0} \sum H^2$, the energy of both
+fields in units of $\tfrac{1}{2}\varepsilon_0$ times one cell. It stays the same
+until a wave reaches a boundary or loses energy on its way.
 
 ---
 
@@ -376,14 +397,14 @@ the repo):
 
 ```text
 Target         : SiPh-Generic
-Modulators     : 67
-Power mean_mW  : 0.3333
-Phase coverage : 3.14 rad
-FDTD energy    : 1.46e-02
+Modulators     : 1
+Power mean_mW  : 0.2786
+Phase coverage : 0.00 rad
+FDTD energy    : 5.9875e+01
 worst iso_dB   : 10.52
 crosstalk_safe : False
-FDTD2D energy  : 1.38e-02
-GDSII written  : demo.gds (67 MZI × 80.0 um pitch)
+FDTD2D energy  : 4.8416e+02
+GDSII written  : demo.gds (1 MZI × 80.0 um pitch)
 ```
 
 ``crosstalk_safe = False`` is *correct*: at a 180 nm gap and 15 um
@@ -461,8 +482,9 @@ class PhotonicCompiler:
     def generate_microring_verilog(self, bit_width: int = 16) -> str: ...
 ```
 
-``run_fdtd=True`` co-simulates an FDTD run and fills
-``CompilationResult.fdtd_energy``; otherwise that field is zero.
+``run_fdtd=True`` sends one pulse of the mean optical power through 500 cells of
+silicon and fills ``CompilationResult.fdtd_energy`` with the energy that is left
+in the grid after ``fdtd_steps``; otherwise that field is zero.
 
 ```pyi
 # sc_neurocore.optics._photonic_compiler
@@ -785,7 +807,9 @@ handled a bank of 100 guides with a 200 nm gap and 10 µm coupling length in
 4.86 µs per call with Rust and 18.74 µs with Python, averaged over 1,000
 calls. For 5,000 explicitly supplied pairs, the best of five runs took
 8.48 ms with Rust and 14.08 ms with Python. The separate 200 × 100 cell
-field simulation took 563.8 ms for 500 steps. The measurements are in
+field simulation took 563.8 ms for 500 steps. It ran with the solver of that
+time, whose source vanished in the first step, so its ``field_energy`` is not
+the one of today's solver. The measurements are in
 ``benchmarks/results/bench_optics.json``. The benchmark uses the ``backend`` field
 returned by each analysis. With an older wheel or no engine it reports only
 the Python timings and field simulation. It omits the comparison ratios.
@@ -825,9 +849,8 @@ the Python timings and field simulation. It omits the comparison ratios.
 
 ## 9. Limitations
 
-- **1D absorbing boundary is not a PML.** See §1.4; for higher-order
-  rejection use the 2D solver (which *does* have Berenger PML) and
-  take a 1D slice.
+- **1D absorbing boundary is not a PML.** See §1.4; the 2D solver, which
+  *does* have Berenger PML, returns less.
 - **``CompilationResult.to_gdsii`` requires gdsfactory.** On minimal
   installs the function raises ``ImportError`` with a clear pointer to
   ``pip install sc-neurocore[optics]``. The optional-extra CI job installs and
