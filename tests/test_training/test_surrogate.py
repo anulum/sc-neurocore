@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Surrogate gradients against the functions they come from
@@ -138,6 +138,8 @@ def test_the_operator_describes_its_result_without_data(case: Case) -> None:
         assert (spikes.device.type, tuple(spikes.shape), spikes.dtype) == ("meta", (3, 5), result)
 
 
+# The compile check of PyTorch 2.16 reads .grad of its own copy, which warns, and hides the message.
+@pytest.mark.filterwarnings("ignore:The .grad attribute of a Tensor that is not a leaf:UserWarning")
 @every_case
 def test_the_operator_is_registered_as_pytorch_demands(case: Case) -> None:
     """The checks of PyTorch for schema, gradient, fake tensors and compilation pass."""
