@@ -51,7 +51,8 @@ Python-generated exception text is not included in HTTP responses.
 
 ### 2.1 `load_nmnist`
 
-```python
+```pyi
+# sc_neurocore.datasets.loaders
 def load_nmnist(
     root: str | Path = "data/nmnist",
     train: bool = True,
@@ -60,7 +61,7 @@ def load_nmnist(
     synthetic: bool = False,
     n_samples: int = 100,
     seed: int = 42,
-) -> tuple[list[np.ndarray], np.ndarray]:
+) -> tuple[list[np.ndarray], np.ndarray]: ...
 ```
 
 Loads the **N-MNIST** dataset:
@@ -503,13 +504,14 @@ also holds is what `group_overlap` reports for the files on disk.
 
 ### 3.1 `poisson_encode`
 
-```python
+```pyi
+# sc_neurocore.datasets.encoding
 def poisson_encode(
     rates: npt.ArrayLike,
     T: int,
     dt_ms: float = 1.0,
     seed: int | None = None,
-) -> np.ndarray:  # shape (T, N), bool
+) -> np.ndarray: ...
 ```
 
 Returns a `(T, N)` boolean spike train: each cell is
@@ -521,13 +523,14 @@ same way.
 
 ### 3.2 `latency_encode` — first-spike time
 
-```python
+```pyi
+# sc_neurocore.datasets.encoding
 def latency_encode(
     values: npt.ArrayLike,
     T: int,
     tau: float = 5.0,
     strict: bool = True,
-) -> np.ndarray:  # shape (T, N), bool
+) -> np.ndarray: ...
 ```
 
 Each value `v ∈ [0, 1]` produces exactly one spike at timestep

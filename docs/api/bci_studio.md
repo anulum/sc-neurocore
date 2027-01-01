@@ -35,6 +35,8 @@ The primitive layer is the deterministic, auditable closed-loop path for
 research/HIL work:
 
 ```python
+import numpy as np
+
 from sc_neurocore.bci_studio.bci_primitives import (
     BCIClosedLoopPrimitive,
     BCIFrame,
@@ -49,6 +51,7 @@ primitive = BCIClosedLoopPrimitive(
         command_threshold_hz=75.0,
     )
 )
+window = np.random.default_rng(0).normal(size=(300, 256))  # 10 ms of 256 channels
 result = primitive.process_frame(BCIFrame(samples=window, reward=0.0, timestamp_us=1000))
 packet = result.feedback_packet
 trace = result.trace.as_dict()

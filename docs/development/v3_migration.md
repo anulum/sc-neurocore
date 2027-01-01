@@ -1,5 +1,5 @@
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- ORCID: https://orcid.org/0009-0009-3560-0851 -->
 <!-- License: GNU AFFERO GENERAL PUBLIC LICENSE v3 -->
@@ -323,10 +323,14 @@ out = layer.forward_prepacked_numpy(packed)
 Control rayon's parallel thread count:
 
 ```python
-v3.set_num_threads(4)  # Use 4 threads for all parallel ops
+try:
+    v3.set_num_threads(4)  # Use 4 threads for all parallel ops
+except ValueError as error:
+    print(error)
 ```
 
-Must be called before any parallel operation. Pass 0 for automatic
+Must be called before any parallel operation: later, as below the examples above, it raises
+`ValueError` and the number stays. Pass 0 for automatic
 (number of CPU cores).
 
 ## SIMD Pack Dispatch and Parallel LIF Batch (February 2026)

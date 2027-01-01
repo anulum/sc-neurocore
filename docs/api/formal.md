@@ -328,19 +328,17 @@ time.
 
 ### 6.1 `FormalProofEngine`
 
-```python
+```pyi
+# sc_neurocore.formal.lean_bridge
 class FormalProofEngine:
-    _lean_bin: str | None     # shutil.which("lean") result
-    proof_file: Path          # <package>/proofs/safety_bounds.lean
-
-    def __init__(self) -> None
-    def is_available(self) -> bool
-    def list_axioms(self) -> list[str]
-    def list_theorems(self) -> list[str]
-    def axiom_inventory_matches(self) -> bool
-    def theorem_inventory_matches(self) -> bool
-    def proof_inventory_matches(self) -> bool
-    def check_proofs(self, timeout: float = 300.0) -> bool
+    def __init__(self) -> None: ...
+    def is_available(self) -> bool: ...
+    def list_axioms(self) -> list[str]: ...
+    def list_theorems(self) -> list[str]: ...
+    def axiom_inventory_matches(self) -> bool: ...
+    def theorem_inventory_matches(self) -> bool: ...
+    def proof_inventory_matches(self) -> bool: ...
+    def check_proofs(self, timeout: float = 300.0) -> bool: ...
 ```
 
 | Method                    | Semantic                                                                          |

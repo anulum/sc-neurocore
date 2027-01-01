@@ -60,7 +60,8 @@ laptop, which is negligible compared to the native call it precedes
 
 ### 2.1 `require_c_contiguous`
 
-```python
+```pyi
+# sc_neurocore._native.array_guards
 def require_c_contiguous(
     arr: Any,
     name: str,
@@ -187,12 +188,16 @@ non-negotiable for a production FFI boundary.
 ### 4.1 Strided view from `arr[::2]`
 
 ```python
->>> base = np.arange(20, dtype=np.uint8)
->>> view = base[::2]                    # stride = 2, not contiguous
->>> require_c_contiguous(view, "stream", np.uint8)
-Traceback (most recent call last):
-  ...
-ValueError: stream must be C-contiguous; pass np.ascontiguousarray(x)
+base = np.arange(20, dtype=np.uint8)
+view = base[::2]                    # stride = 2, not contiguous
+try:
+    require_c_contiguous(view, "stream", np.uint8)
+except ValueError as error:
+    print(error)
+```
+
+```text
+stream must be C-contiguous; pass np.ascontiguousarray(x)
 ```
 
 **How to fix** — make the copy explicit at the call site:
@@ -204,10 +209,16 @@ safe = require_c_contiguous(np.ascontiguousarray(view), "stream", np.uint8)
 ### 4.2 Transposed 2-D matrix
 
 ```python
->>> base = np.zeros((4, 8), dtype=np.float32)
->>> t = base.T                          # F-contiguous, not C-contiguous
->>> require_c_contiguous(t, "weights", np.float32)
-ValueError: weights must be C-contiguous; pass np.ascontiguousarray(x)
+base = np.zeros((4, 8), dtype=np.float32)
+t = base.T                          # F-contiguous, not C-contiguous
+try:
+    require_c_contiguous(t, "weights", np.float32)
+except ValueError as error:
+    print(error)
+```
+
+```text
+weights must be C-contiguous; pass np.ascontiguousarray(x)
 ```
 
 For a 2-D matrix a transposed view is F-contiguous, which is different
@@ -226,8 +237,14 @@ class StridedProducer:
     def __array__(self, dtype=None, copy=None):
         return np.arange(20, dtype=np.uint8)[::2]
 
-require_c_contiguous(StridedProducer(), "producer")
-# → ValueError: producer must be C-contiguous; ...
+try:
+    require_c_contiguous(StridedProducer(), "producer")
+except ValueError as error:
+    print(error)
+```
+
+```text
+producer must be C-contiguous; pass np.ascontiguousarray(x)
 ```
 
 This branch is covered by
@@ -239,13 +256,18 @@ dead code, it's reachable via the `__array__` protocol.
 ### 4.4 Misaligned float view
 
 ```python
->>> raw = np.zeros(17, dtype=np.uint8)
->>> unaligned = np.ndarray(shape=(4,), dtype=np.float32,
-...                        buffer=raw.data, offset=1)
->>> unaligned.flags["ALIGNED"]
+raw = np.zeros(17, dtype=np.uint8)
+unaligned = np.ndarray(shape=(4,), dtype=np.float32, buffer=raw.data, offset=1)
+print(unaligned.flags["ALIGNED"])
+try:
+    require_c_contiguous(unaligned, "weights")
+except ValueError as error:
+    print(error)
+```
+
+```text
 False
->>> require_c_contiguous(unaligned, "weights")
-ValueError: weights is not aligned
+weights is not aligned
 ```
 
 On x86 this array would read through a fixup trap and produce
@@ -256,9 +278,12 @@ target-specific behaviour.
 ### 4.5 Python list with matching dtype — zero error, one copy
 
 ```python
->>> safe = require_c_contiguous([1, 2, 3, 4], "s", np.uint8)
->>> type(safe), safe.dtype, safe.flags["C_CONTIGUOUS"]
-(<class 'numpy.ndarray'>, dtype('uint8'), True)
+safe = require_c_contiguous([1, 2, 3, 4], "s", np.uint8)
+print(type(safe).__name__, safe.dtype, safe.flags["C_CONTIGUOUS"])
+```
+
+```text
+ndarray uint8 True
 ```
 
 The list is converted via `np.asarray(arr, dtype=np.uint8)`. The

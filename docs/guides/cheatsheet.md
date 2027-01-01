@@ -7,6 +7,8 @@ One-liner reference for the most common SC-NeuroCore operations.
 ## Bitstream Encoding
 
 ```python
+import numpy as np
+
 from sc_neurocore import BitstreamEncoder, bitstream_to_probability
 
 enc = BitstreamEncoder(x_min=0.0, x_max=1.0, length=1024, seed=42)
@@ -24,13 +26,13 @@ bits = generate_sobol_bitstream(0.5, 1024)      # Sobol (O(1/L), tighter)
 from sc_neurocore import BitstreamSynapse, BitstreamDotProduct
 
 syn = BitstreamSynapse(w_min=0.0, w_max=1.0, w=0.8, length=1024, seed=42)
-out = syn.apply(input_bits)                     # AND gate multiplication
+out = syn.apply(bits)                           # AND gate multiplication
 
-dp = BitstreamDotProduct([syn1, syn2, syn3])
-_, current = dp.apply(pre_matrix)               # dot product via popcount
+dp = BitstreamDotProduct([syn, syn, syn])
+_, current = dp.apply(np.stack([bits] * 3))     # dot product via popcount
 
 from sc_neurocore.utils.bitstreams import sc_divide
-z = sc_divide(numerator_bits, denominator_bits) # CORDIV division
+z = sc_divide(out, bits)                        # CORDIV division, about 0.8
 ```
 
 ## Neurons
@@ -39,7 +41,7 @@ z = sc_divide(numerator_bits, denominator_bits) # CORDIV division
 from sc_neurocore import StochasticLIFNeuron
 
 neuron = StochasticLIFNeuron(v_threshold=1.0, tau_mem=20.0, dt=1.0)
-spike = neuron.step(input_current)              # → 0 or 1
+spike = neuron.step(1.5)                        # → 0 or 1
 
 from sc_neurocore.neurons.equation_builder import from_equations
 neuron = from_equations("dv/dt = -(v-E_L)/tau + I/C",
@@ -98,12 +100,18 @@ neuron, verilog = equation_to_fpga(
 ## Surrogate Gradient Training (PyTorch)
 
 ```python
-from sc_neurocore.training import LIFCell, train_epoch, evaluate, auto_device
+import torch
+from torch.utils.data import DataLoader, TensorDataset
 
-model = SpikingNet(...)
+from sc_neurocore.training import SpikingNet, auto_device, evaluate, train_epoch
+
+data = TensorDataset(torch.rand(64, 16), torch.randint(0, 4, (64,)))
+loader = DataLoader(data, batch_size=16)
 device = auto_device()
-loss, acc = train_epoch(model, train_loader, optimizer, n_timesteps=25, device=device)
-loss, acc = evaluate(model, test_loader, n_timesteps=25, device=device)
+model = SpikingNet(n_input=16, n_hidden=32, n_output=4).to(device)
+optimizer = torch.optim.Adam(model.parameters())
+loss, acc = train_epoch(model, loader, optimizer, n_timesteps=25, device=device)
+loss, acc = evaluate(model, loader, n_timesteps=25, device=device)
 ```
 
 ## Analysis
@@ -114,10 +122,11 @@ from sc_neurocore.analysis.spike_stats.variability import cv_isi, fano_factor
 from sc_neurocore.analysis.spike_stats.correlation import cross_correlation
 from sc_neurocore.analysis.spike_stats.distance import van_rossum_distance
 
-rate = firing_rate(binary_train, dt=0.001)      # Hz
-cv = cv_isi(binary_train, dt=0.001)             # coefficient of variation
+a, b = (np.random.default_rng(0).random((2, 1000)) < 0.05).astype(np.int8)  # 1 s each
+rate = firing_rate(a, dt=0.001)                 # Hz
+cv = cv_isi(a, dt=0.001)                        # coefficient of variation
 lags, ccg = cross_correlation(a, b, max_lag_ms=50.0)
-d = van_rossum_distance(train_a, train_b, tau_ms=10.0)
+d = van_rossum_distance(a, b, tau_ms=10.0)
 ```
 
 ## Domain Bridge
@@ -136,7 +145,7 @@ p = TensorStream(data=q, domain="quantum").to_prob()  # quantum → prob (Born r
 ```python
 from sc_neurocore.compiler.quantizer import quantize_weights, dequantize_weights
 
-w_q = quantize_weights(float_weights, fmt="Q8.8")
+w_q = quantize_weights(np.array([0.5, -0.3]), fmt="Q8.8")
 w_f = dequantize_weights(w_q, fmt="Q8.8")      # roundtrip error < 1/512
 ```
 
@@ -146,9 +155,9 @@ w_f = dequantize_weights(w_q, fmt="Q8.8")      # roundtrip error < 1/512
 from sc_neurocore.identity.substrate import IdentitySubstrate
 from sc_neurocore.identity.checkpoint import Checkpoint
 
-sub = IdentitySubstrate(n_cortical=500, n_inhibitory=200, n_memory=100)
+sub = IdentitySubstrate(n_cortical=100, n_inhibitory=40, n_memory=20)
 sub.inject_experience("reasoning trace text")
-sub.run(duration=1.0)
+sub.run(duration=0.05)
 Checkpoint.save(sub, "session.npz")
 restored = Checkpoint.load("session.npz")
 ```

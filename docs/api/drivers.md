@@ -25,7 +25,8 @@ Without a board, use the emulation modes.
 
 ## 2. `SC_NeuroCore_Driver`
 
-```python
+```pyi
+# sc_neurocore.drivers.sc_neurocore_driver
 class SC_NeuroCore_Driver:
     def __init__(
         self,
@@ -102,7 +103,8 @@ module prints this text and returns the driver, or `None` when there is no conne
 
 Constructor:
 
-```python
+```pyi
+# sc_neurocore.drivers.physical_twin
 class PhysicalTwinBridge:
     def __init__(
         self,
@@ -161,9 +163,10 @@ FPGA.
 
 ## 5. `RealityHardwareError`
 
-```python
+```pyi
+# sc_neurocore.drivers.sc_neurocore_driver
 class RealityHardwareError(ImportError):
-    """Raised when physical hardware is required but missing."""
+    ...
 ```
 
 Subclass of `ImportError`, raised by `_connect_to_fpga` when:

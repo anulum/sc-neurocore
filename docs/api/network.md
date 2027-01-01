@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Networks of neurons -->
@@ -92,8 +92,15 @@ and backends); each is documented separately.
 
 ### 3.1 Constructor
 
-```python
-Network(*objects, seed: int = 42, fim_lambda: float = 0.0)
+```pyi
+# sc_neurocore.network.network
+class Network:
+    def __init__(
+        self,
+        *objects: Any,
+        seed: int = 42,
+        fim_lambda: float = 0.0,
+    ) -> None: ...
 ```
 
 Accepts any number of `Population`, `Projection`, monitor or stimulus objects
@@ -119,14 +126,17 @@ of the oscillators did not hold
 
 ### 3.2 `run`
 
-```python
-def run(
-    duration: float,
-    dt: float = 0.001,
-    progress: bool = False,
-    backend: str = "auto",
-    spike_gating: bool = False,
-) -> None
+```pyi
+# sc_neurocore.network.network
+class Network:
+    def run(
+        self,
+        duration: float,
+        dt: float = 0.001,
+        progress: bool = False,
+        backend: str = "auto",
+        spike_gating: bool = False,
+    ) -> None: ...
 ```
 
 - `duration` is in seconds; `dt` is the timestep in seconds. `n_steps` is
@@ -240,11 +250,17 @@ naming the feature before the first step.
 
 ## 4. `Population` — vectorised neurons
 
-```python
-Population(model: type | str, n: int,
-           params: dict | None = None,
-           label: str | None = None,
-           substeps: int = 1)
+```pyi
+# sc_neurocore.network.population
+class Population:
+    def __init__(
+        self,
+        model: type[Any] | str,
+        n: int,
+        params: dict[str, Any] | None = None,
+        label: str | None = None,
+        substeps: int = 1,
+    ) -> None: ...
 ```
 
 `model` may be a class or a string name resolved through
@@ -294,19 +310,22 @@ heuristic, which froze leaks and countdowns, is gone.
 
 ## 5. `Projection` — CSR connectivity + delays + STDP
 
-```python
-Projection(
-    source: Population,
-    target: Population,
-    weight: float,
-    probability: float = 1.0,
-    delay: float | np.ndarray = 0.0,
-    topology: str | tuple[np.ndarray, np.ndarray, np.ndarray] = "random",
-    plasticity: str | None = None,
-    seed: int = 42,
-    weight_threshold: float = 0.0,
-    symmetric: bool = False,
-)
+```pyi
+# sc_neurocore.network.projection
+class Projection:
+    def __init__(
+        self,
+        source: Population,
+        target: Population,
+        weight: float,
+        probability: float = 1.0,
+        delay: float | np.ndarray = 0.0,
+        topology: str | tuple[np.ndarray, np.ndarray, np.ndarray] = "random",
+        plasticity: str | None = None,
+        seed: int = 42,
+        weight_threshold: float = 0.0,
+        symmetric: bool = False,
+    ) -> None: ...
 ```
 
 Stores connectivity in **CSR** (`indptr`, `indices`, `data`). Source spikes
@@ -587,6 +606,12 @@ monitors or plasticity; the dispatcher refuses them (§3.4).
 Measured via:
 
 ```python
+from sc_neurocore.network import Network, PoissonInput, Population, Projection, SpikeMonitor
+
+pop = Population("LapicqueNeuron", n=200)
+proj = Projection(pop, pop, weight=0.05, probability=0.2, seed=7)
+mon = SpikeMonitor(pop)
+stim = PoissonInput(n=200, rate_hz=500.0, weight=2.0, seed=11)
 net = Network(pop, proj, mon, stim, seed=1)
 net.run(duration=0.2, dt=0.001, backend="python")
 ```

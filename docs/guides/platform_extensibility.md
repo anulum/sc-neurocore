@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 
 # Platform Extensibility Guide
@@ -44,8 +44,21 @@ notes = "Description of chip."   # Optional: human-readable notes
 ### Loading Profiles
 
 ```python
+from pathlib import Path
+
 from sc_neurocore.compiler.intelligence import load_profiles_from_toml
 from sc_neurocore.compiler.platforms import get_profile
+
+Path("custom_profiles.toml").write_text(
+    '''[[profile]]
+name = "my_custom_chip"
+vendor = "MyCompany"
+data_width = 16
+fraction = 8
+overflow = "saturate"
+''',
+    encoding="utf-8",
+)
 
 # Load all profiles from TOML file
 loaded = load_profiles_from_toml("custom_profiles.toml")
@@ -61,9 +74,9 @@ print(f"Q{p.data_width - p.fraction}.{p.fraction} {p.overflow}")
 Load multiple TOML files for different labs or projects:
 
 ```python
-load_profiles_from_toml("lab_a_profiles.toml")
-load_profiles_from_toml("lab_b_profiles.toml")
-load_profiles_from_toml("vendor_sdk_profiles.toml")
+for name in ("lab_a_profiles.toml", "lab_b_profiles.toml", "vendor_sdk_profiles.toml"):
+    if Path(name).is_file():
+        load_profiles_from_toml(name)
 ```
 
 ### Example: University Lab Setup
@@ -167,7 +180,7 @@ register_platform_hook(_vendor_profiles)
 
 Users then simply:
 
-```python
+```text
 import vendor_sdk  # auto-registers profiles
 
 from sc_neurocore.compiler.intelligence import discover_platforms
@@ -186,10 +199,10 @@ from sc_neurocore.compiler.intelligence import (
     generate_compilation_report,
 )
 
-load_profiles_from_toml("project_profiles.toml")
+load_profiles_from_toml("custom_profiles.toml")
 
 # 2. Discover runtime hardware
-register_platform_hook(usb_scan_function)
+register_platform_hook(my_lab_discovery)
 discover_platforms()
 
 # 3. Estimate equation costs. The scenarios use generic assumptions even for a custom board.

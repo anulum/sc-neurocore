@@ -17,7 +17,16 @@ Import neuron models from NeuroML 2 XML files into SC-NeuroCore.
 ## Usage
 
 ```python
+from pathlib import Path
+
 from sc_neurocore.adapters.neuroml import import_neuroml, create_neuron
+
+Path("my_cells.nml").write_text(
+    '''<neuroml xmlns="http://www.neuroml.org/schema/neuroml2" id="cells">
+  <izhikevichCell id="regular" v0="-65mV" thresh="30mV" a="0.02" b="0.2" c="-65" d="8"/>
+</neuroml>''',
+    encoding="utf-8",
+)
 
 # Import all cells from a NeuroML file of point-cell definitions
 cells = import_neuroml("my_cells.nml")

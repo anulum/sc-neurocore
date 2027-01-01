@@ -58,6 +58,8 @@ The **theoretical analysis** of PING:
 ## 2. Public surface
 
 ```python
+from sc_neurocore.network.gamma_oscillation import PINGCircuit
+
 ping = PINGCircuit(n_excitatory=80, n_inhibitory=20, seed=42)
 spikes_e, spikes_i = ping.step(dt=0.1)      # dt in ms; two boolean arrays
 ```

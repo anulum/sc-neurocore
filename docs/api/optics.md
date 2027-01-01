@@ -326,6 +326,8 @@ file. None of the stages is mandatory: most users stop at
 ## 5. Usage example with output
 
 ```python
+from importlib.util import find_spec
+
 import numpy as np
 from sc_neurocore.optics.photonic_emitter import (
     PhotonicCompiler, PhotonicTarget, CrosstalkModel,
@@ -356,10 +358,11 @@ s.inject_source(x=50, y=50, wavelength_nm=1550.0, amplitude=1.0, sigma_cells=8)
 s.step(500)
 print(f"FDTD2D energy  : {s.field_energy():.4e}")
 
-# 4. Export to real GDSII.
-info = result.to_gdsii("demo.gds", mzi_length_um=12.5, pitch_um=80.0)
-print(f"GDSII written  : {info['filename']} "
-      f"({info['n_modulators']} MZI × {info['pitch_um']} um pitch)")
+# 4. Export to real GDSII (needs the optics extra).
+if find_spec("gdsfactory"):
+    info = result.to_gdsii("demo.gds", mzi_length_um=12.5, pitch_um=80.0)
+    print(f"GDSII written  : {info['filename']} "
+          f"({info['n_modulators']} MZI × {info['pitch_um']} um pitch)")
 ```
 
 Typical output (CPython 3.12, sc-neurocore-engine wheel built from
@@ -387,13 +390,19 @@ design needs more pitch. The demo exercises the whole stack in ~2 s.
 
 ### 6.1 `PhotonicBitstreamLayer`
 
-```python
+```pyi
+# sc_neurocore.optics.photonic_layer
+@dataclass
 class PhotonicBitstreamLayer:
     n_channels: int
     laser_power: float = 1.0
 
-    def simulate_interference(self, length: int) -> np.ndarray
-    def forward(self, input_probs: np.ndarray, length: int) -> np.ndarray
+    def simulate_interference(self, length: int) -> np.ndarray: ...
+    def forward(
+        self,
+        input_probs: np.ndarray,
+        length: int = 1024,
+    ) -> np.ndarray: ...
 ```
 
 ``forward(input_probs, length)`` returns a ``(n_channels, length)`` uint8
@@ -403,14 +412,28 @@ pure NumPy.
 
 ### 6.2 `BitstreamToOptical`
 
-```python
+```pyi
+# sc_neurocore.optics._photonic_conversion
 class BitstreamToOptical:
-    target: PhotonicTarget
-
-    def convert(self, bitstream: np.ndarray, pulse_duration_ps=10.0) -> list[OpticalPulse]
-    def to_phase_array(self, bitstream: np.ndarray) -> np.ndarray
-    def to_amplitude_array(self, bitstream: np.ndarray) -> np.ndarray
-    def optical_power_profile(self, bitstream, input_power_mw=1.0) -> np.ndarray
+    def __init__(self, target: PhotonicTarget): ...
+    def convert(
+        self,
+        bitstream: np.ndarray,
+        pulse_duration_ps: float = 10.0,
+    ) -> List[OpticalPulse]: ...
+    def to_phase_array(
+        self,
+        bitstream: np.ndarray,
+    ) -> np.ndarray: ...
+    def to_amplitude_array(
+        self,
+        bitstream: np.ndarray,
+    ) -> np.ndarray: ...
+    def optical_power_profile(
+        self,
+        bitstream: np.ndarray,
+        input_power_mw: float = 1.0,
+    ) -> np.ndarray: ...
 ```
 
 Phase/amplitude/power arrays are **vectorised** (NumPy broadcasts) so
@@ -418,23 +441,25 @@ large bitstreams convert in one pass.
 
 ### 6.3 `PhotonicCompiler` + `CompilationResult`
 
-```python
+```pyi
+# sc_neurocore.optics._photonic_compiler
 class PhotonicCompiler:
-    target: PhotonicTarget
-    converter: BitstreamToOptical
-
+    def __init__(self, target: Optional[PhotonicTarget] = None): ...
     def compile_bitstream(
         self,
         bitstream: np.ndarray,
         run_fdtd: bool = False,
         fdtd_steps: int = 100,
-    ) -> CompilationResult
+    ) -> CompilationResult: ...
+    def generate_mzi_verilog(self, bit_width: int = 16) -> str: ...
+    def generate_microring_verilog(self, bit_width: int = 16) -> str: ...
 ```
 
 ``run_fdtd=True`` co-simulates an FDTD run and fills
 ``CompilationResult.fdtd_energy``; otherwise that field is zero.
 
-```python
+```pyi
+# sc_neurocore.optics._photonic_compiler
 @dataclass
 class CompilationResult:
     target: str
@@ -449,7 +474,7 @@ class CompilationResult:
         filename: str,
         mzi_length_um: float = 10.0,
         pitch_um: float = 100.0,
-    ) -> dict[str, Any]
+    ) -> Dict[str, Any]: ...
 ```
 
 ``to_gdsii`` activates the generic PDK on demand, creates MZI cells
@@ -462,7 +487,8 @@ layer (63/0). Returns an info dict with ``filename``,
 
 ### 6.4 `FDTDSolver` (1D)
 
-```python
+```pyi
+# sc_neurocore.optics._photonic_fdtd
 class FDTDSolver:
     def __init__(
         self,
@@ -471,18 +497,24 @@ class FDTDSolver:
         dt_factor: float = 0.5,
         refractive_index: float = 3.48,
         boundary_cells: int = 20,
-    )
-
-    def set_loss(self, loss_db_per_cm: float) -> None
-    def inject_pulse(self, position, wavelength_nm=1550.0, amplitude=1.0, phase=0.0)
-    def step(self, n_steps: int = 1) -> None
-    def field_energy(self) -> float
-    def snapshot(self) -> tuple[np.ndarray, np.ndarray]  # (ez, hy)
+    ): ...
+    def set_loss(self, loss_db_per_cm: float) -> None: ...
+    def inject_pulse(
+        self,
+        position: int,
+        wavelength_nm: float = 1550.0,
+        amplitude: float = 1.0,
+        phase: float = 0.0,
+    ) -> None: ...
+    def step(self, n_steps: int = 1) -> None: ...
+    def field_energy(self) -> float: ...
+    def snapshot(self) -> Tuple[np.ndarray, np.ndarray]: ...  # (ez, hy)
 ```
 
 ### 6.5 `FDTD2DSolver` (2D split-field Berenger PML)
 
-```python
+```pyi
+# sc_neurocore.optics._photonic_fdtd
 class FDTD2DSolver:
     def __init__(
         self,
@@ -492,15 +524,30 @@ class FDTD2DSolver:
         dy_um: float = 0.01,
         dt_factor: float = 0.5,
         pml_layers: int = 10,
-    )
-
-    def set_waveguide(self, y_center, width_cells, refractive_index=3.48, x_start=0, x_end=None)
-    def inject_source(self, x, y, wavelength_nm=1550.0, amplitude=1.0, sigma_cells=10)
-    def step(self, n_steps: int = 1) -> None
-    def field_energy(self) -> float
-    def field_at_point(self, x, y) -> float
-    def cross_section(self, x) -> np.ndarray
-    def snapshot(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]  # (ez, hx, hy)
+    ): ...
+    def set_waveguide(
+        self,
+        y_center: int,
+        width_cells: int,
+        refractive_index: float = 3.48,
+        x_start: int = 0,
+        x_end: Optional[int] = None,
+    ) -> None: ...
+    def inject_source(
+        self,
+        x: int,
+        y: int,
+        wavelength_nm: float = 1550.0,
+        amplitude: float = 1.0,
+        sigma_cells: int = 10,
+    ) -> None: ...
+    def step(self, n_steps: int = 1) -> None: ...
+    def field_energy(self) -> float: ...
+    def field_at_point(self, x: int, y: int) -> float: ...
+    def cross_section(self, x: int) -> np.ndarray: ...
+    def snapshot(  # (ez, hx, hy)
+        self,
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]: ...
 ```
 
 Validation: ``inject_source`` rejects out-of-bounds coordinates and
@@ -509,7 +556,8 @@ non-positive wavelengths; ``set_waveguide`` rejects refractive index
 
 ### 6.6 `CrosstalkModel` + `WaveguidePair`
 
-```python
+```pyi
+# sc_neurocore.optics._photonic_crosstalk
 @dataclass
 class WaveguidePair:
     waveguide_width_nm: float = 450.0
@@ -519,19 +567,25 @@ class WaveguidePair:
     cladding_index: float = 1.45
     wavelength_nm: float = 1550.0
 
-    @property effective_index_diff: float
-    @property coupling_coefficient: float       # per um
-    @property coupling_ratio: float              # sin^2(kL)
-    @property isolation_db: float                # -10 log10(ratio)
+    @property
+    def effective_index_diff(self) -> float: ...
+    @property
+    def coupling_coefficient(self) -> float: ...
+    @property
+    def coupling_ratio(self) -> float: ...
+    @property
+    def isolation_db(self) -> float: ...
 
 class CrosstalkModel:
-    pairs: list[WaveguidePair]
-
-    def add_pair(self, pair: WaveguidePair) -> None
-    def transfer_matrix(self, pair: WaveguidePair) -> np.ndarray
-    def compute_crosstalk(self, pair, input_power=(1.0, 0.0)) -> tuple[float, float]
-    def worst_case_isolation(self) -> float
-
+    def __init__(self) -> None: ...
+    def add_pair(self, pair: WaveguidePair) -> None: ...
+    def transfer_matrix(self, pair: WaveguidePair) -> np.ndarray: ...
+    def compute_crosstalk(
+        self,
+        pair: WaveguidePair,
+        input_power: Tuple[float, float] = (1.0, 0.0),
+    ) -> Tuple[float, float]: ...
+    def worst_case_isolation(self) -> float: ...
     def analyze_bank(
         self,
         waveguides: int,
@@ -540,17 +594,16 @@ class CrosstalkModel:
         wavelength_nm: float = 1550.0,
         core_index: float = 3.48,
         cladding_index: float = 1.45,
-    ) -> dict[str, Any]
-
+    ) -> Dict[str, Any]: ...
     def analyze_pairs(
         self,
-        pair_indices: list[tuple[int, int]],
-        gaps_nm: list[float],
-        coupling_lengths_um: list[float],
+        pair_indices: List[Tuple[int, int]],
+        gaps_nm: List[float],
+        coupling_lengths_um: List[float],
         wavelength_nm: float = 1550.0,
         core_index: float = 3.48,
         cladding_index: float = 1.45,
-    ) -> dict[str, Any]
+    ) -> Dict[str, Any]: ...
 ```
 
 ``compute_crosstalk(pair, input_power=(a, b))`` interprets the tuple
@@ -632,18 +685,21 @@ measured.
 What is missing from the sum of `transmission` and `reflection` left the waveguide sideways.
 
 ```python
+from importlib.util import find_spec
+
 from sc_neurocore.optics import MeepAdapter, PhotonicTarget
 
 request = MeepAdapter.build_waveguide_geometry(PhotonicTarget.lightmatter())
-whole = MeepAdapter.run_simulation(request)
+if find_spec("meep"):
+    whole = MeepAdapter.run_simulation(request)
 
-# Let the waveguide end one micrometre behind the middle of the cell.
-request["geometry"][0]["size"][0] = 6.0
-request["geometry"][0]["center"][0] = -2.0
-ended = MeepAdapter.run_simulation(request)
+    # Let the waveguide end one micrometre behind the middle of the cell.
+    request["geometry"][0]["size"][0] = 6.0
+    request["geometry"][0]["center"][0] = -2.0
+    ended = MeepAdapter.run_simulation(request)
 
-for record in (whole, ended):
-    print(f"passes {record['transmission']:.3f}, comes back {abs(record['reflection']):.3f}")
+    for record in (whole, ended):
+        print(f"passes {record['transmission']:.3f}, comes back {abs(record['reflection']):.3f}")
 ```
 
 With Meep 1.36.0 this prints, after Meep's own messages:

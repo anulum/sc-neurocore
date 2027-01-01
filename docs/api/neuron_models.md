@@ -466,7 +466,8 @@ raw TOML descriptor.
 All models share:
 
 ```python
-model.step(current)   # → int (spike: 1/0) or float (firing rate)
+model = HodgkinHuxleyNeuron()
+model.step(10.0)      # → int (spike: 1/0) or float (firing rate)
 model.reset()         # → None (restore initial conditions)
 model.get_state()     # → dict of current state variables
 ```

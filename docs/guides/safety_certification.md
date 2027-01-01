@@ -27,7 +27,7 @@ approval.
 Requirement IDs must be unique and stable. Implementation and verification are
 separate link sets.
 
-~~~python
+```python
 from sc_neurocore.safety_cert import (
     Requirement,
     SILLevel,
@@ -49,7 +49,7 @@ matrix.link_implementation("REQ-SAFE-001", "rtl/neuron.sv@sha256:...")
 matrix.link_verification("REQ-SAFE-001", "formal/neuron-proof.json@sha256:...")
 
 assert matrix.coverage == 1.0
-~~~
+```
 
 An implementation-only row is implemented, not verified. A verification-only
 link leaves the requirement open because no implementation artefact is known.
@@ -59,7 +59,7 @@ link leaves the requirement open because no implementation artefact is known.
 FormalProperty records are evidence metadata. A status of proven is meaningful
 only with the referenced tool output, configuration, assumptions, and version.
 
-~~~python
+```python
 from sc_neurocore.safety_cert import FormalProofCertificate, FormalProperty
 
 properties = [
@@ -82,7 +82,7 @@ certificate = FormalProofCertificate(
 certificate.compute_hash(generated_at="2026-07-12T18:30:00+00:00")
 
 print(certificate.content_sha256())
-~~~
+```
 
 The full digest covers every material property field and the certificate tool
 version. The shorter certificate_hash remains only as a compatibility ID.
@@ -93,7 +93,7 @@ Create FailureMode entries only from reviewed source data. Record the model,
 device/process/environment scope, diagnostic assumptions, and evidence behind
 each mitigation.
 
-~~~python
+```python
 from sc_neurocore.safety_cert import FailureCategory, FailureMode, FMEDA
 
 mode = FailureMode(
@@ -109,7 +109,7 @@ mode = FailureMode(
 fmeda = FMEDA()
 fmeda.add_failure_mode(mode)
 print(fmeda.generate_report())
-~~~
+```
 
 FMEDA.add_sc_standard_modes is a legacy demo helper. It requires explicit
 acknowledge_synthetic_profile=True and must not be used as measured FIT/DC
@@ -120,7 +120,7 @@ evidence.
 The built-in WCETAnalyzer is a deterministic formula model. Its inputs are not
 silicon measurements or synthesis timing.
 
-~~~python
+```python
 from sc_neurocore.safety_cert import WCETAnalyzer
 
 path = WCETAnalyzer.analyze(
@@ -130,7 +130,7 @@ path = WCETAnalyzer.analyze(
 )
 print(path.total_cycles)
 print(path.wcet_ns(clock_mhz=100.0))
-~~~
+```
 
 For safety use, attach the implementation revision, clock source, operating
 corners, tool report, margin policy, and measurement or static-timing method.
@@ -139,7 +139,7 @@ corners, tool report, margin policy, and measurement or static-timing method.
 
 Checklist generation is fail-closed:
 
-~~~python
+```python
 from sc_neurocore.safety_cert import ComplianceChecklist, SafetyStandard
 
 empty = ComplianceChecklist.generate(SafetyStandard.IEC_61508)
@@ -150,7 +150,7 @@ partial = ComplianceChecklist.generate(
     evidence={"7.4.2": "evidence/formal-review.md"},
 )
 assert partial[0].status == "partial"
-~~~
+```
 
 The library never marks a row compliant. The supplied mapping records where
 evidence can be reviewed; it is not a conformity decision.
@@ -160,7 +160,7 @@ evidence can be reviewed; it is not a conformity decision.
 CertificationGenerator keeps the established positional API and adds explicit
 keyword-only evidence inputs.
 
-~~~python
+```python
 from pathlib import Path
 
 from sc_neurocore.safety_cert import (
@@ -187,7 +187,7 @@ package = CertificationGenerator().generate(
 )
 
 output = package.write(Path("build/safety-evidence"))
-~~~
+```
 
 write requires a new destination. It creates five Markdown reports and one JSON
 manifest. The manifest contains the package schema, full content digest,
@@ -199,7 +199,7 @@ ID. Empty reports, existing destinations, and partial I/O also fail.
 
 ## 8. Verify materialised evidence
 
-~~~python
+```python
 from sc_neurocore.safety_cert import EvidenceBag
 
 bag = EvidenceBag()
@@ -207,7 +207,7 @@ bag.add_from_package(package)
 
 assert bag.verify(output)
 print(bag.manifest())
-~~~
+```
 
 EvidenceItem accepts only normalised relative POSIX paths. Verification rejects
 missing/unhashed files, symlinks, path traversal, and digest mismatches.

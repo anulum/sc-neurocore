@@ -99,29 +99,47 @@ timesteps at inference.
 ## Training Recipe
 
 ```python
-# Full distillation training loop
-from sc_neurocore.distillation import TemporalDistillationLoss
+import torch
+from torch.nn.functional import cross_entropy, kl_div, log_softmax, softmax
+from torch.utils.data import DataLoader, TensorDataset
 
-loss_fn = TemporalDistillationLoss(temperature=3.0, alpha=0.7)
+from sc_neurocore.training import SpikingNet
+
+train_loader = DataLoader(
+    TensorDataset(torch.rand(64, 16), torch.randint(0, 10, (64,))), batch_size=16
+)
+teacher_model = SpikingNet(n_input=16, n_hidden=32, n_output=10)
+student_model = SpikingNet(n_input=16, n_hidden=32, n_output=10)
+optimizer = torch.optim.Adam(student_model.parameters())
+temperature, alpha = 3.0, 0.7
 
 # Phase 1: Train teacher at T=32 (standard training)
 # ... train_epoch(teacher_model, ..., n_timesteps=32)
 
 # Phase 2: Distil to student at T=4
-for epoch in range(20):
+for epoch in range(2):
     for x, y in train_loader:
         # Teacher forward (no gradients needed)
         with torch.no_grad():
-            teacher_out = teacher_model(x.unsqueeze(0).expand(32, *x.shape))
+            teacher_out, _ = teacher_model(x.unsqueeze(0).expand(32, *x.shape))
 
         # Student forward
-        student_out = student_model(x.unsqueeze(0).expand(4, *x.shape))
+        student_out, _ = student_model(x.unsqueeze(0).expand(4, *x.shape))
 
         # Distillation loss
-        loss = loss_fn.compute(student_out, teacher_out, y)
-        loss["total_loss"].backward()
+        distillation = kl_div(
+            log_softmax(student_out / temperature, dim=1),
+            softmax(teacher_out / temperature, dim=1),
+            reduction="batchmean",
+        )
+        loss = alpha * temperature**2 * distillation + (1 - alpha) * cross_entropy(student_out, y)
+        optimizer.zero_grad()
+        loss.backward()
         optimizer.step()
 ```
+
+`TemporalDistillationLoss` computes with NumPy and returns numbers, so it measures a loss
+but gives no gradient. The loop therefore writes the same two terms with PyTorch.
 
 ## When to Use
 

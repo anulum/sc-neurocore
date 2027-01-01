@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Reproducing a Dense RTL build from the installed package -->
@@ -16,8 +16,14 @@ byte strings unchanged. Opening a file in text mode can change its line endings.
 ```python
 from pathlib import Path
 
-from sc_neurocore_engine.ir import parse_ir
+from sc_neurocore_engine.ir import ScGraphBuilder, parse_ir
 from sc_neurocore.hdl.binding import RtlBundle, emit_rtl_bundle, replay_rtl_bundle
+
+builder = ScGraphBuilder("product")
+first = builder.encode(builder.input("a", "rate"), length=1024, seed=0xACE1)
+second = builder.encode(builder.input("b", "rate"), length=1024, seed=0xBEEF)
+builder.output("rate", builder.decode(builder.bitwise_and(first, second)))
+Path("design.sc").write_text(builder.build().to_text(), encoding="utf-8")
 
 graph = parse_ir(Path("design.sc").read_text(encoding="utf-8"))
 ir = graph.to_text()

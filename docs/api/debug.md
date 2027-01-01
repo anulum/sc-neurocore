@@ -348,9 +348,16 @@ without Go, and reported a server ready when the port belonged to another one.
 ```python
 from sc_neurocore.debug.tracer import SpikeTracer
 from sc_neurocore.debug.analyzer import find_divergence, spike_diff
+from sc_neurocore.network import Network, PoissonInput, Population
 
-tracer_a = SpikeTracer(network_a)
-tracer_b = SpikeTracer(network_b)
+
+def build(tau):
+    population = Population("LapicqueNeuron", 3, params={"dt": 1.0, "tau": tau})
+    return Network(population, PoissonInput(n=3, rate_hz=800.0, weight=2.0, seed=7))
+
+
+tracer_a = SpikeTracer(build(tau=5.0))
+tracer_b = SpikeTracer(build(tau=6.0))
 trace_a = tracer_a.run(duration=0.1, dt=0.001, seed=42)
 trace_b = tracer_b.run(duration=0.1, dt=0.001, seed=42)
 
@@ -407,12 +414,12 @@ scope.stop()
 from sc_neurocore.debug.sc_doctor import ScDoctor
 
 doctor = ScDoctor(initial_length=512, target_precision=0.95)
-for sample in stream:
-    scc = measured_scc(sample)
-    doctor.adapt(scc)
-    new_len = doctor.current_bitstream_length
+measured = [(0.02, 0b1011), (0.4, 0b0110), (0.9, 0b0001)]  # correlation, four data bits
+for correlation, data in measured:
+    doctor.adapt(correlation)
+    print(doctor.current_bitstream_length, doctor.error_correction_enabled)
     if doctor.error_correction_enabled:
-        encoded_word = doctor.encode_ecc(sample.data4)
+        encoded_word = doctor.encode_ecc(data)
 ```
 
 ### 5.4 HIL daemon

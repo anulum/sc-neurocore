@@ -76,7 +76,8 @@ flows back from `SwarmFitness.composite(env)` into `SwarmEvolver`.
 
 ## 3. `SwarmAgent` and `AgentConfig`
 
-```python
+```pyi
+# sc_neurocore.swarm.agent
 @dataclass
 class AgentConfig:
     n_sensory: int = 20
@@ -130,22 +131,21 @@ The docstrings call the agent a "soft-LIF" network. `think()` does **not**
 implement an LIF cell: there is no hard threshold, no binary spike and no
 reset to a fixed value.
 
-```python
+```pyi
+# sc_neurocore.swarm.agent, excerpt
 # Membrane integration
-self.membrane = (
-    c.membrane_decay * self.membrane
-    + self.W_in @ inp
-    + self.W_rec @ self.firing_rate
+candidate_membrane = (
+    c.membrane_decay * self.membrane + self.W_in @ inp + self.W_rec @ self.firing_rate
 )
 
 # A sigmoid of the membrane, not a spike
-spike_prob = 1.0 / (1.0 + np.exp(-(self.membrane - c.threshold)))
+spike_prob = 1.0 / (1.0 + np.exp(-(candidate_membrane - c.threshold)))
 
 # EMA over rate, not over spikes
-self.firing_rate = 0.8 * self.firing_rate + 0.2 * spike_prob
+candidate_firing_rate = 0.8 * self.firing_rate + 0.2 * spike_prob
 
 # Proportional reduction instead of a reset
-self.membrane *= 1.0 - spike_prob
+candidate_membrane = candidate_membrane * (1.0 - spike_prob)
 ```
 
 This is closer to a **mean-field rate model** with a sigmoid
@@ -175,9 +175,9 @@ and clamped to `[0, 1]`.
 
 `act(speed, turn)` advances the agent's `position` and `heading`:
 
-```python
-heading = (heading + turn) % (2π)
-position += speed * (cos heading, sin heading)
+```text
+heading   = (heading + turn) mod 2π
+position += speed · (cos heading, sin heading)
 ```
 
 Both motor commands must be finite.
@@ -193,7 +193,8 @@ kinematic state intact.
 
 ## 4. `SwarmEnvironment` and `EnvConfig`
 
-```python
+```pyi
+# sc_neurocore.swarm.swarm_env
 @dataclass
 class EnvConfig:
     width: float = 100.0
@@ -251,12 +252,14 @@ Then once per step:
 Returns a JSON-serialisable snapshot:
 
 ```python
-{"step": step_count,
- "positions": [[x, y], ...],
- "headings": [θ, ...],
- "obstacles": [[x, y, r], ...],
- "targets": [[x, y], ...],
- "targets_captured": int}
+from sc_neurocore.swarm import EnvConfig, SwarmEnvironment
+
+state = SwarmEnvironment(EnvConfig(n_agents=4, seed=1)).get_state()
+print(sorted(state))
+```
+
+```text
+['headings', 'obstacles', 'positions', 'step', 'targets', 'targets_captured']
 ```
 
 There is no inverse `set_state` — environments are reconstructed by
@@ -266,7 +269,8 @@ re-seeding the same `EnvConfig`.
 
 ## 5. `CollectiveFields` and `FieldConfig`
 
-```python
+```pyi
+# sc_neurocore.swarm.collective_fields
 @dataclass
 class FieldConfig:
     grid_size: int = 50
@@ -302,7 +306,7 @@ The norm includes a `+1e-12` guard against zero-gradient division.
 
 ### 5.2 Emotional mean-field coupling
 
-```python
+```text
 mean = emotional_field.mean(axis=0)              # (8,)
 emotional_field += coupling * (mean - emotional_field)
 ```
@@ -336,7 +340,7 @@ composite. All inputs are NumPy arrays from `SwarmEnvironment`.
 
 `composite(env)` returns:
 
-```python
+```text
 0.30 * coverage
 + 0.20 * cohesion
 + 0.10 * alignment
@@ -351,7 +355,8 @@ The weights are fixed. Every term lies in `[0, 1]`, so the score lies in
 
 ## 7. `SwarmEvolver` and `EvolverConfig`
 
-```python
+```pyi
+# sc_neurocore.swarm.neuroevolution_swarm
 @dataclass
 class EvolverConfig:
     pop_size: int = 20

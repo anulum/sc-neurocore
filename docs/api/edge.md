@@ -38,7 +38,21 @@ driver, Node.js, or a native WASM toolchain, and the emitted `manifest.json`
 records the runtime contract honestly.
 
 ```python
+import nir
+import numpy as np
+
 from sc_neurocore.edge import WebDeploymentConfig, build_web_deployment
+
+graph = nir.NIRGraph(
+    nodes={
+        "input": nir.Input(np.array([2])),
+        "weights": nir.Linear(np.eye(2)),
+        "neurons": nir.IF(r=np.ones(2), v_threshold=np.ones(2)),
+        "output": nir.Output(np.array([2])),
+    },
+    edges=[("input", "weights"), ("weights", "neurons"), ("neurons", "output")],
+)
+nir.write("model.nir", graph)
 
 manifest = build_web_deployment(
     "model.nir",
@@ -430,21 +444,25 @@ effective TJA, junction temperature, and implementation resource counts while
 preserving the SC workload metadata used by the estimator.
 
 ```python
+from pathlib import Path
+
 from sc_neurocore.edge import (
     PowerThermalConfig,
     write_power_thermal_model_from_vivado_reports,
 )
 
-write_power_thermal_model_from_vivado_reports(
-    "vivado_project/sc_shd_pynq.runs/impl_1",
-    "build/deployable_artifacts",
-    PowerThermalConfig(
-        target="zynq",
-        layer_sizes=((700, 128), (128, 128), (128, 20)),
-        bitstream_length=256,
-        clock_mhz=100.0,
-    ),
-)
+reports = Path("vivado_project/sc_shd_pynq.runs/impl_1")
+if reports.is_dir():  # Vivado has implemented the design
+    write_power_thermal_model_from_vivado_reports(
+        reports,
+        "build/deployable_artifacts",
+        PowerThermalConfig(
+            target="zynq",
+            layer_sizes=((700, 128), (128, 128), (128, 20)),
+            bitstream_length=256,
+            clock_mhz=100.0,
+        ),
+    )
 ```
 
 Both paths write `schema_version = "sc-neurocore.fpga.power-thermal.v2"`. In v2
@@ -465,13 +483,16 @@ artefacts rather than committing AMD/Xilinx generated files to the source tree.
 
 ```python
 from sc_neurocore.edge.aer_router import AERRoutingDaemon
-router = AERRoutingDaemon(port=9000, routes={12: "127.0.0.1:9001"})
-router.start(build=True)
-try:
-    # Send AER frames for destination neuron 12 to UDP port 9000.
-    ...
-finally:
-    router.stop()
+
+
+def route(send_frames):
+    """Route frames while send_frames() sends them to UDP port 9000; the build needs Go."""
+    router = AERRoutingDaemon(port=9000, routes={12: "127.0.0.1:9001"})
+    router.start(build=True)
+    try:
+        send_frames()  # for destination neuron 12
+    finally:
+        router.stop()
 ```
 
 ---

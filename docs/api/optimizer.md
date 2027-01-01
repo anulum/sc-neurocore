@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — Optimiser API reference
@@ -127,9 +127,33 @@ such as `mac_count`, `bitstream_length`, `precision_bits`, `luts_used`, and
 `latency_cycles` reject booleans and fractional values.
 
 ```python
+import json
+from pathlib import Path
+
 from sc_neurocore.optimizer import load_observations
 
-observations = load_observations("benchmarks/results/fpga_power_observations.json")
+Path("observations.json").write_text(
+    json.dumps(
+        {
+            "observations": [
+                {
+                    "mac_count": 256,
+                    "bitstream_length": 256,
+                    "decorrelator": "lfsr",
+                    "mode": "unipolar",
+                    "precision_bits": 8,
+                    "lfsr_polynomial": "x16+x14+x13+x11+1",
+                    "luts_used": 3120,
+                    "power_mw": 41.5,
+                    "latency_cycles": 260,
+                    "accuracy_score": 0.97,
+                }
+            ]
+        }
+    ),
+    encoding="utf-8",
+)  # the numbers only show the form; put in what your board and tools report
+observations = load_observations("observations.json")
 ```
 
 For raw Vivado or Quartus reports, use the package helper:
@@ -137,16 +161,17 @@ For raw Vivado or Quartus reports, use the package helper:
 ```python
 from sc_neurocore.optimizer import build_payload_from_reports, write_payload
 
-payload = build_payload_from_reports(
-    design_path="build/network_design.json",
-    utilisation_path="build/vivado_utilisation.rpt",
-    power_path="build/vivado_power.rpt",
-    timing_path="build/vivado_timing.rpt",
-    accuracy_score=0.991,
-    clock_mhz=100.0,
-    inferences_per_run=1,
-)
-write_payload(payload, "build/synthesis_observations.json")
+if Path("build/vivado_power.rpt").is_file():  # Vivado has written its reports
+    payload = build_payload_from_reports(
+        design_path="build/network_design.json",
+        utilisation_path="build/vivado_utilisation.rpt",
+        power_path="build/vivado_power.rpt",
+        timing_path="build/vivado_timing.rpt",
+        accuracy_score=0.991,
+        clock_mhz=100.0,
+        inferences_per_run=1,
+    )
+    write_payload(payload, "build/synthesis_observations.json")
 ```
 
 The same flow is available from the CLI:

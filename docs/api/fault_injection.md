@@ -17,6 +17,8 @@ The package re-exports the injector, the Monte-Carlo benchmark, the degradation
 policy and the resilience mode, among them:
 
 ```python
+import numpy as np
+
 from sc_neurocore.fault_injection import (
     FaultModel,             # enum: BIT_FLIP / STUCK_AT_0 / STUCK_AT_1 / GAUSSIAN_NOISE / DROPOUT
     RadiationProfile,       # dataclass: name + BER preset + description
@@ -111,6 +113,7 @@ mode = FaultInjectionResilienceMode(
         seed=17,
     )
 )
+bitstreams = np.random.default_rng(3).integers(0, 2, size=(8, 1024), dtype=np.uint8)
 report = mode.run(bitstreams)  # shape: (neurons, bits), values 0/1
 print(report.recommended_action.value)
 ```

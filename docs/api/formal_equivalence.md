@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 
 # Machine-Checked RTL Equivalence & Properties
@@ -361,11 +361,14 @@ a `RuntimeError` (which is reserved for tool/setup failures).
 > as **immediate** `assert`/`assume` in a clocked `always` block.
 
 ```python
+import numpy as np
+
 from sc_neurocore.compiler.adaptive_precision import (
     assign_synapse_precisions,
     write_precision_formal_evidence_bundle,
 )
 
+layer_weights = np.array([[0.5, -0.25], [0.75, 0.125]])
 assignments = assign_synapse_precisions(layer_weights, target_error=0.05)
 
 # execute=False (default): write the bundle only — deterministic, no tools.
@@ -374,7 +377,7 @@ assignments = assign_synapse_precisions(layer_weights, target_error=0.05)
 # never a fabricated pass).
 # unbounded=True: prove by k-induction (mode prove) instead of bounded BMC.
 manifest = write_precision_formal_evidence_bundle(
-    out_dir, assignments, execute=True, unbounded=True
+    "build/precision_proof", assignments, execute=True, unbounded=True
 )
 claim = manifest["formal_claim"]
 print(claim["symbiyosys_executed"], claim["formal_proof_passed"], claim.get("proof_verdict"))

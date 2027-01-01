@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Profiles of the supported hardware platforms -->
@@ -321,23 +321,53 @@ that matches the native width means:
 
 ## HardwareProfile Dataclass Reference
 
-```python
+```pyi
+# sc_neurocore.compiler.platforms.registry
 @dataclass(frozen=True)
 class HardwareProfile:
-    name: str                 # e.g. "loihi2"
-    vendor: str               # e.g. "Intel"
-    family: str               # e.g. "Loihi 2"
-    platform_class: str       # "fpga" | "neuromorphic" | "accelerator" | "dsp" | "asic" | "emerging" | "simulation"
-    data_width: int           # Total bit width
-    fraction: int             # Fractional bits
-    signed: bool = True       # True=signed, False=unsigned Q-format
-    overflow: str = "saturate"  # "saturate" | "wrap" | "trap"
-    rounding: str = "truncate"  # "truncate" | "nearest" | "bankers" | "stochastic"
-    dsp_block: str = ""       # DSP macro name (e.g. "DSP48E2")
-    dsp_mult_a: int = 0       # A-port width
-    dsp_mult_b: int = 0       # B-port width
-    max_freq_mhz: int = 0     # Typical max clock
-    notes: str = ""           # Human-readable rationale
+    name: str  # e.g. "loihi2"
+    vendor: str  # e.g. "Intel"
+    family: str  # e.g. "Loihi 2"
+    # "fpga" | "neuromorphic" | "accelerator" | "dsp" | "asic" | "emerging" | "simulation"
+    platform_class: str
+    data_width: int  # Total bit width
+    fraction: int  # Fractional bits
+    signed: bool = True  # True=signed, False=unsigned Q-format
+    overflow: OverflowMode = "saturate"  # "saturate" | "wrap" | "trap"
+    rounding: RoundingMode = "truncate"  # "truncate" | "nearest" | "bankers" | "stochastic"
+    dsp_block: str = ""  # DSP macro name (e.g. "DSP48E2")
+    dsp_mult_a: int = 0  # A-port width
+    dsp_mult_b: int = 0  # B-port width
+    max_freq_mhz: int | None = None  # Typical max clock
+    notes: str = ""  # Human-readable rationale
+
+    @property
+    def int_bits(self) -> int: ...
+    @property
+    def q_format_label(self) -> str: ...
+    @property
+    def max_value(self) -> float: ...
+    @property
+    def min_value(self) -> float: ...
+    @property
+    def resolution(self) -> float: ...
+    @classmethod
+    def from_constraints(
+        cls,
+        name: str,
+        *,
+        vendor: str = "Generic",
+        family: str = "Auto",
+        platform_class: str = "custom",
+        data_width: int | None = None,
+        fraction: int | None = None,
+        max_freq_mhz: int | None = None,
+        overflow: OverflowMode = "saturate",
+        rounding: RoundingMode = "nearest",
+        min_precision_bits: int = 8,
+        max_power_budget_mw: float | None = None,
+        notes: str = "",
+    ) -> "HardwareProfile": ...
 ```
 
 ### Key Properties

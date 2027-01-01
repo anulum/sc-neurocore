@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Explicit execution paths for surrogate gradients -->
@@ -49,8 +49,11 @@ The public dispatcher functions default to `path="custom_op"`.
 Example:
 
 ```python
+import torch
+
 from sc_neurocore.training import fast_sigmoid
 
+v_minus_threshold = torch.linspace(-1.0, 1.0, 5, requires_grad=True)
 spike = fast_sigmoid(v_minus_threshold)
 ```
 
@@ -86,6 +89,7 @@ captures and replays the cell without entering deprecated TorchScript
 `script_method` internals on local developer machines:
 
 ```python
+current, voltage = torch.rand(8), torch.zeros(8)
 compiled_cell = torch.compile(cell_modern, backend="eager")
 spike, voltage = compiled_cell(current, voltage)
 ```

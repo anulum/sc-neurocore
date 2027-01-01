@@ -455,7 +455,19 @@ and board access. The package is therefore a reproducible planning and handoff
 artefact, not a hardware-execution claim.
 
 ```python
+import nir
+import numpy as np
+
 from sc_neurocore.nir_bridge import write_neuromorphic_adapter_bundle
+
+nir_graph = nir.NIRGraph(
+    nodes={
+        "input": nir.Input(np.array([2])),
+        "weights": nir.Linear(np.eye(2)),
+        "output": nir.Output(np.array([2])),
+    },
+    edges=[("input", "weights"), ("weights", "output")],
+)
 
 write_neuromorphic_adapter_bundle(
     "build/neuromorphic_targets",

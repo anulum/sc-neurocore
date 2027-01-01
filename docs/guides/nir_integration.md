@@ -33,6 +33,20 @@ import numpy as np
 import nir
 from sc_neurocore.nir_bridge import from_nir, to_nir
 
+# A graph of three inputs and two neurons, as another framework writes it
+graph = nir.NIRGraph(
+    nodes={
+        "input": nir.Input(np.array([3])),
+        "affine": nir.Affine(weight=np.full((2, 3), 0.4), bias=np.zeros(2)),
+        "lif": nir.LIF(
+            tau=np.full(2, 20.0), r=np.full(2, 20.0), v_leak=np.zeros(2), v_threshold=np.ones(2)
+        ),
+        "output": nir.Output(np.array([2])),
+    },
+    edges=[("input", "affine"), ("affine", "lif"), ("lif", "output")],
+)
+nir.write("model.nir", graph)
+
 # Load a NIR graph from file
 network = from_nir("model.nir", dt=1.0)
 
@@ -132,6 +146,7 @@ the start. On export, the original recurrent edges are reconstructed.
 
 ```python
 # Example: LIF with recurrent feedback
+nodes = {**graph.nodes, "rec_weight": nir.Linear(weight=np.full((2, 2), 0.1))}
 edges = [
     ("input", "affine"),
     ("affine", "lif"),
@@ -140,7 +155,7 @@ edges = [
     ("lif", "output"),
 ]
 # from_nir() handles this automatically
-network = from_nir(graph, dt=1.0)
+network = from_nir(nir.NIRGraph(nodes=nodes, edges=edges), dt=1.0)
 # to_nir() reconstructs the original edges
 graph_out = to_nir(network)
 ```

@@ -228,16 +228,10 @@ The number is $\mathrm{popcount}(0xFF00) + \mathrm{popcount}(0x0FF0) +
 
 ### 6.1 `MojoKernelRunner`
 
-```python
-MOJO_HELPER_BACKEND = "python-fallback"
-MOJO_HELPER_IPC_AVAILABLE = False
-
+```pyi
+# sc_neurocore.accel.mojo.runner
 @dataclass
 class MojoKernelRunner:
-    _mojo_dir: Path = Path(__file__).parent
-    _pixi_bin: str = field(default_factory=lambda: os.path.expanduser("~/.pixi/bin/pixi"))
-
-    def __post_init__(self): ...
     def build(self) -> bool: ...
     def run_benchmark(self, timeout_sec: int = 60) -> dict[str, float]: ...
     def popcount(self, data: list[int]) -> int: ...

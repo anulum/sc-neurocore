@@ -45,7 +45,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/_native/learning_bridge.jl",
-      "sha256": "aaa64049ce45768d3157917ae4d6aa9a51855435c1d89c21aeefb7f17572c2ea",
+      "sha256": "caaa765f39a294722978cfdf3bd1c7fd208392c386db9f4e8d5d13027ed179af",
       "parses": true,
       "authoritative": true,
       "loaded": false,

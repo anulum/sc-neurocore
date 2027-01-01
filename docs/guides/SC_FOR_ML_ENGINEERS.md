@@ -22,14 +22,20 @@ networks and where stochastic computing offers unique advantages.
 ### Linear layer → VectorizedSCLayer
 
 ```python
+import numpy as np
+import torch
+
+from sc_neurocore import VectorizedSCLayer
+
+pixels = np.random.default_rng(0).random(784)
+
 # PyTorch
 layer = torch.nn.Linear(784, 128)
-output = layer(input)  # matrix multiply + bias
+output = layer(torch.from_numpy(pixels).float())  # matrix multiply + bias
 
 # SC-NeuroCore
-from sc_neurocore import VectorizedSCLayer
 layer = VectorizedSCLayer(n_inputs=784, n_neurons=128, length=256)
-output = layer.forward(input)  # bitwise AND + MUX + LIF
+output = layer.forward(pixels)  # bitwise AND + MUX + LIF
 ```
 
 Weights in SC are probabilities [0, 1] — analogous to sigmoid-constrained
@@ -78,9 +84,12 @@ because the bitstream representation is already normalised.
 ### Attention → StochasticAttention
 
 ```python
+rng = np.random.default_rng(0)
+Q, K, V = rng.random((3, 10, 64))  # ten tokens, values in [0, 1]
+
 # PyTorch
 attn = torch.nn.MultiheadAttention(embed_dim=64, num_heads=4)
-output, weights = attn(Q, K, V)
+output, weights = attn(*(torch.from_numpy(part).float() for part in (Q, K, V)))
 
 # SC-NeuroCore
 from sc_neurocore import StochasticAttention
@@ -100,13 +109,17 @@ at the rate (probability) level, update weights in float, then
 re-encode weights as bitstreams.
 
 ```python
+layer1 = VectorizedSCLayer(n_inputs=16, n_neurons=32, length=256)
+layer2 = VectorizedSCLayer(n_inputs=32, n_neurons=4, length=256)
+x, label, lr = rng.random(16), 2, 0.01
+
 # Forward: SC bitstream inference (stochastic)
 h1 = layer1.forward(x)
 h1 = np.clip(h1, 0.01, 0.99)
 scores = layer2.forward(h1)
 
 # Backward: float gradient (deterministic)
-grad_out = cross_entropy_grad(scores, label)
+grad_out = np.exp(scores) / np.exp(scores).sum() - np.eye(4)[label]  # of the cross entropy
 dW2 = np.outer(grad_out, h1)
 layer2.weights -= lr * dW2
 layer2.weights = np.clip(layer2.weights, 0.01, 0.99)
@@ -254,7 +267,21 @@ and Lava-DL via the [NIR](https://neuroir.org/) standard. Export your model
 to NIR, then import with one line:
 
 ```python
+import nir
+
 from sc_neurocore.nir_bridge import from_nir
+
+# Norse writes such a file with nir.write(path, graph)
+graph = nir.NIRGraph(
+    nodes={
+        "input": nir.Input(np.array([2])),
+        "weights": nir.Linear(np.eye(2)),
+        "output": nir.Output(np.array([2])),
+    },
+    edges=[("input", "weights"), ("weights", "output")],
+)
+nir.write("norse_model.nir", graph)
+
 network = from_nir("norse_model.nir")
 ```
 

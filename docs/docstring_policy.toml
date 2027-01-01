@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7276
+expected_file_count = 7278
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1114,6 +1114,14 @@ path = "tests/test_debug/test_hil_server_lifecycle.py"
 rationale = "Build, start, refusal and end of the real HIL debugger service in real installations."
 
 [[file]]
+path = "tests/test_docs_listings.py"
+rationale = "Compare every listing of signatures in the documentation with the module that it names."
+
+[[file]]
+path = "tests/test_docs_model_pages_in_order.py"
+rationale = "Run the examples of every model page in order, each page in a Python process of its own."
+
+[[file]]
 path = "tests/test_equation_map_time_step.py"
 rationale = "State when a map stores a time step in each target."
 
@@ -1598,7 +1606,7 @@ rationale = "Hold the signatures and the result fields of the compiler reference
 
 [[file]]
 path = "tests/test_docs_tutorials_in_order.py"
-rationale = "Run the examples of a tutorial or a guide in order, as a reader does who types them in one session."
+rationale = "Run the examples of every page in order, as a reader does who types them in one session."
 
 [[file]]
 path = "tests/test_docs_user_manual.py"

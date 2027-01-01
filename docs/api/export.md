@@ -45,8 +45,16 @@ it, and no file is written. `SCDenseLayer`, which holds its input values itself,
 For dependency-free graph export, use the SC-IR graph exporter directly:
 
 ```python
+from types import SimpleNamespace
+
 from sc_neurocore.export.onnx_export import ONNXExporter
 
+ir_graph = SimpleNamespace(
+    nodes=[
+        SimpleNamespace(id="n0", type="SC_AND", inputs=["input_a", "input_a"], output="both"),
+        SimpleNamespace(id="n1", type="SC_POPCOUNT", inputs=["both"], output="count"),
+    ]
+)
 graph = ONNXExporter().export(ir_graph, {"input_a": (128, 1024)})
 payload = graph.to_dict()
 ```

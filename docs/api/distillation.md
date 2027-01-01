@@ -35,8 +35,13 @@ Uses the same model at extended timesteps as implicit teacher. Run model at T_te
 ## Usage
 
 ```python
-from sc_neurocore.distillation import TemporalDistillationLoss, SelfDistiller
 import numpy as np
+
+from sc_neurocore.distillation import SelfDistiller, TemporalDistillationLoss
+
+rng = np.random.default_rng(0)
+teacher_output, student_output = rng.normal(size=(2, 10))  # logits of ten classes
+one_hot_labels = np.eye(10)[3]
 
 # Teacher-student distillation
 loss_fn = TemporalDistillationLoss(temperature=3.0, alpha=0.7)
@@ -48,8 +53,13 @@ result = loss_fn.compute(
 print(f"Total: {result['total_loss']:.4f}, Distill: {result['distill_loss']:.4f}")
 
 # Self-distillation
+def run(inputs, steps):
+    """Return the mean spike count of ten output neurons after a number of steps."""
+    return (rng.random((steps, 10)) < inputs).mean(axis=0)
+
+
 sd = SelfDistiller(T_teacher=32, T_student=8)
-soft_targets = sd.generate_targets(run_fn=model.forward, inputs=x)
+soft_targets = sd.generate_targets(run_fn=run, inputs=np.linspace(0.1, 0.9, 10))
 ```
 
 **Reference:** CVPR 2025 — temporal separation + entropy regularization.

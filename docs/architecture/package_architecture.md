@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — Package architecture
@@ -160,12 +160,14 @@ Re-emit catalogue harnesses with `tools/emit_catalogue_formal.py`.
 ## GPU Acceleration
 
 ```python
+import numpy as np
+
 from sc_neurocore.accel import xp, HAS_CUPY, to_device, to_host
 from sc_neurocore.accel.gpu_backend import gpu_vec_mac
 
 # VectorizedSCLayer auto-detects GPU
 layer = VectorizedSCLayer(n_inputs=32, n_neurons=64, length=1024)
-output = layer.forward(input_values)  # GPU if CuPy available, else CPU
+output = layer.forward(np.full(32, 0.5))  # GPU if CuPy available, else CPU
 ```
 
 ## Native compute graph IR

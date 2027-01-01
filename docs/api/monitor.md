@@ -40,8 +40,10 @@ and is required.
 
 ## 2. `SpikeMonitor`
 
-```python
-SpikeMonitor(population: Population, label: str | None = None)
+```pyi
+# sc_neurocore.network.monitor
+class SpikeMonitor:
+    def __init__(self, population: Population, label: str | None = None) -> None: ...
 ```
 
 Records `(neuron_id, timestep)` events from a population. Two ingestion
@@ -111,12 +113,15 @@ print(rates_hz.mean(), "Hz mean")
 
 ## 3. `StateMonitor`
 
-```python
-StateMonitor(
-    population: Population,
-    variables: list[str] | None = None,   # default ["v"]
-    record: list[int] | None = None,      # default = all neurons
-)
+```pyi
+# sc_neurocore.network.monitor
+class StateMonitor:
+    def __init__(
+        self,
+        population: Population,
+        variables: list[str] | None = None,  # default ["v"]
+        record: list[int] | None = None,  # default = all neurons
+    ) -> None: ...
 ```
 
 Captures snapshots of named state variables every time the network calls
@@ -161,8 +166,10 @@ plt.xlabel("time (s)"); plt.ylabel("V (a.u.)"); plt.legend()
 
 ## 4. `RateMonitor`
 
-```python
-RateMonitor(population: Population, bin_ms: int = 10)
+```pyi
+# sc_neurocore.network.monitor
+class RateMonitor:
+    def __init__(self, population: Population, bin_ms: int = 10) -> None: ...
 ```
 
 Bins spike counts into fixed-duration windows and converts to per-bin
@@ -196,8 +203,14 @@ The last incomplete bin is **dropped** if the simulation ends mid-window.
 
 ## 5. `TimedArray` — pre-computed time-varying current
 
-```python
-TimedArray(values: np.ndarray | list[float], dt: float = 0.001)
+```pyi
+# sc_neurocore.network.stimulus
+class TimedArray:
+    def __init__(
+        self,
+        values: np.ndarray | list[float],
+        dt: float = 0.001,
+    ) -> None: ...
 ```
 
 Holds a 1-D array of scalar currents. `get_current(t_step)` returns
@@ -211,6 +224,9 @@ network's `dt`.
 
 ```python
 import numpy as np
+
+from sc_neurocore.network import TimedArray
+
 ramp = TimedArray(np.linspace(0, 1.0, 1000), dt=0.001)
 ramp.target = pop  # 1-second linear ramp into pop
 ```
@@ -219,9 +235,18 @@ ramp.target = pop  # 1-second linear ramp into pop
 
 ## 6. `PoissonInput` — random Poisson spike train
 
-```python
-PoissonInput(n: int, rate_hz: float, weight: float,
-             dt: float = 0.001, seed: int = 42, sources: int = 1)
+```pyi
+# sc_neurocore.network.stimulus
+class PoissonInput:
+    def __init__(
+        self,
+        n: int,
+        rate_hz: float,
+        weight: float,
+        dt: float = 0.001,
+        seed: int = 42,
+        sources: int = 1,
+    ) -> None: ...
 ```
 
 Each call to `get_current(t_step, dt=None)` draws the spikes of `sources`
@@ -246,8 +271,10 @@ A source can spike at most once in a step. A rate above `1 / dt` raises
 
 ## 7. `StepCurrent` — rectangular pulse
 
-```python
-StepCurrent(onset: int, offset: int, amplitude: float)
+```pyi
+# sc_neurocore.network.stimulus
+class StepCurrent:
+    def __init__(self, onset: int, offset: int, amplitude: float) -> None: ...
 ```
 
 Returns `amplitude` if `onset ≤ t_step < offset`, else `0.0`. Onset is
@@ -255,6 +282,8 @@ inclusive, offset exclusive. `get_current(t_step, dt=0.001)` ignores `dt`
 because the gate is purely on `t_step`.
 
 ```python
+from sc_neurocore.network import StepCurrent
+
 pulse = StepCurrent(onset=100, offset=200, amplitude=2.0)
 pulse.target = pop  # injects 2.0 from step 100 (incl) to 200 (excl)
 ```

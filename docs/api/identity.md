@@ -34,9 +34,9 @@ wheel they raise `ModuleNotFoundError` naming the method.
 ```python
 from sc_neurocore.identity import IdentitySubstrate
 
-substrate = IdentitySubstrate(n_cortical=500, n_inhibitory=200, n_memory=100)
+substrate = IdentitySubstrate(n_cortical=100, n_inhibitory=40, n_memory=20)
 substrate.inject_experience("The proof relies on Cauchy's integral formula.")
-substrate.run(duration=1.0)
+substrate.run(duration=0.05)
 state = substrate.extract_state()
 health = substrate.health_check()
 ```
@@ -86,6 +86,8 @@ from sc_neurocore.identity import Checkpoint
 
 Checkpoint.save(substrate, "session_01.npz")
 restored = Checkpoint.load("session_01.npz")
+restored.run(duration=0.05)
+Checkpoint.save(restored, "session_02.npz")
 merged = Checkpoint.merge(["session_01.npz", "session_02.npz"])
 ```
 

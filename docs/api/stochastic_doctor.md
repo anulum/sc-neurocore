@@ -88,6 +88,7 @@ print(report.max_correlation)
 print(report.to_json())
 
 # Drift monitoring
+correlation_stream = np.linspace(0.0, 0.8, 50)  # one measured correlation for each window
 dd = DriftDetector(alpha=0.1, threshold=0.3)
 for scc_value in correlation_stream:
     if dd.observe(scc_value):

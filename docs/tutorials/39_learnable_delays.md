@@ -101,8 +101,11 @@ print(f"Learned delays: {int_delays}")
 delay_array = delay_layer.to_nir_delay_array()
 
 # Use in network engine
-from sc_neurocore.network.projection import Projection
-proj = Projection(src_pop, tgt_pop, weight=0.1, delay=delay_array)
+from sc_neurocore.network import Population, Projection
+
+source = Population("LapicqueNeuron", n=10)
+target = Population("LapicqueNeuron", n=5)
+proj = Projection(source, target, weight=0.1, delay=delay_array)
 ```
 
 ## 4. How Differentiable Delays Work
@@ -127,8 +130,8 @@ the optimiser whether to increase or decrease the delay.
 The trained delays integrate with the simulation engine:
 
 ```python
-from sc_neurocore.network.population import Population
-from sc_neurocore.network.projection import Projection
+from sc_neurocore.network import Population, Projection
+from sc_neurocore.neurons.models import HodgkinHuxleyNeuron
 
 pop_a = Population(HodgkinHuxleyNeuron, n=10, label="a")
 pop_b = Population(HodgkinHuxleyNeuron, n=5, label="b")

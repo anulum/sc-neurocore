@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Stochastic backpropagation guide -->
@@ -195,13 +195,15 @@ A bipolar product is `2 * product_ones / length - 1`, a unipolar one is
 
 ```python
 import json
+from pathlib import Path
 
 from sc_neurocore.training import write_stochastic_backprop_handoff_bundle
 
-with open("benchmarks/results/stochastic_backprop_export_manifest.json", encoding="utf-8") as file:
-    manifest = json.load(file)
-report = write_stochastic_backprop_handoff_bundle(manifest, "handoff")
-print(report.artefacts)
+path = Path("benchmarks/results/stochastic_backprop_export_manifest.json")
+if path.is_file():  # written by the command above
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    report = write_stochastic_backprop_handoff_bundle(manifest, "handoff")
+    print(report.artefacts)
 ```
 
 Three limits apply:

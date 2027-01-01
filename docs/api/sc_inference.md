@@ -27,7 +27,15 @@ merely within stochastic tolerance.
 ## API
 
 ```python
-from sc_neurocore.accel import sc_forward, get_backend, available_backends
+import numpy as np
+
+from sc_neurocore.accel import available_backends, get_backend, sc_forward
+from sc_neurocore.accel.vector_ops import pack_bitstream
+
+rng = np.random.default_rng(0)
+weights, input_probs = rng.random((3, 8)), rng.random(8)
+bits = (rng.random((3, 8, 4096)) < weights[..., None]).astype(np.uint8)
+weights_packed = np.stack([pack_bitstream(row) for row in bits])  # 3 outputs, 8 inputs, 64 words
 
 estimate = sc_forward(weights_packed, input_probs, length=4096, backend="auto", seed=0xACE1)
 ```

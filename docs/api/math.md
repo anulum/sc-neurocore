@@ -35,13 +35,18 @@ the chosen augmenting paths — and the floating-point accumulation of the
 transport cost — coincide.
 
 ```python
+import numpy as np
+
 from sc_neurocore.math.topology import ollivier_ricci_curvature
+
+ring = np.roll(np.eye(8), 1, axis=1)
+coupling_matrix = ring + ring.T  # a ring of eight nodes; 0 and 7 are neighbours
 
 # auto picks the fastest available compiled backend, else pure NumPy
 kappa = ollivier_ricci_curvature(coupling_matrix, i=0, j=7)
 
 # force a specific backend (raises if that backend is not built)
-kappa_rust = ollivier_ricci_curvature(coupling_matrix, 0, 7, backend="rust")
+kappa_numpy = ollivier_ricci_curvature(coupling_matrix, 0, 7, backend="python")
 ```
 
 The lighter observables (winding number, sheaf defect, connection curvature)

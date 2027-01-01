@@ -43,7 +43,8 @@ name the other one.
 
 ## 2. `TopologyReport`
 
-```python
+```pyi
+# sc_neurocore.topology.analyzer
 @dataclass
 class TopologyReport:
     n_nodes: int = 0
@@ -73,15 +74,15 @@ components, see §3.4.
 
 ## 3. `TopologyAnalyzer`
 
-```python
+```pyi
+# sc_neurocore.topology.analyzer
 class TopologyAnalyzer:
-    def __init__(self, adjacency: np.ndarray, directed: bool = False, n_path_samples: int = 100):
-        self.adj = (np.abs(adjacency) > 1e-10).astype(np.float64)
-        np.fill_diagonal(self.adj, 0)
-        self.directed = directed
-        self.n_path_samples = n_path_samples
-        self.N = self.adj.shape[0]
-
+    def __init__(
+        self,
+        adjacency: np.ndarray,
+        directed: bool = False,
+        n_path_samples: int = 100,
+    ): ...
     def analyze(self) -> TopologyReport: ...
 ```
 
@@ -120,7 +121,8 @@ relative to random, with comparable path length).
 `_avg_path_length` samples up to `self.n_path_samples` source
 nodes rather than running an all-pairs BFS:
 
-```python
+```pyi
+# sc_neurocore.topology.analyzer, excerpt
 cap = self.n_path_samples if self.n_path_samples > 0 else self.N
 for src in range(min(self.N, cap)):
     dist = self._bfs(A, src)

@@ -8,8 +8,11 @@ plasticity weights mapped into biological ranges via a sharpened
 sigmoid, so the neuron tunes its own dynamics in response to novelty.
 
 ```python
+import numpy as np
+
 from sc_neurocore.arcane_zenith import create_arcane_neuron_with_zenith_plasticity
 
+stimulus = np.random.default_rng(0).uniform(-2.0, 5.0, size=1000)
 core = create_arcane_neuron_with_zenith_plasticity(backend="torch")
 for t in range(1000):
     spike = core.step(current=stimulus[t])
@@ -337,22 +340,34 @@ weights track the stimulus's surprise profile rather than saturating.
 
 ### 6.1 `ArcaneZenithCognitiveCore`
 
-```python
+```pyi
+# sc_neurocore.arcane_zenith
 class ArcaneZenithCognitiveCore:
-    neuron: ArcaneNeuron
-    tau_rule:  TorchRuleLayer | RustRuleLayer | RustWgpuRuleLayer  # 1 synapse
-    nov_rule:  TorchRuleLayer | RustRuleLayer | RustWgpuRuleLayer  # 1 synapse
-    conf_rule: TorchRuleLayer | RustRuleLayer | RustWgpuRuleLayer  # 1 synapse
-    lr_rule:   TorchRuleLayer | RustRuleLayer | RustWgpuRuleLayer  # 1 synapse
-
-    def __init__(self, backend: str = "torch", **kwargs) -> None: ...
+    def __init__(self, backend: str = "torch", **kwargs: Any) -> None: ...
     def step(self, current: float) -> int: ...
-    def step_from_bio_rates(self, rates: dict[int, float]) -> None: ...
+    def step_from_bio_rates(self, rates: Dict[int, float]) -> None: ...
+    def evaluate_bio_pathway_resilience(
+        self,
+        rates: Dict[int, float],
+        *,
+        pathway_name: str,
+        bitstream_length: int = 256,
+        radiation_profile: RadiationProfile | None = None,
+        seed: int = 0,
+    ) -> Dict[str, Any]: ...
+    def run_meta_learning_episode(
+        self,
+        currents: Sequence[float],
+        *,
+        reset_before: bool = False,
+    ) -> Dict[str, Any]: ...
+    def export_reasoning_trace(self) -> Dict[str, float]: ...
+    def export_symbolic_reasoning_log(self) -> Dict[str, Any]: ...
     def step_from_genome(self, genome: Genome) -> None: ...
     def reset(self) -> None: ...
-    def get_state(self) -> dict[str, Any]: ...
-    def get_state_dict(self) -> dict[str, Any]: ...
-    def load_state_dict(self, state_dict: dict[str, Any]) -> None: ...
+    def get_state(self) -> Dict[str, Any]: ...
+    def get_state_dict(self) -> Dict[str, Any]: ...
+    def load_state_dict(self, state_dict: Dict[str, Any]) -> None: ...
 ```
 
 Initial rule weights are fixed: ``tau_rule = 0.5``, ``nov_rule = 0.2``,
@@ -408,11 +423,12 @@ ArcaneNeuron state; for full-state checkpointing combine with
 
 ### 6.3 Factory
 
-```python
+```pyi
+# sc_neurocore.arcane_zenith
 def create_arcane_neuron_with_zenith_plasticity(
     backend: str = "torch",
-    **kwargs,
-) -> ArcaneZenithCognitiveCore
+    **kwargs: Any,
+) -> ArcaneZenithCognitiveCore: ...
 ```
 
 ``backend`` ∈ ``{"torch", "rust", "rust-wgpu"}``. Extra ``kwargs`` are

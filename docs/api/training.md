@@ -21,7 +21,11 @@ settle-and-nudge equilibrium-propagation protocol. It is exported from
 `sc_neurocore.training` for direct selection:
 
 ```python
+import numpy as np
+
 from sc_neurocore.training import EPNetwork
+
+x = np.array([0.2, 0.9, 0.1, 0.4])
 
 net = EPNetwork(layer_sizes=[4, 3, 2], rng_seed=42)
 prediction = net.predict(x, n_settle=20)
@@ -173,6 +177,8 @@ lower learning rates. `straight_through` passes gradients unchanged — works
 for simple architectures but is theoretically unprincipled.
 
 ```python
+import torch
+
 from sc_neurocore.training import atan_surrogate, fast_sigmoid, superspike
 from sc_neurocore.training import sigmoid_surrogate, straight_through, triangular
 
@@ -237,6 +243,7 @@ cell = LIFCell(
 )
 
 # Single-step forward
+batch, n_neurons = 4, 128
 current = torch.randn(batch, n_neurons)
 v = torch.zeros(batch, n_neurons)
 spike, v_next = cell(current, v)
@@ -274,6 +281,7 @@ v[t] = beta * v[t-1] + i_syn[t]
 ```python
 from sc_neurocore.training import SynapticCell
 cell = SynapticCell(alpha=0.9, beta=0.8, threshold=1.0)
+i_syn = torch.zeros_like(v)
 spike, i_syn_next, v_next = cell(current, i_syn, v)
 ```
 
@@ -294,6 +302,7 @@ v[t] -= spike[t] * theta_0
 ```python
 from sc_neurocore.training import ALIFCell
 cell = ALIFCell(beta=0.9, threshold=1.0, rho=0.99, beta_adapt=1.8)
+a = torch.zeros_like(v)
 spike, v_next, a_next = cell(current, v, a)
 ```
 
@@ -346,6 +355,7 @@ w[t] = rho * w[t-1] + a * (v[t-1] - v_rest) + b * spike[t]
 from sc_neurocore.training import AdExCell
 cell = AdExCell(beta=0.9, threshold=1.0, delta_t=0.5, v_rh=0.8,
                 a=0.01, b=0.1, rho=0.99, v_rest=0.0)
+w = torch.zeros_like(v)
 spike, v_next, w_next = cell(current, v, w)
 ```
 
@@ -403,6 +413,8 @@ v[t] = beta * v[t-1] + i_exc[t] - i_inh[t]
 ```python
 from sc_neurocore.training import AlphaCell
 cell = AlphaCell(alpha_exc=0.9, alpha_inh=0.85, beta=0.9)
+exc_current, inh_current = torch.rand(2, batch, n_neurons)
+i_exc, i_inh = torch.zeros(2, batch, n_neurons)
 spike, i_exc_next, i_inh_next, v_next = cell(exc_current, inh_current, i_exc, i_inh, v)
 ```
 
@@ -433,6 +445,7 @@ its spikes.
 ```python
 from sc_neurocore.training import RecurrentLIFCell
 cell = RecurrentLIFCell(n_neurons=128, beta=0.9)
+spike_prev = torch.zeros_like(v)
 spike, v_next = cell(current, v, spike_prev)
 ```
 
@@ -686,6 +699,8 @@ All three encoders refuse a NaN or an infinity in the input with a
 ```python
 from sc_neurocore.training import spike_count_loss, membrane_loss, spike_rate_loss
 
+targets = torch.randint(0, 10, (32,))  # the classes of the 32 images above
+
 # Cross-entropy on spike counts (default, recommended)
 loss = spike_count_loss(spike_counts, targets)
 
@@ -761,7 +776,14 @@ One full pass through the training set. Handles timestep expansion,
 loss computation, gradient clipping.
 
 ```python
+from torch.utils.data import DataLoader, TensorDataset
+
 from sc_neurocore.training import train_epoch
+
+images = TensorDataset(torch.rand(64, 1, 28, 28), torch.randint(0, 10, (64,)))
+train_loader = test_loader = DataLoader(images, batch_size=32)
+model = SpikingNet(n_input=784, n_hidden=128, n_output=10).to(device)
+optimizer = torch.optim.Adam(model.parameters())
 
 avg_loss, accuracy = train_epoch(
     model,
@@ -769,7 +791,7 @@ avg_loss, accuracy = train_epoch(
     optimizer,
     n_timesteps=25,
     loss_fn=spike_count_loss,  # any (spike_counts, targets) → scalar
-    device="cuda",
+    device=device,
     max_grad_norm=1.0,         # None to disable clipping
     flatten_input=True,        # False for ConvSpikingNet
 )
@@ -785,7 +807,7 @@ Same as `train_epoch` but with `torch.no_grad()` and `model.eval()`.
 ```python
 from sc_neurocore.training import evaluate
 
-val_loss, val_acc = evaluate(model, test_loader, n_timesteps=25, device="cuda")
+val_loss, val_acc = evaluate(model, test_loader, n_timesteps=25, device=device)
 ```
 
 Both functions return the mean loss and the accuracy over the samples, not over the
@@ -806,7 +828,7 @@ Record spike activity per layer during forward pass. Attach to any
 from sc_neurocore.training import SpikeMonitor
 
 monitor = SpikeMonitor(model)
-spike_counts, mem = model(x)
+spike_counts, mem = model(torch.rand(25, 32, 784, device=device))
 
 # Retrieve spikes for a specific layer
 for name in monitor.layer_names:
@@ -846,7 +868,8 @@ from sc_neurocore.training import population_decode
 
 # Decode angle from population of 36 neurons (10° spacing)
 preferred = torch.arange(0, 360, 10, dtype=torch.float32)
-angle = population_decode(spike_counts, preferred)  # (batch,)
+population_counts = torch.randint(0, 20, (32, 36)).float()
+angle = population_decode(population_counts, preferred)  # (batch,)
 ```
 
 ### reset_states
@@ -855,7 +878,9 @@ Clear all `SpikeMonitor` instances in a list.
 
 ```python
 from sc_neurocore.training import reset_states
-reset_states([monitor1, monitor2])
+
+monitors = [SpikeMonitor(model), SpikeMonitor(model)]
+reset_states(monitors)
 ```
 
 ### Utility verification
@@ -898,6 +923,8 @@ layer = DelayLinear(
 of every sample of the batch, and the gradient reaches the layers in front of it.
 
 ```python
+T = 25
+input_spikes = (torch.rand(T, 8, 64) < 0.2).float()
 layer.reset()  # clear history between sequences and before another batch size
 for t in range(T):
     x = input_spikes[t]          # (batch, in_features)

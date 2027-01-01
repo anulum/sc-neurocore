@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Workflows of the guides from a neuron to its driver
@@ -110,7 +110,7 @@ def test_the_python_usage_of_the_guide_runs(
     """The example for a board runs as printed, on the simulated bus."""
     names, usage = _integration_guide(tmp_path)
     with _cell(tmp_path, names, bus) as cell, _importable(tmp_path, "sc_lif_driver"):
-        _run(tmp_path, [usage], {"mmio": cell})
+        _run(tmp_path, [usage], {"read": cell.read, "write": cell.write})
         seen = cell.wait(clocks=20)
     assert capsys.readouterr().out.startswith("Spikes: ")
     assert (seen.differences, seen.spikes > 10) == (0, True)

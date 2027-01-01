@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Tutorials and guides run from their first example to their last
+# SC-NeuroCore — Pages of the documentation run from their first example to their last
 
-"""Run the examples of a tutorial or a guide in order, as a reader does who types them in one session.
+"""Run the examples of every page in order, as a reader does who types them in one session.
 
 An example may use names of the ones before it. Where a block of output follows an example, the
 example prints exactly that. Every page has a Python process of its own, like the reader's.
@@ -24,129 +24,61 @@ from pathlib import Path
 
 import pytest
 
+from sc_neurocore._native import learning_bridge
 from tests.engine_requirement import require_engine
+from tests.test_docs_printed_examples import PAGES as PRINTED
 from tests.tutorial_session_support import EXAMPLE
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 DOCUMENTS = REPOSITORY / "docs"
-TUTORIALS = (
-    "01_stochastic_computing_fundamentals.md",
-    "02_building_your_first_snn.md",
-    "04_hyperdimensional_computing.md",
-    "05_rust_engine_performance.md",
-    "06_brunel_network_translation.md",
-    "07_mnist_sc_classification.md",
-    "08_online_learning_stdp.md",
-    "09_hardware_cosimulation.md",
-    "10_reservoir_computing.md",
-    "11_multi_scale_networks.md",
-    "12_neuromorphic_signal_processing.md",
-    "13_fixed_point_design.md",
-    "14_network_export_deployment.md",
-    "15_quantum_sc_hybrid.md",
-    "16_debugging_sc_networks.md",
-    "17_custom_neuron_models.md",
-    "18_ensemble_methods.md",
-    "19_sc_theory_deep_dive.md",
-    "20_adapter_ecosystem.md",
-    "21_formal_verification.md",
-    "22_neuron_model_selection.md",
-    "23_spike_train_analysis.md",
-    "24_biological_circuits.md",
-    "25_sc_quantum_bridge.md",
-    "26_predictive_coding.md",
-    "27_fault_tolerance.md",
-    "28_learning_rules.md",
-    "29_spikeinterface_import.md",
-    "30_nir_bridge.md",
-    "31_network_simulation_engine.md",
-    "32_identity_substrate.md",
-    "33_equation_to_verilog.md",
-    "34_arcane_neuron.md",
-    "35_model_zoo.md",
-    "36_mpi_distributed.md",
-    "38_ann_to_snn_conversion.md",
-    "40_deploy_to_fpga.md",
-    "41_energy_estimation.md",
-    "42_spike_debugger.md",
-    "43_platform_profiler.md",
-    "44_model_compression.md",
-    "45_dvs_pipeline.md",
-    "46_neurobench.md",
-    "47_autofit.md",
-    "48_digital_twin.md",
-    "49_multimodal_fusion.md",
-    "50_aer_communication.md",
-    "51_nas.md",
-    "52_formal_equiv.md",
-    "53_spike_profiler.md",
-    "54_spikformer.md",
-    "55_online_learning.md",
-    "56_architecture_doctor.md",
-    "57_spike_augmentation.md",
-    "58_continual_learning.md",
-    "59_chip_compiler.md",
-    "60_temporal_verification.md",
-    "61_explainability.md",
-    "62_privacy.md",
-    "63_fault_resilience.md",
-    "64_encoding_optimizer.md",
-    "65_event_driven.md",
-    "66_snn_optimizer.md",
-    "67_spike_dsp.md",
-    "68_homeostasis.md",
-    "69_multi_timescale.md",
-    "70_spike_codec.md",
-    "71_symbolic_reasoning.md",
-    "72_energy_accounting.md",
-    "73_spike_gnn.md",
-    "74_reservoir.md",
-    "75_spike_norm.md",
-    "77_qat.md",
-    "78_residual.md",
-    "79_control.md",
-    "80_contrastive.md",
-    "81_transfer.md",
-    "82_spike_ode.md",
-    "83_topology.md",
-    "84_few_shot.md",
-)
-GUIDES = (
-    "ADVANCED_USAGE_PATTERNS.md",
-    "EXAMPLES.md",
-    "FOR_RESEARCH_LABS.md",
-    "alternative_paths.md",
-    "async_aer_hdl.md",
-    "bci_codec.md",
-    "carbon_sustainability.md",
-    "compiler_intelligence.md",
-    "dvs_pipeline.md",
-    "faq.md",
-    "formal_verification.md",
-    "function_call_domains.md",
-    "install_profiles.md",
-    "kuramoto_phase_hdl.md",
-    "multi_target_deployment.md",
-    "nas_guide.md",
-    "neuron_integrator_paths.md",
-    "pipeline_adaptive_precision.md",
-    "precision_modes.md",
-    "research_platforms.md",
-    "riscv_integration.md",
-    "side_channel_encoding.md",
-    "spike_codec_cli.md",
-    "static_analysis_guide.md",
-    "stochastic_source_emitters.md",
-    "studio.md",
-    "supported_workflows.md",
-    "universal_coverage_api_reference.md",
-    "verification_debug.md",
-)
-PAGES = (*(f"tutorials/{name}" for name in TUTORIALS), *(f"guides/{name}" for name in GUIDES))
+#: Pages of the model catalogue; tests/test_docs_model_pages_in_order.py runs them.
+MODELS = "api/models/"
+#: Pages whose examples do not run here, with the reason. The table only gets shorter.
+LEFT_OUT = {
+    "api/bio.md": "its maintainer has not measured the examples yet",
+    "api/bioware.md": "its maintainer has not measured the examples yet",
+    "api/bridges/dna_mapper.md": "its maintainer has not measured the examples yet",
+    "api/conversion.md": "needs the native libraries that the page builds",
+    "api/evo_substrate.md": "needs the extension that the page builds and a file of the checkout",
+    "api/gpu.md": "needs an engine built for a graphics card, and the card",
+    "api/julia_solvers.md": "runs a benchmark in Julia with DifferentialEquations.jl",
+    "api/proto.md": "imports the module that protoc writes",
+    "api/quantum_cognition.md": "its maintainer has not measured the examples yet",
+    "api/sc_compte_wm_network.md": "builds the Rust program of the network with Cargo",
+    "api/transcriptomic.md": "its maintainer has not measured the examples yet",
+    "development/licensing.md": "asks the licence service",
+    "guides/INTEGRATION_GUIDE.md": "runs on the PYNQ board",
+    "guides/local_llm_bridge.md": "talks to a language model that runs on the reader's machine",
+    "reports/SC_NEUROCORE_COMPREHENSIVE_STATE_REPORT_2026-02-01.md": "a report of its date",
+    "reports/SC_NEUROCORE_DRIVER_MANUAL.md": "a report of its date",
+    "research/SC_NEUROCORE_V3.7_ADAPTIVE_RUNTIME_ENGINE_STUDY.md": "a study of its date",
+    "studio/event-training.md": "reads the recordings that the operator has downloaded",
+    "studio/replay-and-export.md": "shows an exported script without its digest",
+    "tutorials/fpga_deploy_cookbook.md": "exports the network that the reader has trained",
+}
 #: Packages that a page tells its reader to install.
-EXTRAS = ("matplotlib", "nir", "pennylane", "sklearn", "torch")
+EXTRAS = ("jax", "matplotlib", "mpi4py", "nir", "pennylane", "pint", "sklearn", "tables", "torch")
 #: Programs that the examples of a page start.
 PROGRAMS = ("iverilog", "sby")
+#: The opening of a Python example, also of one that an indent or another fence hides from EXAMPLE.
+OPENING = re.compile(r"^[ \t]*(?:`{3,}|~{3,})[ \t]*(?:python|py)\b", re.M | re.I)
+
+
+def pages_with_examples() -> list[str]:
+    """Return the path of every page with a Python example, below the folder of the documents."""
+    return sorted(
+        page.relative_to(DOCUMENTS).as_posix()
+        for page in DOCUMENTS.rglob("*.md")
+        if page.relative_to(DOCUMENTS).parts[0] != "internal"
+        and OPENING.search(page.read_text(encoding="utf-8"))
+    )
+
+
+PAGES = [
+    name
+    for name in pages_with_examples()
+    if name not in LEFT_OUT and name not in PRINTED and not name.startswith(MODELS)
+]
 
 
 def run_page(page: Path, folder: Path) -> subprocess.CompletedProcess[str]:
@@ -155,7 +87,7 @@ def run_page(page: Path, folder: Path) -> subprocess.CompletedProcess[str]:
     Parameters
     ----------
     page : Path
-        The tutorial or guide.
+        The page.
     folder : Path
         Working directory with any files the reader supplies.
 
@@ -164,7 +96,7 @@ def run_page(page: Path, folder: Path) -> subprocess.CompletedProcess[str]:
     subprocess.CompletedProcess[str]
         The ended process with what it printed.
     """
-    paths = [str(REPOSITORY / part) for part in ("bridge", "src", ".")]
+    paths = [str(REPOSITORY / part) for part in ("bridge", "src", ".", "research")]
     if "PYTHONPATH" in os.environ:
         paths.append(os.environ["PYTHONPATH"])
     return subprocess.run(
@@ -175,6 +107,70 @@ def run_page(page: Path, folder: Path) -> subprocess.CompletedProcess[str]:
         text=True,
         check=False,
     )
+
+
+def require_what_a_page_uses(text: str) -> None:
+    """Skip a page whose reader has installed more than this environment holds.
+
+    Parameters
+    ----------
+    text : str
+        The page.
+    """
+    imported = set(re.findall(r"^ *(?:import|from) (\w+)", text, re.M))
+    if "sc_neurocore_engine" in imported:
+        require_engine()
+    for package in EXTRAS:
+        if package in imported and importlib.util.find_spec(package) is None:
+            pytest.skip(f"the page uses {package}")
+    for program in PROGRAMS:
+        if f'"{program}"' in text and shutil.which(program) is None:
+            pytest.skip(f"the page starts {program}")
+    if "learning_bridge" in text and not learning_bridge.is_available():
+        pytest.skip("the page uses the library of the learning rules")
+
+
+def supply_what_a_page_reads(name: str, folder: Path) -> None:
+    """Lay the files into a folder that the reader of a page has there.
+
+    Parameters
+    ----------
+    name : str
+        Path of the page below the folder of the documents.
+    folder : Path
+        Empty folder in which the examples run.
+    """
+    if name == "guides/bci_codec.md":
+        from tests.codec_guide_inputs import write_electrode_recording
+
+        write_electrode_recording(folder)
+    elif name == "guides/spike_codec_cli.md":
+        from tests.codec_guide_inputs import write_verified_events, write_waveform_outputs
+
+        write_verified_events(folder)
+        write_waveform_outputs(folder)
+    elif name == "api/formal_equivalence.md":
+        (folder / "hdl" / "equiv").mkdir(parents=True)
+        for source in ("sc_lif_neuron.v", "equiv/sc_lif_reference.v"):
+            shutil.copy(REPOSITORY / "hdl" / source, folder / "hdl" / source)
+
+
+def check_page(name: str, folder: Path) -> None:
+    """Run a page and hold it to the output it states.
+
+    Parameters
+    ----------
+    name : str
+        Path of the page below the folder of the documents.
+    folder : Path
+        Empty folder in which the examples run.
+    """
+    text = (DOCUMENTS / name).read_text(encoding="utf-8")
+    assert len(EXAMPLE.findall(text)) == len(OPENING.findall(text))
+    require_what_a_page_uses(text)
+    supply_what_a_page_reads(name, folder)
+    ended = run_page(DOCUMENTS / name, folder)
+    assert ended.returncode == 0, ended.stdout + ended.stderr
 
 
 @pytest.mark.parametrize("name", PAGES)
@@ -188,30 +184,13 @@ def test_a_page_runs_from_top_to_bottom(name: str, tmp_path: Path) -> None:
     tmp_path : Path
         Empty folder in which the examples run.
     """
-    text = (DOCUMENTS / name).read_text(encoding="utf-8")
-    imported = set(re.findall(r"^ *(?:import|from) (\w+)", text, re.M))
-    if "sc_neurocore_engine" in imported:
-        require_engine()
-    for package in EXTRAS:
-        if package in imported and importlib.util.find_spec(package) is None:
-            pytest.skip(f"the page uses {package}")
-    for program in PROGRAMS:
-        if f'"{program}"' in text and shutil.which(program) is None:
-            pytest.skip(f"the page starts {program}")
-    assert len(EXAMPLE.findall(text)) == len(
-        re.findall(r"^[ \t]*(?:`{3,}|~{3,})[ \t]*(?:python|py)\b", text, re.M | re.I)
-    )
-    if name == "guides/bci_codec.md":
-        from tests.codec_guide_inputs import write_electrode_recording
+    check_page(name, tmp_path)
 
-        write_electrode_recording(tmp_path)
-    elif name == "guides/spike_codec_cli.md":
-        from tests.codec_guide_inputs import write_verified_events, write_waveform_outputs
 
-        write_verified_events(tmp_path)
-        write_waveform_outputs(tmp_path)
-    ended = run_page(DOCUMENTS / name, tmp_path)
-    assert ended.returncode == 0, ended.stdout + ended.stderr
+def test_only_pages_with_examples_are_left_out() -> None:
+    """A page that is gone, or whose last example is gone, leaves the table too."""
+    assert set(LEFT_OUT) <= set(pages_with_examples())
+    assert not set(LEFT_OUT) & set(PRINTED)
 
 
 def test_a_page_that_prints_something_else_is_refused(tmp_path: Path) -> None:

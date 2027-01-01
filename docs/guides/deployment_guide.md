@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Deployment guide -->
@@ -19,8 +19,10 @@ Estimate LUT/FF/DSP/BRAM usage in milliseconds — no Vivado/Quartus needed:
 
 ```python
 from sc_neurocore.compiler.deployment import estimate_resources
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 
 # Generate Verilog first
+neuron = UniversalNeuron.from_schema("lif")
 verilog = neuron.to_verilog(module_name="sc_lif", data_width=16, fraction=8)
 
 # Estimate resources

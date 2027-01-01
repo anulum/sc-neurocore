@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 
 # Block-FP / MXFP Encoding
@@ -585,20 +585,30 @@ When training networks for MXFP deployment, apply quantisation-aware
 training (QAT) to minimise accuracy loss:
 
 ```python
-# PyTorch QAT example (pseudo-code)
-# After training in FP32:
-for layer in model.layers:
-    weights_fp32 = layer.weight.data.flatten().tolist()
-    blocks = []
-    for i in range(0, len(weights_fp32), 32):
-        block = weights_fp32[i:i+32]
-        if len(block) < 32:
-            block += [0.0] * (32 - len(block))
+import torch
+
+model = torch.nn.Sequential(torch.nn.Linear(16, 32), torch.nn.ReLU(), torch.nn.Linear(32, 4))
+
+
+def quantised(weight):
+    """Return the weights as MXFP8 holds them, with the gradient of the weights themselves."""
+    values = weight.detach().flatten().tolist()
+    decoded = []
+    for i in range(0, len(values), 32):
+        block = values[i:i+32] + [0.0] * (32 - len(values[i:i+32]))
         exp, elems = mxfp_encode_block(block, MXFP8_E4M3)
-        decoded = mxfp_decode_block(exp, elems, MXFP8_E4M3)
-        blocks.extend(decoded)
-    # Use decoded weights as STE (Straight-Through Estimator)
-    # for the next training iteration
+        decoded += mxfp_decode_block(exp, elems, MXFP8_E4M3)
+    rounded = torch.tensor(decoded[:len(values)]).reshape(weight.shape)
+    return weight + (rounded - weight).detach()  # straight-through estimator
+
+
+# One training step whose forward pass uses the quantised weights
+parameters = {
+    name: quantised(value) if name.endswith("weight") else value
+    for name, value in model.named_parameters()
+}
+output = torch.func.functional_call(model, parameters, torch.rand(8, 16))
+output.square().mean().backward()
 ```
 
 ---

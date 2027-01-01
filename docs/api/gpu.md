@@ -431,7 +431,7 @@ Exposed via PyO3. Module: `sc_neurocore_engine`.
 
 #### Constructor
 
-```python
+```text
 GpuDenseLayer(n_inputs, n_neurons, length=1024, seed=24301, max_batch=256)
 ```
 

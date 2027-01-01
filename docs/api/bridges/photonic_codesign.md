@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996-2026 Miroslav Sotek. All rights reserved. -->
-<!-- © Code 2020-2026 Miroslav Sotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 
@@ -24,6 +24,8 @@ sign-off inputs that remain necessary before fabrication claims.
 ## Public API
 
 ```python
+import numpy as np
+
 from sc_neurocore.bridges import (
     PhotonicCoDesignConfig,
     StochasticPhotonicCoDesignLoop,
@@ -32,6 +34,7 @@ from sc_neurocore.bridges import (
 loop = StochasticPhotonicCoDesignLoop(
     PhotonicCoDesignConfig(bitstream_length=1024, run_fdtd=True)
 )
+adjacency = np.array([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 0.0]])  # a chain of three
 report = loop.compile(adjacency, probabilities=[0.25, 0.5, 0.75])
 ```
 

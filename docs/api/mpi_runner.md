@@ -258,7 +258,7 @@ bandwidth (≥ 10 GB/s) but worth noting on slower interconnects.
 `MPIRunner.run(n_steps, dt=0.001)` is the per-rank simulation loop
 (pseudocode):
 
-```python
+```text
 np.random.set_state(network.rank_draws or first_state(network.seed, rank))
 all_spikes = {i: zeros(pop.n) for i, pop in enumerate(populations)}
 
@@ -321,7 +321,7 @@ travel, and such a model runs.
 
 The module performs the `mpi4py` import at top-level inside a `try`:
 
-```python
+```text
 try:
     from mpi4py import MPI
     HAS_MPI = True

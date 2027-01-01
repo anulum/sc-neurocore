@@ -223,13 +223,14 @@ results.
 
 ## 3. Public API
 
-```python
+```pyi
+# sc_neurocore.network.cortical_column
 class CorticalColumn:
     def __init__(
         self,
         scale: float = 0.1,
-        bg_rate: float = 8.0,
-        g_inh: float = 4.0,
+        bg_rate: float = BG_RATE,
+        g_inh: float = G_INH,
         scale_correction: bool = True,
         delay_distribution: bool = True,
         n_delay_bins: int = 5,
@@ -237,20 +238,24 @@ class CorticalColumn:
         seed: int | None = None,
         backend: str = "auto",
     ) -> None: ...
-
+    @property
+    def active_backend(self) -> str: ...
+    @staticmethod
+    def population_sizes(scale: float) -> dict[str, int]: ...
     def step(self, dt: float = 0.1) -> dict[str, np.ndarray]: ...
     def simulate(
-        self, duration_ms: float, dt: float = 0.1,
+        self,
+        duration_ms: float,
+        dt: float = 0.1,
     ) -> dict[str, np.ndarray]: ...
     def population_rates(
-        self, rasters: dict[str, np.ndarray],
-        dt: float = 0.1, burn_in_ms: float = 200.0,
+        self,
+        rasters: dict[str, np.ndarray],
+        dt: float = 0.1,
+        burn_in_ms: float = 200.0,
     ) -> dict[str, float]: ...
     def total_indegree(self, target: str) -> int: ...
     def reset_state(self) -> None: ...
-
-    @property
-    def active_backend(self) -> str: ...
     @property
     def population_names(self) -> Sequence[str]: ...
 ```

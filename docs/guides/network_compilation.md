@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 
 # Network-Level Compilation
@@ -164,7 +164,7 @@ explicitly:
 sc-neurocore compile-nir model.nir --interconnect folded -o build/
 ```
 
-```python
+```text
 result = compile_network_to_fpga(graph, interconnect="folded")
 result.folded_metrics  # FoldedResourceMetrics: populations, pe_instances, shared_multipliers,
                        # state_ram_bits, param_rom_bits, cycles_per_tick, direct_neuron_instances,

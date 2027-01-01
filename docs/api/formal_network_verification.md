@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 
 # Network Formal Verification
@@ -162,8 +162,9 @@ from pathlib import Path
 from sc_neurocore.formal import validate_formal_network_report
 
 report_path = Path("build/formal/formal_rate_bound_report.json")
-payload = json.loads(report_path.read_text(encoding="utf-8"))
-validate_formal_network_report(payload, artifact_root=report_path.parent)
+if report_path.is_file():  # written by the command above
+    payload = json.loads(report_path.read_text(encoding="utf-8"))
+    validate_formal_network_report(payload, artifact_root=report_path.parent)
 ```
 
 ## Python API

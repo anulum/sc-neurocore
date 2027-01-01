@@ -233,11 +233,9 @@ that many solves per case; without an argument it times 100. Up to version
 
 ### 6.1 `JuliaFusionSolver`
 
-```python
+```pyi
+# sc_neurocore.accel.julia.solvers
 class JuliaFusionSolver:
-    julia_script: Path        # absolute path to fusion_solver.jl
-    _julia_bin: str           # resolved via shutil.which("julia")
-
     def __init__(self, julia_bin: str | None = None) -> None: ...
     def run_dynamics(self, steps: int) -> None: ...
 ```

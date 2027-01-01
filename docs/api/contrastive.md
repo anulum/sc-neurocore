@@ -84,8 +84,12 @@ package records no order for this kernel yet, so `"auto"` runs Python today.
 ```python
 from sc_neurocore.accel import contrastive_ssl
 
-loss = contrastive_ssl.infonce_loss(view_a, view_b, temperature=0.5, backend="mojo")
-weights = contrastive_ssl.csdp_update(weights, pre, post, positive=True, backend="julia")
+for backend in ("python", "julia", "mojo"):
+    if contrastive_ssl.backend_available(backend):
+        loss = contrastive_ssl.infonce_loss(view_a, view_b, temperature=0.5, backend=backend)
+        weights = contrastive_ssl.csdp_update(
+            W, real_spikes, real_activations, positive=True, backend=backend
+        )
 ```
 
 Parity bounds against Python, held by `tests/test_contrastive_ssl_julia_parity.py`

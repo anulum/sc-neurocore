@@ -65,6 +65,11 @@ Each sample of a batch has its own history. A delay may lie anywhere in
 nearer end and gets no gradient there; put it back after the optimiser step:
 
 ```python
+import torch
+
+from sc_neurocore.training import DelayLinear
+
+layer = DelayLinear(16, 64, max_delay=8)
 with torch.no_grad():
     layer.delay.clamp_(0, layer.max_delay)
 ```
@@ -137,12 +142,14 @@ nir_delays = model.delay1.to_nir_delay_array()  # flat float64
 # The network engine with the trained delays and weights. The arrays run through the
 # synapses of input 0 first, then those of input 1.
 import numpy as np
-from sc_neurocore.network.projection import Projection
+
+from sc_neurocore.network import Population, Projection
+
 layer = model.delay1
 n_in, n_out = layer.in_features, layer.out_features
 proj = Projection(
-    src_pop,
-    tgt_pop,
+    Population("LapicqueNeuron", n_in),
+    Population("LapicqueNeuron", n_out),
     weight=1.0,
     delay=nir_delays,
     topology=(

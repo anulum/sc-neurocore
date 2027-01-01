@@ -8,10 +8,12 @@ Spike train recording and analysis utilities.
 
 ```python
 from sc_neurocore import BitstreamSpikeRecorder
+from sc_neurocore.neurons.models import LapicqueNeuron
 
+neuron = LapicqueNeuron()
 recorder = BitstreamSpikeRecorder(dt_ms=1.0)
 for _ in range(1000):
-    spike = neuron.step(current)
+    spike = neuron.step(1.5)
     recorder.record(spike)
 
 print(f"Total spikes: {recorder.total_spikes()}")

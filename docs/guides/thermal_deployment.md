@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 
 # Thermal-Aware Deployment
@@ -200,7 +200,9 @@ estimate_thermal_envelope()
 
 ```python
 from sc_neurocore.compiler.static_analysis import estimate_power
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
 
+verilog_source = UniversalNeuron.from_schema("lif").to_verilog(module_name="sc_lif")
 pe = estimate_power(
     verilog_source,       # Generated Verilog string
     data_width=16,
@@ -221,12 +223,15 @@ For post-simulation runs, pass a VCD trace so the dynamic term is driven by
 observed bit transitions instead of structural defaults:
 
 ```python
-pe = estimate_power(
-    verilog_source,
-    activity_vcd="build/sc_lif.vcd",
-    vcd_time_units_per_cycle=5,  # e.g. 1 ns VCD units, 200 MHz clock
-    freq_mhz=200.0,
-)
+from pathlib import Path
+
+if Path("build/sc_lif.vcd").is_file():  # written by the simulation of the design
+    pe = estimate_power(
+        verilog_source,
+        activity_vcd="build/sc_lif.vcd",
+        vcd_time_units_per_cycle=5,  # e.g. 1 ns VCD units, 200 MHz clock
+        freq_mhz=200.0,
+    )
 ```
 
 ### 4.2 Thermal Analysis

@@ -342,9 +342,9 @@ assert cue_pa.max() == 200.0
 assert abs(ee_footprint.mean() - 1.0) < 1e-12
 
 network = SCCompteWMNetwork(spec)
-cue = SCCompteWMStimulus(0.0, 250.0, 200.0, center_deg=180.0)
-receipt = network.run(250.0, stimuli=(cue,))
-assert receipt.steps == 12_500
+cue = SCCompteWMStimulus(0.0, 2.0, 200.0, center_deg=180.0)
+receipt = network.run(2.0, stimuli=(cue,))  # the cue of the paper lasts 250 ms, 12,500 steps
+assert receipt.steps == 100
 assert len(receipt.final_state_sha256) == 64
 
 native = run_sc_compte_wm_network(

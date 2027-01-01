@@ -139,21 +139,26 @@ G = NeuronGroup(100, 'dv/dt = -v/tau + I/C : volt', threshold='v > 1*mV', reset=
 S = Synapses(G, G, 'w : 1', on_pre='v += w * mV')
 ```
 
-Equivalent SC-NeuroCore:
+The same connectivity as a rate-coded SC-NeuroCore layer:
 
 ```python
 # SC-NeuroCore
+import numpy as np
+
 from sc_neurocore import VectorizedSCLayer
+
+input_rates = np.full(100, 0.3)
 layer = VectorizedSCLayer(n_inputs=100, n_neurons=100, length=256)
 # Weights encode synaptic strengths as probabilities [0, 1]
 # Forward pass: input_rates → output_rates
 output_rates = layer.forward(input_rates)
 ```
 
-The SC version abstracts away the ODE integration (it's implicit in
-the bitstream processing) and operates on firing rates directly. For
-the common case of rate-coded population dynamics, this is equivalent
-and much faster.
+This layer solves no membrane equation: it multiplies rates by weights with
+bitstreams, so it answers what the rates of the target neurons are and not when
+they spike. For spike times use a `Population` with a `Projection` of
+`sc_neurocore.network`, as [Tutorial 31](../tutorials/31_network_simulation_engine.md)
+shows.
 
 ## When to use SC-NeuroCore vs Brian2/NEST
 

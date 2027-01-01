@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Compiler API reference -->
@@ -1440,7 +1440,7 @@ from sc_neurocore.compiler.quantizer import (
     quantize_weights,
 )
 
-weights = np.array([0.5, -0.3, 1.2, 0.0], dtype=np.float64)
+weights = np.array([[0.5, -0.3], [1.2, 0.0]], dtype=np.float64)
 
 # Canonical fixed-point Q8.8 path: returns the integer tensor only.
 q_weights = quantize_weights(weights, fmt="Q8.8", rounding="nearest")
@@ -1464,6 +1464,7 @@ bit-true Q8.8-weight/Q16.16-accumulator contract used by the Rust and HDL
 reference paths:
 
 ```python
+inputs = np.array([0.75, -0.5])
 compiled = compile_dense_mixed_precision(weights, fmt=QFormatMixed())
 outputs_q1616, overflow = compiled.forward_with_overflow(inputs)
 outputs = compiled.forward_float(inputs)
@@ -1649,12 +1650,14 @@ error that this stream keeps. In this example that is so for both layers.
 ### 4.5 IR Type Checker
 
 ```python
-from sc_neurocore.compiler.ir_type_checker import check_ir_types
+from sc_neurocore.compiler.ir_type_checker import IREdge, IRNode, SignalType, check_ir_types
 
-errors = check_ir_types(graph)
-if errors:
-    for e in errors:
-        print(f"Type error: {e}")
+nodes = {
+    "input": IRNode("input", "input", [], SignalType.RATE),
+    "and": IRNode("and", "and", [SignalType.BITSTREAM], SignalType.BITSTREAM),
+}
+for error in check_ir_types(nodes, [IREdge("input", "and")]):
+    print(error.message)
 ```
 
 Signal types: `BITSTREAM`, `RATE`, `SPIKE`, `FIXED`, `ANY`.
@@ -1662,6 +1665,8 @@ Signal types: `BITSTREAM`, `RATE`, `SPIKE`, `FIXED`, `ANY`.
 ### 4.6 Static Analysis
 
 ```python
+from pathlib import Path
+
 from sc_neurocore.compiler.static_analysis import (
     prove_fixed_point_envelope,
     prove_no_overflow,
@@ -1705,13 +1710,14 @@ pe = estimate_power(
     process_nm=28,
 )
 
-# Use measured VCD switching activity when available
-pe_vcd = estimate_power(
-    verilog,
-    activity_vcd="build/sc_lif.vcd",
-    vcd_time_units_per_cycle=5,
-    freq_mhz=200.0,
-)
+# Use measured VCD switching activity when a simulation has written it
+if Path("build/sc_lif.vcd").is_file():
+    pe = estimate_power(
+        verilog,
+        activity_vcd="build/sc_lif.vcd",
+        vcd_time_units_per_cycle=5,
+        freq_mhz=200.0,
+    )
 ```
 
 ### 4.7 Deployment
@@ -1788,16 +1794,25 @@ Python and C setter names use `set_v_rest`/`sc_lif_set_v_rest` suffixes.
 ### 5.1 Full Synthesis Flow
 
 ```python
-from sc_neurocore.compiler.pipeline import CompilerPipeline
+import shutil
 
-pipeline = CompilerPipeline(work_dir="build")
-netlist = pipeline.run_synthesis("build/sc_lif.v", target_fpga="ice40")
-layout = pipeline.run_pnr(netlist, target_device="up5k")
-print(layout)
+from sc_neurocore.compiler.pipeline import CompilerPipeline
+from sc_neurocore.exceptions import SCCompilerError
+
+Path("build").mkdir(exist_ok=True)
+Path("build/sc_lif.v").write_text(verilog, encoding="utf-8")
+if shutil.which("yosys") and shutil.which("nextpnr-ice40"):
+    pipeline = CompilerPipeline(work_dir="build")
+    netlist = pipeline.run_synthesis("build/sc_lif.v", target_fpga="ice40")
+    try:
+        print(pipeline.run_pnr(netlist, target_device="up5k"))
+    except SCCompilerError as error:
+        print(error)
 ```
 
 Both steps return the path of the file they wrote and raise `SCCompilerError` when a tool is missing, times
-out or fails. They need `yosys` and `nextpnr-ice40`.
+out or fails. They need `yosys` and `nextpnr-ice40`. `nextpnr` also fails when the clock stays below its
+target of 12 MHz, as it does for this neuron, which computes a whole step in one clock.
 
 ### 5.2 Pipeline Stages
 
@@ -1828,7 +1843,8 @@ unless a downstream tool execution record is attached.
 
 ### 6.1 CompilationResult
 
-```python
+```pyi
+# sc_neurocore.compiler.multi_target
 @dataclass
 class CompilationResult:
     target: str
@@ -1846,18 +1862,23 @@ class CompilationResult:
 
 ### 6.2 OverflowProofResult
 
-```python
+```pyi
+# sc_neurocore.compiler.overflow_proof
 @dataclass
 class OverflowProofResult:
-    safe: bool
-    guard_bits: int
-    max_intermediate_bits: int
-    overflow_possible_vars: list[str]
+    proven_safe: bool
+    expr_interval: Interval
+    q_min: float
+    q_max: float
+    margin_lo: float
+    margin_hi: float
+    limiting_term: str = ""
 ```
 
 ### 6.3 PowerEstimate
 
-```python
+```pyi
+# sc_neurocore.compiler.power_estimator
 @dataclass
 class PowerEstimate:
     dynamic_mw: float
@@ -1869,16 +1890,17 @@ class PowerEstimate:
 
 ### 6.4 ResourceEstimate
 
-```python
+```pyi
+# sc_neurocore.compiler.resource_estimator
 @dataclass
 class ResourceEstimate:
-    estimated_luts: int
-    estimated_dsps: int
-    estimated_ffs: int
-    estimated_bram_18k: int
+    luts: int
+    ffs: int
+    dsps: int
+    brams: int
     mul_count: int
     add_count: int
-    register_bits: int
+    reg_bits: int
 ```
 
 ---

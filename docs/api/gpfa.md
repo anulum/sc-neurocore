@@ -27,6 +27,12 @@ runs -- and any two language backends -- diverge from the first iteration.
   timescales `tau` are two bins, given in ms: `2 x bin_ms`.
 
 ```python
+import numpy as np
+
+from sc_neurocore.analysis.spike_stats.gpfa import gpfa, gpfa_pca_init
+
+rng = np.random.default_rng(0)
+Y = rng.poisson(3.0, size=(12, 50)).astype(float)                 # 12 neurons, 50 bins
 C, d, R, tau = gpfa_pca_init(Y, n_latents=3, bin_ms=20.0)
 ```
 
@@ -103,6 +109,7 @@ overhead -- is the fastest path and `auto` prefers it when the engine is present
 falling back to the NumPy reference otherwise. Julia, Go and Mojo run on request.
 
 ```python
+trains = [(rng.random(1000) < 0.05).astype(np.int8) for _ in range(12)]  # 1 s in steps of 1 ms
 result = gpfa(trains, n_latents=3, bin_ms=20.0, max_iter=50)   # auto -> Rust
 py     = gpfa(trains, n_latents=3, bin_ms=20.0, backend="python")
 ```

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 
@@ -373,6 +373,15 @@ transitions still clear the lease; this is not a lease-transfer mechanism.
 The decisions are readable afterwards:
 
 ```python
+from pathlib import Path
+
+from sc_neurocore.studio.platform.jobs import StudioJobManager
+
+manager = StudioJobManager(
+    root=Path("studio-jobs"),  # the folder of the supervisor that ended
+    allowed_kinds=frozenset({"analysis"}),
+    default_timeout_seconds=600.0,
+)
 for decision in manager.last_reconciliation:
     print(decision.job_id, decision.previous_status, "->", decision.status, decision.reason)
 ```

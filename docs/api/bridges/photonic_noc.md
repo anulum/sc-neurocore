@@ -82,17 +82,20 @@ the two power levels; `_C_VACUUM`, `_SI_REFRACTIVE_INDEX` and
 
 ## 3. Top-level orchestrator: `SCToPhotonic`
 
-```python
+```pyi
+# sc_neurocore.bridges.photonic_noc
 class SCToPhotonic:
     def __init__(
-        self, pitch_um: float = 250.0, arm_length_um: float = 200.0, max_channels: int = 96
-    ): ...
-
+        self,
+        pitch_um: float = 250.0,
+        arm_length_um: float = 200.0,
+        max_channels: int = 96,
+    ) -> None: ...
     def compile(
         self,
         adjacency: np.ndarray,
         node_labels: list[str] | None = None,
-        gate_specs: list[dict] | None = None,
+        gate_specs: list[Dict[str, Any]] | None = None,
         name: str = "sc_photonic",
     ) -> PhotonicCircuitDesign: ...
 ```

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 
 # Security, Sovereignty, and Compliance API Reference
 
@@ -11,16 +11,27 @@ features (§60–§67), and the `from_constraints()` universal profile construct
 
 ## 1. `HardwareProfile.from_constraints()` — Universal Constructor
 
-```python
-@classmethod
-def from_constraints(
-    cls, name: str, *, vendor: str = "Generic", family: str = "Auto",
-    platform_class: str = "custom", data_width: int | None = None,
-    fraction: int | None = None, max_freq_mhz: int = 0,
-    overflow: OverflowMode = "saturate", rounding: RoundingMode = "nearest",
-    min_precision_bits: int = 8, max_power_budget_mw: float | None = None,
-    notes: str = "",
-) -> HardwareProfile
+```pyi
+# sc_neurocore.compiler.platforms.registry
+@dataclass(frozen=True)
+class HardwareProfile:
+    @classmethod
+    def from_constraints(
+        cls,
+        name: str,
+        *,
+        vendor: str = "Generic",
+        family: str = "Auto",
+        platform_class: str = "custom",
+        data_width: int | None = None,
+        fraction: int | None = None,
+        max_freq_mhz: int | None = None,
+        overflow: OverflowMode = "saturate",
+        rounding: RoundingMode = "nearest",
+        min_precision_bits: int = 8,
+        max_power_budget_mw: float | None = None,
+        notes: str = "",
+    ) -> "HardwareProfile": ...
 ```
 
 **Auto-selection logic**: `data_width` auto-derived from `max_power_budget_mw`:

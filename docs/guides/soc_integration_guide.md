@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 
 # SoC Integration Guide
@@ -213,15 +213,31 @@ with open("sc_lif_driver.py", "w") as f:
     f.write(drv)
 ```
 
+The driver reaches the registers through two functions. On the SoC they are
+`mmio.read` and `mmio.write` of PYNQ, for example. To try the driver without a
+board, let a dictionary hold the registers. No neuron runs then, and the spike
+count stays 0:
+
+```python
+registers_of_the_core = {}
+
+
+def read(address):
+    return registers_of_the_core.get(address, 0)
+
+
+def write(address, value):
+    registers_of_the_core[address] = value
+```
+
 Generated driver usage. `reset()` returns the neuron to its first state and
 leaves it stopped until `enable()`, so it never steps with parameters that are
 not yet written:
 
 ```python
-# On the SoC (e.g. PYNQ, MicroPython)
 from sc_lif_driver import ScLifDriver
 
-drv = ScLifDriver(read_fn=mmio.read, write_fn=mmio.write)
+drv = ScLifDriver(read_fn=read, write_fn=write)
 drv.reset()
 drv.set_v_rest(-65.0)
 drv.set_v_thresh(-50.0)

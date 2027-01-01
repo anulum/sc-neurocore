@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996-2026 Miroslav Sotek. All rights reserved. -->
-<!-- © Code 2020-2026 Miroslav Sotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 
 # NIR/ONNX → FPGA Compilation Guide
@@ -627,6 +627,7 @@ result = compile_network_to_fpga(ng, module_name="cuba_net")
 from sc_neurocore.compiler.equation_compiler import Q88
 from sc_neurocore.nir_bridge import from_nir, from_scnetwork, quantise_graph
 
+nir.write("model.nir", graph)  # the graph of the section before
 network = from_nir("model.nir", dt=1.0)
 ng = from_scnetwork(network)
 q = Q88(data_width=16, fraction=8)

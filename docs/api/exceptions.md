@@ -31,12 +31,15 @@ Every public exception inherits from `SCNeuroError`, so callers can
 catch broad or narrow:
 
 ```python
+from sc_neurocore.exceptions import SCEncodingError, SCNeuroError
+from sc_neurocore.utils.bitstreams import generate_bernoulli_bitstream
+
 try:
-    layer.forward(bad_input)
-except SCEncodingError:
-    ...                      # narrow: probability/bitstream issues
-except SCNeuroError:
-    ...                      # broad: anything from sc-neurocore
+    generate_bernoulli_bitstream(p=1.5, length=64)
+except SCEncodingError as error:
+    print("narrow:", error)      # probability and bitstream issues
+except SCNeuroError as error:
+    print("broad:", error)       # anything else from sc-neurocore
 ```
 
 The four domain exceptions (`SCEncodingError`, `SCConfigError`,
@@ -47,12 +50,14 @@ keeps the library compatible with code that catches stdlib
 exceptions:
 
 ```python
-from sc_neurocore.utils.bitstreams import generate_bernoulli_bitstream
-
 try:
     generate_bernoulli_bitstream(p=1.5, length=64)
-except ValueError:           # also catches SCEncodingError
-    ...
+except ValueError as error:      # also catches SCEncodingError
+    print(type(error).__name__)
+```
+
+```text
+SCEncodingError
 ```
 
 ---

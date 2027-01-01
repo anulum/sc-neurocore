@@ -59,7 +59,7 @@ loadable.
 The generator accepts its historical positional inputs and adds explicit
 keyword-only evidence inputs:
 
-~~~python
+```python
 from pathlib import Path
 
 from sc_neurocore.safety_cert import (
@@ -119,7 +119,7 @@ destination = package.write(Path("build/safety-evidence"))
 bag = EvidenceBag()
 bag.add_from_package(package)
 assert bag.verify(destination)
-~~~
+```
 
 CertificationPackage.write creates a new destination only. It writes all
 artefacts into a private sibling directory, flushes them, computes real

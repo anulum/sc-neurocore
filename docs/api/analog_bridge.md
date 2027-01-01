@@ -54,6 +54,8 @@ The package exposes five public types, all importable from the root
 namespace:
 
 ```python
+import numpy as np
+
 from sc_neurocore.analog_bridge import (
     AEREvent,
     AnalogBridge,
@@ -200,6 +202,12 @@ marks the method as a private helper; the public entry point is
 ### 4.3 `emit_analog_config`
 
 ```python
+from types import SimpleNamespace
+
+nodes = [
+    SimpleNamespace(type="SC_WEIGHT", id="syn_0", probability=0.33),
+    SimpleNamespace(type="LIF_MEMBRANE", id="nrn_0", threshold=0.55),
+]
 config = bridge.emit_analog_config(nodes)
 # {"synapses": {id: {"dac": ..., "g_ns": ...}, ...},
 #  "neurons":  {id: {"dac": ..., "v_mv": ...}, ...},

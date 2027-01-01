@@ -61,7 +61,8 @@ raises `ImportError`: the `if HAS_LAVA` guard omits the class definitions.
 `lava_bridge.py` imports each of the following Lava modules in a block of its own
 that accepts an `ImportError`:
 
-```python
+```pyi
+# sc_neurocore.integrations.lava_bridge, excerpt
 from lava.magma.core.process.process import AbstractProcess
 from lava.magma.core.process.ports.ports import InPort, OutPort
 from lava.magma.core.process.variable import Var
@@ -114,18 +115,19 @@ bits.
 
 ### 4.1 `LoihiNetworkConfig` and `loihi_layer_step`
 
-```python
+```pyi
+# sc_neurocore.integrations.loihi_layer
 @dataclass
 class LoihiNetworkConfig:
     n_inputs: int
     n_outputs: int
-    weights: np.ndarray            # integers, shape (n_outputs, n_inputs)
-    thresholds: np.ndarray         # integers, one for each neuron
+    weights: np.ndarray  # integers, shape (n_outputs, n_inputs)
+    thresholds: np.ndarray  # integers, one for each neuron
     weight_bits: int = 8
     weight_exp: int = 0
-    decay: int = 128               # share of the membrane left after a step, in 1/256
-    bias: np.ndarray | None = None # integer current of each neuron in every step
-    reset: str = "zero"            # after a spike: "zero", or "subtract" the threshold
+    decay: int = 128  # share of the membrane left after a step, in 1/256
+    bias: np.ndarray | None = None  # integer current of each neuron in every step
+    reset: LoihiReset = "zero"  # after a spike: "zero", or "subtract" the threshold
 ```
 
 `loihi_layer_step(config, membrane, spikes)` advances such a layer by one step and
@@ -204,7 +206,8 @@ A Lava `Process` with:
 The Python-side model implementation that runs in Lava's Loihi
 simulator. The hot path is `run_spk`:
 
-```python
+```pyi
+# sc_neurocore.integrations.lava_bridge, excerpt
 def run_spk(self) -> None:
     spikes_in = self.s_in.recv()
     current = self.weights @ spikes_in

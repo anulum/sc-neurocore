@@ -195,6 +195,9 @@ $$PPR = \frac{PSC_2}{PSC_1}$$
 In our model, PPR can be computed directly:
 
 ```python
+from sc_neurocore.synapses import ShortTermPlasticitySynapse
+
+U = 0.5
 syn = ShortTermPlasticitySynapse(u_base=U)
 psc1 = syn.step(True)
 psc2 = syn.step(True)  # at ISI = dt

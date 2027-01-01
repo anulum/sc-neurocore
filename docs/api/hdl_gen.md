@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — HDL generation and hardware safety -->
@@ -379,8 +379,11 @@ tiles.
 ### 5.1 Emit a 3-layer SC network
 
 ```python
+from pathlib import Path
+
 from sc_neurocore.hdl_gen import VerilogGenerator
 
+Path("build").mkdir(exist_ok=True)
 gen = VerilogGenerator(module_name="my_sc_net_top")
 gen.add_layer("Dense", "l1", {"n_neurons": 32})
 gen.add_layer("Dense", "l2", {"n_neurons": 32})
