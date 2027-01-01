@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Network components demonstration
@@ -9,8 +9,6 @@
 """The six components give what their definitions give."""
 
 from __future__ import annotations
-
-import math
 
 import numpy as np
 import pytest
@@ -33,7 +31,8 @@ def test_the_demonstration_returns_what_it_prints(capsys: pytest.CaptureFixture[
     assert result.spins.tolist() in ([0, 0, 0], [1, 1, 1])
     assert result.energy == -2.0
     expected = np.zeros((10, 10))
-    expected[5:8, 5] = math.tanh(1.0)
+    # The events come at 10, 11 and 12 ms, and the camera forgets with 100 ms.
+    expected[5:8, 5] = np.tanh(np.exp([-0.02, -0.01, 0.0]))
     np.testing.assert_allclose(result.activity, expected, rtol=1e-6)
     assert result.frame.shape == (10, 10, 10)
     assert not result.frame[expected == 0.0].any()
