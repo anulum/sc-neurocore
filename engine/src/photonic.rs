@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Rust Photonic NoC Acceleration
@@ -159,15 +159,20 @@ pub struct CrosstalkResult {
     pub wavelength_nm: f64,
     /// Other channels whose wavelength lies within three of this channel's bandwidths.
     pub n_adjacent: usize,
-    /// `adjacent_xt_db + 10 log10(max(n_adjacent, 1))` (dB).
-    pub crosstalk_db: f64,
-    /// The channel's power minus `crosstalk_db` (dB).
-    pub osnr_db: f64,
+    /// Power that the neighbours leak into the channel, relative to its own power (dB):
+    /// `adjacent_xt_db + 10 log10(sum of their powers over its power)`. `None` without a
+    /// neighbour, because nothing leaks then.
+    pub crosstalk_db: Option<f64>,
+    /// The channel's power above that crosstalk (dB), `None` without a neighbour.
+    pub osnr_db: Option<f64>,
 }
 
 /// Analyze inter-channel crosstalk for WDM channels.
 ///
 /// channels: list of (channel_id, wavelength_nm, bandwidth_nm, power_dbm)
+///
+/// Each neighbour leaks its own power, lowered by `adjacent_xt_db`. Channels are told apart by
+/// their place in the list, so two with one id are neighbours like any other.
 pub fn analyze_crosstalk(
     channels: &[(usize, f64, f64, f64)],
     adjacent_xt_db: f64,
@@ -177,23 +182,24 @@ pub fn analyze_crosstalk(
     }
     channels
         .par_iter()
-        .map(|&(ch_id, wl, bw, power)| {
-            let n_adj = channels
-                .iter()
-                .filter(|&&(other_id, other_wl, _, _)| {
-                    other_id != ch_id && (wl - other_wl).abs() < bw * 3.0
-                })
-                .count();
-
-            let xt = adjacent_xt_db + 10.0 * (n_adj.max(1) as f64).log10();
-            let osnr = power - xt;
+        .enumerate()
+        .map(|(place, &(ch_id, wl, bw, power))| {
+            let mut n_adj = 0;
+            let mut leaked = 0.0;
+            for (other, &(_, other_wl, _, other_power)) in channels.iter().enumerate() {
+                if other != place && (wl - other_wl).abs() < bw * 3.0 {
+                    n_adj += 1;
+                    leaked += 10f64.powf((other_power - power) / 10.0);
+                }
+            }
+            let xt = (n_adj > 0).then(|| adjacent_xt_db + 10.0 * leaked.log10());
 
             CrosstalkResult {
                 channel_id: ch_id,
                 wavelength_nm: wl,
                 n_adjacent: n_adj,
                 crosstalk_db: xt,
-                osnr_db: osnr,
+                osnr_db: xt.map(|level| -level),
             }
         })
         .collect()
@@ -445,6 +451,35 @@ mod tests {
         let channels = vec![(0, 1550.0, 0.8, 0.0)];
         let result = analyze_crosstalk(&channels, -25.0);
         assert_eq!(result.len(), 1);
+        // Nothing leaks into a channel without a neighbour
+        assert_eq!((result[0].crosstalk_db, result[0].osnr_db), (None, None));
+    }
+
+    #[test]
+    fn test_crosstalk_weighs_the_power_of_each_neighbour() {
+        let near = |id, wavelength, power| (id, wavelength, 0.8, power);
+        let of = |channels: &[_]| {
+            analyze_crosstalk(channels, -25.0)
+                .iter()
+                .map(|r| (r.crosstalk_db.unwrap(), r.osnr_db.unwrap()))
+                .collect::<Vec<_>>()
+        };
+        let close = |found: (f64, f64), expected: f64| {
+            (found.0 - expected).abs() < 1e-12 && (found.1 + expected).abs() < 1e-12
+        };
+        // A neighbour ten decibels stronger leaks ten decibels more
+        let pair = of(&[near(0, 1550.0, 0.0), near(1, 1550.8, 10.0)]);
+        assert!(close(pair[0], -15.0) && close(pair[1], -35.0));
+        // The same rise of every channel changes nothing
+        let raised = of(&[near(0, 1550.0, 7.0), near(1, 1550.8, 17.0)]);
+        assert!(close(raised[0], -15.0) && close(raised[1], -35.0));
+        // Two equal neighbours give twice the power, also when all carry one id
+        let three = of(&[
+            near(4, 1550.0, 0.0),
+            near(4, 1550.8, 0.0),
+            near(4, 1551.6, 0.0),
+        ]);
+        assert!(close(three[1], -25.0 + 10.0 * 2f64.log10()));
     }
 
     #[test]

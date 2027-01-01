@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed photonic worker refusal and retained formulas
@@ -158,12 +158,11 @@ if operation == 'route':
     np.testing.assert_allclose(result['losses_db'], [0.05, 0.05, 0.18], rtol=1e-14, atol=0.)
 elif operation == 'channels':
     result = photonics.get_crosstalk_analyzer()(ids, wavelengths, bandwidths, powers)
-    expected_adj = [sum(other != own and abs(wavelengths[i] - wavelengths[j]) < bandwidths[i] * 3.
-                        for j, other in enumerate(ids[:3])) for i, own in enumerate(ids[:3])]
-    expected_xt = -25. + 10. * np.log10(np.maximum(expected_adj, 1))
-    assert result['channel_ids'] == ids[:3] and result['n_adjacent'] == expected_adj
-    np.testing.assert_allclose(result['crosstalk_db'], expected_xt, rtol=1e-14)
-    np.testing.assert_allclose(result['osnr_db'], np.array(powers[:3]) - expected_xt, rtol=1e-14)
+    # The second channel is 1 dB stronger than the first, and the third has no neighbour.
+    assert result['channel_ids'] == ids[:3] and result['n_adjacent'] == [1, 1, 0]
+    np.testing.assert_allclose(result['crosstalk_db'][:2], [-24., -26.], rtol=1e-14)
+    np.testing.assert_allclose(result['osnr_db'][:2], [24., 26.], rtol=1e-14)
+    assert result['crosstalk_db'][2] is None and result['osnr_db'][2] is None
 elif operation == 'power':
     result = native.py_ph_analyze_power_budget(sources, targets, losses)
     assert result['n_paths'] == 2 and result['passed'] == [True, False]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Photonic NoC PyO3 bindings
@@ -66,6 +66,9 @@ fn py_ph_cascade_mzi(_py: Python<'_>, phases: Vec<f64>) -> Vec<f64> {
 }
 
 /// Analyze WDM crosstalk (Rust-accelerated).
+///
+/// Crosstalk and signal-to-noise ratio of each channel are relative to its own power. Both are
+/// `None` for a channel without a neighbour.
 #[pyfunction]
 #[pyo3(signature = (channel_ids, wavelengths, bandwidths, powers, adjacent_xt_db=-25.0))]
 fn py_ph_analyze_crosstalk<'py>(
@@ -95,8 +98,8 @@ fn py_ph_analyze_crosstalk<'py>(
 
     let dict = PyDict::new(py);
     let ids: Vec<usize> = result.iter().map(|r| r.channel_id).collect();
-    let xts: Vec<f64> = result.iter().map(|r| r.crosstalk_db).collect();
-    let osnrs: Vec<f64> = result.iter().map(|r| r.osnr_db).collect();
+    let xts: Vec<Option<f64>> = result.iter().map(|r| r.crosstalk_db).collect();
+    let osnrs: Vec<Option<f64>> = result.iter().map(|r| r.osnr_db).collect();
     let adjs: Vec<usize> = result.iter().map(|r| r.n_adjacent).collect();
 
     dict.set_item("channel_ids", ids)?;

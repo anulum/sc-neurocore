@@ -1,8 +1,8 @@
 {
   "all_record_currency_totals": {
     "current": 34,
-    "outdated": 137,
-    "reviewed": 14,
+    "outdated": 138,
+    "reviewed": 13,
     "unbound": 176
   },
   "all_records": 361,
@@ -3120,7 +3120,11 @@
       "name": "isi_codec_windows.json"
     },
     {
-      "currency": "reviewed",
+      "changed": [
+        "engine/src/photonic.rs",
+        "engine/src/photonic/bindings.rs"
+      ],
+      "currency": "outdated",
       "name": "local_python_2026-07-14_photonic_crosstalk.json",
       "reviewed": [
         "src/sc_neurocore/accel/go/services/photonic_emitter/photonic_emitter_test.go"
