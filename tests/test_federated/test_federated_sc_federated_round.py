@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete rounds of federated learning
@@ -552,6 +552,35 @@ class TestFederatedRound:
         assert result is not None
         np.testing.assert_allclose(result, updates[0], atol=0.05)
 
+    def test_noise_that_others_can_draw_is_never_certified(self) -> None:
+        """Whoever knows the number of a client takes its noise away, so no epsilon holds."""
+        encoder = SCGradientEncoder(bitstream_length=512, dp=DPMechanism(epsilon=0.05))
+        client = FederatedClient(client_id=7, encoder=encoder)
+        gradients = np.array([0.21, -0.47, 0.9, -0.8])
+        streams, _, low, high = client.encode_gradients(gradients, (-1.0, 1.0))
+        copied = np.random.default_rng(7 * 7919 + 1)
+        copied.integers(1, 65535, size=len(gradients), dtype=np.int64)
+        flipped = encoder.dp.flip_probability
+        clean = [np.where(copied.random(len(bits)) < flipped, 1 - bits, bits) for bits in streams]
+        np.testing.assert_allclose(encoder.decode(clean, low, high), gradients, atol=0.15)
+        assert np.abs(encoder.decode(streams, low, high) - gradients).max() > 0.5
+
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)) for _ in range(3)]
+        labels = [rng.standard_normal(10) for _ in range(3)]
+        fr = self._make_round(clip_norm=1.0)
+        fr.clients[1:] = [
+            FederatedClient(i, fr.clients[0].encoder, np.random.default_rng()) for i in (1, 2)
+        ]
+        assert not fr.status()["noise_repeatable"]
+        assert fr.run(data, labels) is not None
+        assert fr.status()["noise_repeatable"] and not fr.status()["range_disclosed"]
+        certificate = DPCertificate.from_accountant(
+            fr.accountant, fr.clients[0].encoder.dp, bitstream_length=128
+        )
+        assert certificate.epsilon < fr.accountant.target_epsilon
+        assert certificate.to_dict()["compliant"] is False
+
     def test_a_range_stated_after_the_commitment_changes_nothing(self) -> None:
         """The commitment does not cover a range, so the round decodes with its own."""
 
@@ -583,6 +612,8 @@ class TestFederatedRound:
         labels = [rng.standard_normal(10) for _ in range(3)]
         for clip_norm, certified in ((1.0, True), (0.0, False)):
             fr = self._make_round(clip_norm=clip_norm)
+            encoder = fr.clients[0].encoder
+            fr.clients = [FederatedClient(i, encoder, np.random.default_rng()) for i in range(3)]
             assert fr.run(data, labels) is not None
             assert fr.status()["range_disclosed"] is not certified
             mechanism = fr.clients[0].encoder.dp

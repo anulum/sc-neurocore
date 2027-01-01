@@ -53,7 +53,9 @@ interrupt from the keyboard until the round is charged to the budget.
 - Set `clip_norm`. Without it the clients also send their smallest and largest gradient as they are. No
   ε covers that: the status then reports `range_disclosed`, and the certificate is never compliant.
 - Give each client its own unpredictable `rng`. Without one it draws from a generator made from its
-  number, which repeats a simulation exactly and protects nothing.
+  number, which repeats a simulation exactly and protects nothing. The status then reports
+  `noise_repeatable`, and the certificate is never compliant. A generator with a seed that others
+  know protects nothing either; only you can know that.
 - A `sampling_rate` below 1 saves work, but no ε: the aggregator sees which clients send, so do not lower
   the cost with `amplified_epsilon`. Without `rng` the draw follows from the number of the round, so that a
   simulation repeats exactly. Give `FederatedRound` an unpredictable `rng` when others must not be able to

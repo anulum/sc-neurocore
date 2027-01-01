@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Federated SC Learning with Bitstream-Level Differential Privacy
@@ -208,6 +208,8 @@ class PrivacyAccountant:
     search for a better order takes place.
 
     ``range_disclosed`` says that a round sent the true range of the gradients. No ε covers that.
+    ``noise_repeatable`` says that a client drew its noise from the generator of its number. Others
+    can draw the same noise and take it away, so the ε of the run protects nobody.
     """
 
     target_epsilon: float = 10.0
@@ -216,6 +218,7 @@ class PrivacyAccountant:
     rdp_budget: float = 0.0
     rounds_consumed: int = 0
     range_disclosed: bool = False
+    noise_repeatable: bool = False
 
     def consume_round(self, mechanism: DPMechanism, bitstream_length: int) -> bool:
         """Account for one round.
@@ -452,7 +455,8 @@ class FederatedClient:
     number, which repeats a simulation exactly and protects nothing: whoever knows the number can
     draw the same noise and take it away. Give a real participant a generator that nobody else can
     repeat, such as ``np.random.default_rng()``. An unused ``np.random.default_rng(42)``, the
-    default, counts as none. The nonce of a commitment never comes from ``rng``, because whoever
+    default, counts as none. ``noise_repeatable`` tells whether the client made its own, and a round
+    with such a client gets no certificate. The nonce of a commitment never comes from ``rng``, because whoever
     checks the commitment receives it.
     """
 
@@ -462,6 +466,7 @@ class FederatedClient:
     local_weights: Optional[np.ndarray[Any, Any]] = None
     commitment: Optional[str] = None
     nonce: Optional[bytes] = None
+    noise_repeatable: bool = field(default=False, init=False)
 
     def __post_init__(self) -> None:
         """Replace the default generator, which every client would share, by one of its own."""
@@ -469,6 +474,7 @@ class FederatedClient:
         default = np.random.default_rng(42).bit_generator
         if type(given) is type(default) and given.state == default.state:
             self.rng = np.random.default_rng(self.client_id * 7919 + 1)
+            self.noise_repeatable = True
 
     def local_train(
         self, data: np.ndarray[Any, Any], labels: np.ndarray[Any, Any], lr: float = 0.01
@@ -940,6 +946,8 @@ class FederatedRound:
             self.round_number += 1
             if not self.clip_norm > 0:
                 self.accountant.range_disclosed = True
+            if any(client.noise_repeatable for client, _ in before):
+                self.accountant.noise_repeatable = True
         elif self.round_number == number:
             # A generator that the clients share with the round stands behind the draw in their
             # states, so the draw is taken back after them.
@@ -996,6 +1004,7 @@ class FederatedRound:
             "rounds_consumed": self.accountant.rounds_consumed,
             "budget_exhausted": self.accountant.is_exhausted(),
             "range_disclosed": self.accountant.range_disclosed,
+            "noise_repeatable": self.accountant.noise_repeatable,
             "converged": self.convergence.converged,
             "trend": self.convergence.trend,
         }
@@ -1040,6 +1049,7 @@ class DPCertificate:
                 "alpha": accountant.alpha,
                 "target_epsilon": accountant.target_epsilon,
                 "range_disclosed": accountant.range_disclosed,
+                "noise_repeatable": accountant.noise_repeatable,
                 "flip_probability": mechanism.flip_probability,
             },
         )
@@ -1059,8 +1069,8 @@ class DPCertificate:
 
     @property
     def is_compliant(self) -> bool:
-        """Return whether epsilon is within the target and covers everything the clients sent."""
-        if self.accountant_state.get("range_disclosed", False):
+        """Return whether epsilon is within the target and protects everything the clients sent."""
+        if any(self.accountant_state.get(k) for k in ("range_disclosed", "noise_repeatable")):
             return False
         return bool(self.epsilon <= self.accountant_state.get("target_epsilon", float("inf")))
 

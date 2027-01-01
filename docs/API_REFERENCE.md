@@ -35307,6 +35307,8 @@ Adds up the cost of every released bit at the one order ``alpha`` and converts t
 search for a better order takes place.
 
 ``range_disclosed`` says that a round sent the true range of the gradients. No ε covers that.
+``noise_repeatable`` says that a client drew its noise from the generator of its number. Others
+can draw the same noise and take it away, so the ε of the run protects nobody.
 
 - **consume_round**(mechanism, bitstream_length)
   - Account for one round.
@@ -35360,7 +35362,8 @@ One participant in federated SC learning.
 number, which repeats a simulation exactly and protects nothing: whoever knows the number can
 draw the same noise and take it away. Give a real participant a generator that nobody else can
 repeat, such as ``np.random.default_rng()``. An unused ``np.random.default_rng(42)``, the
-default, counts as none. The nonce of a commitment never comes from ``rng``, because whoever
+default, counts as none. ``noise_repeatable`` tells whether the client made its own, and a round
+with such a client gets no certificate. The nonce of a commitment never comes from ``rng``, because whoever
 checks the commitment receives it.
 
 - **__post_init__**()
@@ -35415,7 +35418,7 @@ or about data that left them in another way.
 - **to_dict**()
   - Return the certificate as a serialisable dictionary.
 - **is_compliant**()
-  - Return whether epsilon is within the target and covers everything the clients sent.
+  - Return whether epsilon is within the target and protects everything the clients sent.
 
 ### Class `AdaptiveEpsilonScheduler`
 Dynamically adjust ε per round based on convergence state.
