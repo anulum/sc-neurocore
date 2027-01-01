@@ -63778,7 +63778,7 @@ Generates MuMax3 (.mx3) scripts for micromagnetic co-simulation.
 Generates Verilog wrappers for spintronic crossbar arrays.
 
 - **generate**(array_name, rows, cols, tech)
-  - Return a wrapper module with a weight-programming port and bitstream ports.
+  - Return a module that multiplies bitstreams by programmable weights.
 
 ### Class `RacetrackShiftRegister`
 Domain-wall racetrack memory with current-driven bit shifting.

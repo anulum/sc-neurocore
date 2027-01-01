@@ -883,12 +883,14 @@ class SpintronicVerilogGenerator:
         cols: int,
         tech: SpintronicTech,
     ) -> str:
-        """Return a wrapper module with a weight-programming port and bitstream ports.
+        """Return a module that multiplies bitstreams by programmable weights.
 
-        The module stores 16-bit Q8.8 weights written through the programming
-        port, keeps them through reset, and assigns input column 0 to every
-        output row: the weights are not used in the datapath. Its ports are
-        unpacked arrays, which need SystemVerilog.
+        The module holds a signed Q8.8 weight for each cell, written through the programming
+        port and kept through reset. A weight is used from -1 to 1, larger ones as ±1. Every
+        clock cycle with ``valid`` takes one bit of each column. A cell turns its weight into
+        a bit with a shared 16-bit shift register, turned by another number of places in
+        every column, and adds the product of both bits with the sign of the weight to the sum
+        of its row. After L bits the sums are L × Σ weight × probability on average.
 
         Parameters
         ----------
@@ -904,8 +906,16 @@ class SpintronicVerilogGenerator:
         Returns
         -------
         str
-            The module's source text.
+            The module in SystemVerilog. ``mac_out`` holds the signed sums, the one of the first
+            row in the lowest ``SUM_W`` bits.
+
+        Raises
+        ------
+        ValueError
+            If the array has no cell.
         """
+        if rows < 1 or cols < 1:
+            raise ValueError(f"the array needs rows and columns, got {rows} × {cols}")
         return f"""\
 // SC-NeuroCore — Spintronic Array Wrapper ({tech.value})
 // Auto-generated — do not edit
@@ -913,42 +923,67 @@ class SpintronicVerilogGenerator:
 module {array_name} #(
     parameter ROWS = {rows},
     parameter COLS = {cols},
-    parameter BITSTREAM_W = 256
+    parameter SUM_W = 32,
+    parameter [15:0] SEED = 16'hACE1,
+    parameter ROW_W = ROWS > 1 ? $clog2(ROWS) : 1,
+    parameter COL_W = COLS > 1 ? $clog2(COLS) : 1
 )(
-    input  wire                     clk,
-    input  wire                     rst_n,
-    input  wire [BITSTREAM_W-1:0]   bitstream_in  [0:COLS-1],
-    output wire [BITSTREAM_W-1:0]   bitstream_out [0:ROWS-1],
+    input  wire                      clk,
+    input  wire                      rst_n,
+    // Bitstreams, one bit of each column per cycle
+    input  wire                      clear,
+    input  wire                      valid,
+    input  wire [COLS-1:0]           bits_in,
+    output wire [ROWS*SUM_W-1:0]     mac_out,
     // Weight programming interface
-    input  wire [$clog2(ROWS)-1:0]  prog_row,
-    input  wire [$clog2(COLS)-1:0]  prog_col,
-    input  wire [15:0]              prog_weight,  // Q8.8
-    input  wire                     prog_en
+    input  wire [ROW_W-1:0]          prog_row,
+    input  wire [COL_W-1:0]          prog_col,
+    input  wire signed [15:0]        prog_weight,  // Q8.8
+    input  wire                      prog_en
 );
 
-    // Weight storage (maps to spintronic state via external driver)
-    reg [15:0] weights [0:ROWS-1][0:COLS-1];
-
-    // Programming
+    reg [15:0] lfsr;
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            // No reset for NVM — retain state
-        end else if (prog_en) begin
-            weights[prog_row][prog_col] <= prog_weight;
-        end
+        if (!rst_n) lfsr <= SEED;
+        else if (valid) lfsr <= {{lfsr[14:0], lfsr[15] ^ lfsr[13] ^ lfsr[12] ^ lfsr[10]}};
     end
 
-    // SC dot product per output row
+    // Every column reads eight neighbouring bits of the ring, starting at another one
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire [22:0] ring = {{lfsr[6:0], lfsr}};
+    /* verilator lint_on UNUSEDSIGNAL */
+
     genvar r, c;
     generate
         for (r = 0; r < ROWS; r = r + 1) begin : row_gen
-            wire [BITSTREAM_W-1:0] partial [0:COLS-1];
+            wire [COLS-1:0] up, down;
             for (c = 0; c < COLS; c = c + 1) begin : col_gen
-                // SC AND gate: bitstream × weight-encoded bitstream
-                assign partial[c] = bitstream_in[c]; // Simplified; actual uses LFSR threshold
+                // The cell keeps its weight through a reset (non-volatile state)
+                reg signed [15:0] weight;
+                always @(posedge clk) begin
+                    if (prog_en && prog_row == r[ROW_W-1:0] && prog_col == c[COL_W-1:0])
+                        weight <= prog_weight;
+                end
+                wire [15:0] size = weight[15] ? -weight : weight;
+                wire one = bits_in[c] && {{8'd0, ring[c % 16 +: 8]}} < size;
+                assign up[c] = one && !weight[15];
+                assign down[c] = one && weight[15];
             end
-            // OR-reduction (majority) integration point for partial products
-            assign bitstream_out[r] = partial[0]; // downstream mapper expands this tree
+            integer k;
+            reg signed [SUM_W-1:0] change, sum;
+            always_comb begin
+                change = 0;
+                for (k = 0; k < COLS; k = k + 1) begin
+                    if (up[k]) change = change + 1;
+                    if (down[k]) change = change - 1;
+                end
+            end
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) sum <= 0;
+                else if (clear) sum <= 0;
+                else if (valid) sum <= sum + change;
+            end
+            assign mac_out[r*SUM_W +: SUM_W] = sum;
         end
     endgenerate
 
