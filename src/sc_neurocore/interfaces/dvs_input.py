@@ -86,6 +86,10 @@ class DVSInputLayer:
     def process_events(self, events: list[DVSEvent]) -> Float32Array:
         """Integrate a timestamp-ordered batch of DVS events.
 
+        Every event adds one to its pixel, whatever its polarity, and decays from its own
+        time on. The surface is that of the last event, and it is the same however a
+        recording is cut into batches.
+
         Parameters
         ----------
         events : list[DVSEvent]
@@ -108,21 +112,14 @@ class DVSInputLayer:
             return _probability_surface(self.surface)
 
         current_time = self._validate_events(events)
-        dt = current_time - self.last_update_time
 
-        # Exponential decay of old activity
-        # V_new = V_old * exp(-dt/tau)
-        decay_factor = float(np.exp(-dt / self.decay_tau))
-        self.surface *= decay_factor
-
-        # Add new events
-        for x, y, _timestamp, _polarity in events:
+        # What was there and each event decay from their own time to the last one.
+        self.surface *= math.exp((self.last_update_time - current_time) / self.decay_tau)
+        for x, y, timestamp, _polarity in events:
             xi = int(x)
             yi = int(y)
             if 0 <= xi < self.width and 0 <= yi < self.height:
-                # Polarity is usually -1 or 1.
-                # We want activity map. Let's just accumulate magnitude or positive density.
-                self.surface[yi, xi] += 1.0
+                self.surface[yi, xi] += math.exp((timestamp - current_time) / self.decay_tau)
 
         # Clip/Sigmoid to [0, 1] for SC generation
         # Simple saturation

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — DVS input surface contracts
@@ -77,3 +77,25 @@ def test_dvs_negative_coordinates_ignored() -> None:
     layer = DVSInputLayer(height=2, width=2)
     out = layer.process_events([(-1, -1, 1.0, 1)])
     assert np.allclose(out, 0.0)
+
+
+def test_dvs_surface_does_not_depend_on_the_batches() -> None:
+    """One batch, batches of three and single events give the same surface."""
+    rng = np.random.default_rng(11)
+    times = np.sort(rng.uniform(0.0, 50.0, 40))
+    events = [(int(rng.integers(3)), int(rng.integers(2)), float(t), 1) for t in times]
+    surfaces = []
+    for size in (len(events), 3, 1):
+        layer = DVSInputLayer(height=2, width=3, decay_tau=10.0)
+        for start in range(0, len(events), size):
+            layer.process_events(events[start : start + size])
+        surfaces.append(layer.surface)
+    np.testing.assert_allclose(surfaces[1], surfaces[0], rtol=1e-5)
+    np.testing.assert_allclose(surfaces[2], surfaces[0], rtol=1e-5)
+
+
+def test_dvs_event_decays_from_its_own_time() -> None:
+    """An event one time constant before the last one counts as 1/e."""
+    layer = DVSInputLayer(height=1, width=2, decay_tau=10.0)
+    layer.process_events([(0, 0, 5.0, 1), (1, 0, 15.0, -1)])
+    np.testing.assert_allclose(layer.surface, [[np.exp(-1.0), 1.0]], rtol=1e-6)
