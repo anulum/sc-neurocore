@@ -8,37 +8,37 @@
     "baseline_generated_bytes": 10535,
     "baseline_generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
     "bundle_write_ns": {
-      "baseline_median": 1043976.0,
-      "candidate_delta_percent": 97.6652241047687,
-      "candidate_median": 2063577.5,
-      "candidate_minus_baseline": 1019601.5
+      "baseline_median": 1498617.0,
+      "candidate_delta_percent": 72.76959356526717,
+      "candidate_median": 2589154.5,
+      "candidate_minus_baseline": 1090537.5
     },
     "deck_generation_ns": {
-      "baseline_median": 259117.5,
-      "candidate_delta_percent": 272.3353304967823,
-      "candidate_median": 964786.0,
-      "candidate_minus_baseline": 705668.5
+      "baseline_median": 390739.0,
+      "candidate_delta_percent": 138.4799060242259,
+      "candidate_median": 931834.0,
+      "candidate_minus_baseline": 541095.0
     },
     "generated_bytes": 55143,
     "generated_output_byte_identical": false,
     "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
     "import_ns": {
-      "baseline_median": 39944064.0,
-      "candidate_delta_percent": 52.80566218800371,
-      "candidate_median": 61036791.5,
-      "candidate_minus_baseline": 21092727.5
+      "baseline_median": 36853205.5,
+      "candidate_delta_percent": 10.111450142376356,
+      "candidate_median": 40579599.0,
+      "candidate_minus_baseline": 3726393.5
     },
     "max_rss_kib": {
-      "baseline_median": 33584.0,
+      "baseline_median": 32380.0,
       "candidate_delta_percent": 0.0,
-      "candidate_median": 33584.0,
+      "candidate_median": 32380.0,
       "candidate_minus_baseline": 0.0
     },
     "subprocess_wall_ns": {
-      "baseline_median": 181184426.0,
-      "candidate_delta_percent": 25.629184872655664,
-      "candidate_median": 227620517.5,
-      "candidate_minus_baseline": 46436091.5
+      "baseline_median": 163444632.0,
+      "candidate_delta_percent": 16.380293235938147,
+      "candidate_median": 190217342.0,
+      "candidate_minus_baseline": 26772710.0
     }
   },
   "configuration": {
@@ -56,12 +56,12 @@
     "machine": "x86_64",
     "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "python_executable": "python",
-    "python_version": "3.14.11",
+    "python_version": "3.12.16",
     "warmups": 2
   },
   "evidence_class": "local_source_behaviour_change_diagnostics",
   "external_eda_executed": false,
-  "generated_at_utc": "2026-12-28T22:22:58.305856+00:00",
+  "generated_at_utc": "2027-01-01T07:49:53.760157+00:00",
   "hardware_measurement_claimed": false,
   "measurement_context": {
     "architecture": "x86_64",
@@ -81,8 +81,8 @@
       11
     ],
     "cpu_frequency_mhz": {
-      "max_observed_mhz": 3700.037,
-      "min_observed_mhz": 3699.962,
+      "max_observed_mhz": 3600.036,
+      "min_observed_mhz": 3599.963,
       "sampled_cpu_count": 12.0
     },
     "cpu_governor": [
@@ -92,20 +92,20 @@
     "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
     "host_load": "workstation under concurrent load during capture",
     "load_average_after": [
-      22.8564453125,
-      21.666015625,
-      19.5
+      27.7265625,
+      30.728515625,
+      31.00048828125
     ],
     "load_average_before": [
-      20.8486328125,
-      21.2373046875,
-      19.32861328125
+      28.62646484375,
+      31.00732421875,
+      31.09326171875
     ],
     "logical_cpu_count": 12,
     "numpy_version": "2.5.5",
     "operating_system": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "production_rerun_requirement": "rerun on reserved isolated cores with recorded affinity, governor, frequency, versions, and host-load evidence before publishing performance claims",
-    "python_version": "3.14.11",
+    "python_version": "3.12.16",
     "ram_bytes": 33422028800,
     "timing_interpretation": "use timing medians as local regression context only, not final throughput claims"
   },
@@ -122,678 +122,678 @@
   "results": {
     "candidate": {
       "bundle_write_ns": {
-        "max": 3159762,
-        "mean": 2049877.1666666667,
-        "median": 2063577.5,
-        "min": 1168895
+        "max": 8207385,
+        "mean": 2866075.6,
+        "median": 2589154.5,
+        "min": 1340972
       },
       "deck_generation_ns": {
-        "max": 1774384,
-        "mean": 996274.2333333333,
-        "median": 964786.0,
-        "min": 746349
+        "max": 1535663,
+        "mean": 929132.2666666667,
+        "median": 931834.0,
+        "min": 466571
       },
       "generated_bytes": 55143,
       "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
       "import_ns": {
-        "max": 105585555,
-        "mean": 63453139.53333333,
-        "median": 61036791.5,
-        "min": 48148303
+        "max": 87304634,
+        "mean": 43065672.53333333,
+        "median": 40579599.0,
+        "min": 24548350
       },
       "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
       "max_rss_kib": {
-        "max": 33584,
-        "mean": 33584.0,
-        "median": 33584.0,
-        "min": 33584
+        "max": 32380,
+        "mean": 32380.0,
+        "median": 32380.0,
+        "min": 32380
       },
       "sample_count": 30,
       "samples": [
         {
-          "bundle_write_ns": 1868012,
-          "deck_generation_ns": 1043672,
+          "bundle_write_ns": 2699076,
+          "deck_generation_ns": 1116451,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 63127179,
+          "import_ns": 37439264,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 201524589
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 165242951
         },
         {
-          "bundle_write_ns": 2171583,
-          "deck_generation_ns": 912460,
+          "bundle_write_ns": 2864650,
+          "deck_generation_ns": 972211,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 57539055,
+          "import_ns": 42667811,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 221041248
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 213573937
         },
         {
-          "bundle_write_ns": 2962376,
-          "deck_generation_ns": 1774384,
+          "bundle_write_ns": 2791977,
+          "deck_generation_ns": 810840,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 85392329,
+          "import_ns": 60035506,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 307096059
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 272434832
         },
         {
-          "bundle_write_ns": 1960087,
-          "deck_generation_ns": 929075,
+          "bundle_write_ns": 1982343,
+          "deck_generation_ns": 860906,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 58141622,
+          "import_ns": 44329680,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 259736777
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 191995962
         },
         {
-          "bundle_write_ns": 2152926,
-          "deck_generation_ns": 1058460,
+          "bundle_write_ns": 3546725,
+          "deck_generation_ns": 1120251,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 54216703,
+          "import_ns": 63489648,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 214686722
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 341018927
         },
         {
-          "bundle_write_ns": 1578927,
-          "deck_generation_ns": 822326,
+          "bundle_write_ns": 4075134,
+          "deck_generation_ns": 909725,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 48643345,
+          "import_ns": 34552011,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 198665512
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 202024848
         },
         {
-          "bundle_write_ns": 2461144,
-          "deck_generation_ns": 808968,
+          "bundle_write_ns": 2840964,
+          "deck_generation_ns": 1133511,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 58915809,
+          "import_ns": 87304634,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 191456760
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 281628487
         },
         {
-          "bundle_write_ns": 1168895,
-          "deck_generation_ns": 829793,
+          "bundle_write_ns": 4691634,
+          "deck_generation_ns": 1535663,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 48148303,
+          "import_ns": 55339805,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 187195151
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 272041775
         },
         {
-          "bundle_write_ns": 1498630,
-          "deck_generation_ns": 819680,
+          "bundle_write_ns": 1340972,
+          "deck_generation_ns": 518465,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 78044029,
+          "import_ns": 24548350,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 237976523
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 98838492
         },
         {
-          "bundle_write_ns": 2414556,
-          "deck_generation_ns": 816106,
+          "bundle_write_ns": 2204057,
+          "deck_generation_ns": 516503,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 53450274,
+          "import_ns": 28912652,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 218765893
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 105622253
         },
         {
-          "bundle_write_ns": 1736094,
-          "deck_generation_ns": 954671,
+          "bundle_write_ns": 2441067,
+          "deck_generation_ns": 933790,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 56236710,
+          "import_ns": 34867957,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 224060411
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 148359139
         },
         {
-          "bundle_write_ns": 1588715,
-          "deck_generation_ns": 746349,
+          "bundle_write_ns": 2577942,
+          "deck_generation_ns": 980223,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 50259324,
+          "import_ns": 35791911,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 189664668
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 167616622
         },
         {
-          "bundle_write_ns": 2066444,
-          "deck_generation_ns": 1049245,
+          "bundle_write_ns": 2377867,
+          "deck_generation_ns": 1030846,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 69882489,
+          "import_ns": 36717305,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 241732428
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 190360565
         },
         {
-          "bundle_write_ns": 2489005,
-          "deck_generation_ns": 1193732,
+          "bundle_write_ns": 2382363,
+          "deck_generation_ns": 906686,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 69504690,
+          "import_ns": 38089552,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 247665751
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 154186063
         },
         {
-          "bundle_write_ns": 1521226,
-          "deck_generation_ns": 1108294,
+          "bundle_write_ns": 4064150,
+          "deck_generation_ns": 828080,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 64430379,
+          "import_ns": 29994808,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 231525886
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 147976666
         },
         {
-          "bundle_write_ns": 2667029,
-          "deck_generation_ns": 974901,
+          "bundle_write_ns": 2187592,
+          "deck_generation_ns": 914462,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 74358790,
+          "import_ns": 40469108,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 263741941
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 190430574
         },
         {
-          "bundle_write_ns": 2230124,
-          "deck_generation_ns": 1036903,
+          "bundle_write_ns": 2014857,
+          "deck_generation_ns": 889651,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 60499489,
+          "import_ns": 44585372,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 252208976
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 185448908
         },
         {
-          "bundle_write_ns": 3159762,
-          "deck_generation_ns": 1204291,
+          "bundle_write_ns": 2020391,
+          "deck_generation_ns": 940563,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 72104200,
+          "import_ns": 41482192,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 271188175
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 205437340
         },
         {
-          "bundle_write_ns": 1569313,
-          "deck_generation_ns": 864495,
+          "bundle_write_ns": 1507478,
+          "deck_generation_ns": 494544,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 50343294,
+          "import_ns": 29740563,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 183614875
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 113017786
         },
         {
-          "bundle_write_ns": 1684855,
-          "deck_generation_ns": 954312,
+          "bundle_write_ns": 1581076,
+          "deck_generation_ns": 466571,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 57209992,
+          "import_ns": 24871847,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 211877160
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 102158503
         },
         {
-          "bundle_write_ns": 2231808,
-          "deck_generation_ns": 938297,
+          "bundle_write_ns": 1799224,
+          "deck_generation_ns": 732806,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 105585555,
+          "import_ns": 39728003,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 280480780
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 141651017
         },
         {
-          "bundle_write_ns": 1684993,
-          "deck_generation_ns": 749595,
+          "bundle_write_ns": 2360792,
+          "deck_generation_ns": 994950,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 48900842,
+          "import_ns": 33344359,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 204369060
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 147238539
         },
         {
-          "bundle_write_ns": 2634152,
-          "deck_generation_ns": 999090,
+          "bundle_write_ns": 3030606,
+          "deck_generation_ns": 705045,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 62875905,
+          "import_ns": 40690090,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 241852707
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 182747670
         },
         {
-          "bundle_write_ns": 2023461,
-          "deck_generation_ns": 977608,
+          "bundle_write_ns": 3486310,
+          "deck_generation_ns": 1275105,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 57810428,
+          "import_ns": 47213058,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 236679167
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 217566916
         },
         {
-          "bundle_write_ns": 2013037,
-          "deck_generation_ns": 928826,
+          "bundle_write_ns": 2600367,
+          "deck_generation_ns": 929878,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 61574094,
+          "import_ns": 48608186,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 227845391
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 202281890
         },
         {
-          "bundle_write_ns": 2262324,
-          "deck_generation_ns": 1087524,
+          "bundle_write_ns": 1489117,
+          "deck_generation_ns": 588324,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 78177130,
+          "import_ns": 28586191,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 239719766
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 126477967
         },
         {
-          "bundle_write_ns": 2198515,
-          "deck_generation_ns": 1055138,
+          "bundle_write_ns": 2895586,
+          "deck_generation_ns": 1037974,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 57466547,
+          "import_ns": 40883946,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 224879638
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 190074119
         },
         {
-          "bundle_write_ns": 1368220,
-          "deck_generation_ns": 938453,
+          "bundle_write_ns": 4370670,
+          "deck_generation_ns": 1271170,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 67895050,
+          "import_ns": 59676006,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 190826145
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 316779124
         },
         {
-          "bundle_write_ns": 2060711,
-          "deck_generation_ns": 1236905,
+          "bundle_write_ns": 8207385,
+          "deck_generation_ns": 1299446,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 69450755,
+          "import_ns": 66897256,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 257461549
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 252228150
         },
         {
-          "bundle_write_ns": 2069391,
-          "deck_generation_ns": 1074674,
+          "bundle_write_ns": 3549896,
+          "deck_generation_ns": 1159328,
           "generated_bytes": 55143,
           "generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
-          "import_ns": 63409875,
+          "import_ns": 51113105,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 227395644
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 321161011
         }
       ],
       "subprocess_wall_ns": {
-        "max": 307096059,
-        "mean": 229564511.73333332,
-        "median": 227620517.5,
-        "min": 183614875
+        "max": 341018927,
+        "mean": 194920701.1,
+        "median": 190217342.0,
+        "min": 98838492
       }
     },
     "parent": {
       "bundle_write_ns": {
-        "max": 2387093,
-        "mean": 1101216.1,
-        "median": 1043976.0,
-        "min": 804407
+        "max": 7785248,
+        "mean": 1767742.0,
+        "median": 1498617.0,
+        "min": 854548
       },
       "deck_generation_ns": {
-        "max": 318284,
-        "mean": 256194.66666666666,
-        "median": 259117.5,
-        "min": 172521
+        "max": 876272,
+        "mean": 388400.4666666667,
+        "median": 390739.0,
+        "min": 207223
       },
       "generated_bytes": 10535,
       "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
       "import_ns": {
-        "max": 78343223,
-        "mean": 43561521.7,
-        "median": 39944064.0,
-        "min": 31900418
+        "max": 100057120,
+        "mean": 40466930.2,
+        "median": 36853205.5,
+        "min": 21645339
       },
       "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
       "max_rss_kib": {
-        "max": 33584,
-        "mean": 33584.0,
-        "median": 33584.0,
-        "min": 33584
+        "max": 32380,
+        "mean": 32380.0,
+        "median": 32380.0,
+        "min": 32380
       },
       "sample_count": 30,
       "samples": [
         {
-          "bundle_write_ns": 916710,
-          "deck_generation_ns": 271128,
+          "bundle_write_ns": 1463278,
+          "deck_generation_ns": 359116,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 38611784,
+          "import_ns": 45639721,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 159924077
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 183307124
         },
         {
-          "bundle_write_ns": 1109550,
-          "deck_generation_ns": 318284,
+          "bundle_write_ns": 1734929,
+          "deck_generation_ns": 451113,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 51946303,
+          "import_ns": 59948585,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 185709064
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 263432016
         },
         {
-          "bundle_write_ns": 856549,
-          "deck_generation_ns": 294069,
+          "bundle_write_ns": 1447375,
+          "deck_generation_ns": 397058,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 75350768,
+          "import_ns": 30951311,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 254640475
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 180818185
         },
         {
-          "bundle_write_ns": 1046938,
-          "deck_generation_ns": 273627,
+          "bundle_write_ns": 1516868,
+          "deck_generation_ns": 446990,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 37325287,
+          "import_ns": 53155523,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 173337366
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 190225462
         },
         {
-          "bundle_write_ns": 1667418,
-          "deck_generation_ns": 279078,
+          "bundle_write_ns": 2496088,
+          "deck_generation_ns": 513167,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 78343223,
+          "import_ns": 51086830,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 312676101
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 210034256
         },
         {
-          "bundle_write_ns": 896391,
-          "deck_generation_ns": 275718,
+          "bundle_write_ns": 1655815,
+          "deck_generation_ns": 286546,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 31900418,
+          "import_ns": 49516812,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 160807702
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 256174128
         },
         {
-          "bundle_write_ns": 808811,
-          "deck_generation_ns": 248094,
+          "bundle_write_ns": 1569844,
+          "deck_generation_ns": 448389,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 35651611,
+          "import_ns": 45126670,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 154931388
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 184129589
         },
         {
-          "bundle_write_ns": 970400,
-          "deck_generation_ns": 229373,
+          "bundle_write_ns": 1314080,
+          "deck_generation_ns": 298936,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 66294252,
+          "import_ns": 36474962,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 224939237
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 147189404
         },
         {
-          "bundle_write_ns": 1379965,
-          "deck_generation_ns": 226642,
+          "bundle_write_ns": 1090211,
+          "deck_generation_ns": 242459,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 32515031,
+          "import_ns": 35482465,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 152461096
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 119332356
         },
         {
-          "bundle_write_ns": 896394,
-          "deck_generation_ns": 239299,
+          "bundle_write_ns": 957167,
+          "deck_generation_ns": 227688,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 40643708,
+          "import_ns": 26379603,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 168816101
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 97043069
         },
         {
-          "bundle_write_ns": 1007281,
-          "deck_generation_ns": 264166,
+          "bundle_write_ns": 1241747,
+          "deck_generation_ns": 323577,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 38411525,
+          "import_ns": 26640785,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 173030303
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 109553179
         },
         {
-          "bundle_write_ns": 1120143,
-          "deck_generation_ns": 286448,
+          "bundle_write_ns": 1527426,
+          "deck_generation_ns": 403375,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 39607287,
+          "import_ns": 36702289,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 172034091
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 155997375
         },
         {
-          "bundle_write_ns": 1087622,
-          "deck_generation_ns": 252145,
+          "bundle_write_ns": 1725553,
+          "deck_generation_ns": 315357,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 45714416,
+          "import_ns": 31101856,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 180369470
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 169014316
         },
         {
-          "bundle_write_ns": 983609,
-          "deck_generation_ns": 254069,
+          "bundle_write_ns": 1272668,
+          "deck_generation_ns": 402988,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 39672432,
+          "import_ns": 34563187,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 248735612
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 130987229
         },
         {
-          "bundle_write_ns": 1120183,
-          "deck_generation_ns": 251655,
+          "bundle_write_ns": 1284510,
+          "deck_generation_ns": 365092,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 44740447,
+          "import_ns": 37004122,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 182231130
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 157874948
         },
         {
-          "bundle_write_ns": 2387093,
-          "deck_generation_ns": 289356,
+          "bundle_write_ns": 1492127,
+          "deck_generation_ns": 384420,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 57057154,
+          "import_ns": 40994187,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 227659661
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 151452774
         },
         {
-          "bundle_write_ns": 966317,
-          "deck_generation_ns": 215879,
+          "bundle_write_ns": 1325943,
+          "deck_generation_ns": 300821,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 46250800,
+          "import_ns": 35870655,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 273873963
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 130824234
         },
         {
-          "bundle_write_ns": 1337392,
-          "deck_generation_ns": 303898,
+          "bundle_write_ns": 1478459,
+          "deck_generation_ns": 403264,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 42031544,
+          "import_ns": 33964100,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 214694002
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 139331197
         },
         {
-          "bundle_write_ns": 1212950,
-          "deck_generation_ns": 293013,
+          "bundle_write_ns": 1071645,
+          "deck_generation_ns": 207223,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 33647594,
+          "import_ns": 24051519,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 166355338
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 106673266
         },
         {
-          "bundle_write_ns": 804407,
-          "deck_generation_ns": 208161,
+          "bundle_write_ns": 854548,
+          "deck_generation_ns": 232859,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 39743853,
+          "import_ns": 21645339,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 157856884
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 84735171
         },
         {
-          "bundle_write_ns": 891768,
-          "deck_generation_ns": 268781,
+          "bundle_write_ns": 1048328,
+          "deck_generation_ns": 374446,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 39918395,
+          "import_ns": 30150998,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 184525572
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 107664478
         },
         {
-          "bundle_write_ns": 867919,
-          "deck_generation_ns": 217328,
+          "bundle_write_ns": 1561983,
+          "deck_generation_ns": 380593,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 41583021,
+          "import_ns": 34892982,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 181999382
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 139412134
         },
         {
-          "bundle_write_ns": 954265,
-          "deck_generation_ns": 241867,
+          "bundle_write_ns": 1505107,
+          "deck_generation_ns": 403513,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 39969733,
+          "import_ns": 40499210,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 186207024
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 179575193
         },
         {
-          "bundle_write_ns": 1041014,
-          "deck_generation_ns": 305785,
+          "bundle_write_ns": 1589148,
+          "deck_generation_ns": 555834,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 38141817,
+          "import_ns": 44506677,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 169668308
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 193713637
         },
         {
-          "bundle_write_ns": 1237391,
-          "deck_generation_ns": 293443,
+          "bundle_write_ns": 1569156,
+          "deck_generation_ns": 407852,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 40459668,
+          "import_ns": 46854451,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 178302528
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 194354474
         },
         {
-          "bundle_write_ns": 1083770,
-          "deck_generation_ns": 179214,
+          "bundle_write_ns": 1399103,
+          "deck_generation_ns": 371019,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 34263853,
+          "import_ns": 34241572,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 168268095
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 122199725
         },
         {
-          "bundle_write_ns": 1289730,
-          "deck_generation_ns": 292411,
+          "bundle_write_ns": 2435233,
+          "deck_generation_ns": 414185,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 37705497,
+          "import_ns": 38147700,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 209743963
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 170704325
         },
         {
-          "bundle_write_ns": 919414,
-          "deck_generation_ns": 195297,
+          "bundle_write_ns": 7785248,
+          "deck_generation_ns": 876272,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 34517069,
+          "import_ns": 100057120,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 161191332
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 355647332
         },
         {
-          "bundle_write_ns": 1080249,
-          "deck_generation_ns": 245091,
+          "bundle_write_ns": 1528269,
+          "deck_generation_ns": 397284,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 41425210,
+          "import_ns": 49283903,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 186641269
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 237846478
         },
         {
-          "bundle_write_ns": 1094840,
-          "deck_generation_ns": 172521,
+          "bundle_write_ns": 4090404,
+          "deck_generation_ns": 460578,
           "generated_bytes": 10535,
           "generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
-          "import_ns": 43401951,
+          "import_ns": 39072772,
           "manifest_schema": "sc-neurocore.asic_flow_manifest.v1",
-          "max_rss_kib": 33584,
-          "subprocess_wall_ns": 188333510
+          "max_rss_kib": 32380,
+          "subprocess_wall_ns": 266244376
         }
       ],
       "subprocess_wall_ns": {
-        "max": 312676101,
-        "mean": 191998801.46666667,
-        "median": 181184426.0,
-        "min": 152461096
+        "max": 355647332,
+        "mean": 171183047.66666666,
+        "median": 163444632.0,
+        "min": 84735171
       }
     }
   },
@@ -804,8 +804,8 @@
     "src/sc_neurocore/asic_flow/asic_flow.py": "a4cc9a49222cb0c2d905bbcfee6824433bed26d0b3fef6d29ad0da9850da4a9e",
     "src/sc_neurocore/asic_flow/check_scripts.py": "bed98e4406fb194abbb6b8efcac92de282eee49c5b378625a8ad63820187897e",
     "src/sc_neurocore/asic_flow/constraints.py": "9f4ec29ca78f8e2ec72f71114cca30a3037fb98c05f1d0c9ccf6224df68a1ddb",
-    "src/sc_neurocore/asic_flow/decks.py": "1d7d58d7c6818cf86802fdb8aa20c95c6d85c02d17d2bed396e1616f0effb4b1",
-    "src/sc_neurocore/asic_flow/design.py": "b5db096a5b710d57065536f726d09ffbde38fe6f303aea304651b727e12e5375",
+    "src/sc_neurocore/asic_flow/decks.py": "2ac7fa0982e6e18d680c26af6f9707506cffd41301f50cdc9932cbaaa50fa867",
+    "src/sc_neurocore/asic_flow/design.py": "4f974c307f16c42547dd13a67639bd89cd73540ac8b6e37867c9ba25f2d69551",
     "src/sc_neurocore/asic_flow/estimation.py": "d5f23b02e11a80aafbdfcad290370f413a75fcf93f3b74803adf98562fb3f020",
     "src/sc_neurocore/asic_flow/flow.py": "96701a5356e53c5e51e5d4d3dec37fbd0ccf1cd819a90b67bceac4bcc791532f",
     "src/sc_neurocore/asic_flow/hierarchy.py": "e6ca97c251ab39b43d8fe69379fe5112e6fec3936459a575f248b57d093f30ed",
@@ -815,7 +815,7 @@
     "src/sc_neurocore/asic_flow/readiness.py": "203b039551364fc04c75d9c20f71aa0c4eab9eaf98817d15287049066efa1d78",
     "src/sc_neurocore/asic_flow/signoff.py": "49cf95fc889b5aa9c4c5302543801014c9af44035d3baadef9c8c668e410e823"
   },
-  "source_sha256": "02b0a706dabcebe0b93522ce7dfedcdb8b59ea75a9237d8f24a4d559fe88c9c3",
+  "source_sha256": "cc8a3312df47f7a439f8ca3b26a4dae1aea0dd9ce1ede1b80b89c2c61d06616b",
   "variants": [
     {
       "git_head": "286381c12accd9176d3d36b3b4cdf2b2583e4a35",
@@ -841,7 +841,7 @@
       "surface_dirty": false
     },
     {
-      "git_head": "9093560c3f1b1830c3fe91edc3940d30a71a422b",
+      "git_head": "c557478902d339920a0e45eb1b686267e100261b",
       "label": "candidate",
       "local_path_recorded": false,
       "source_file_count": 14,
@@ -850,8 +850,8 @@
         "src/sc_neurocore/asic_flow/asic_flow.py": "a4cc9a49222cb0c2d905bbcfee6824433bed26d0b3fef6d29ad0da9850da4a9e",
         "src/sc_neurocore/asic_flow/check_scripts.py": "bed98e4406fb194abbb6b8efcac92de282eee49c5b378625a8ad63820187897e",
         "src/sc_neurocore/asic_flow/constraints.py": "9f4ec29ca78f8e2ec72f71114cca30a3037fb98c05f1d0c9ccf6224df68a1ddb",
-        "src/sc_neurocore/asic_flow/decks.py": "1d7d58d7c6818cf86802fdb8aa20c95c6d85c02d17d2bed396e1616f0effb4b1",
-        "src/sc_neurocore/asic_flow/design.py": "b5db096a5b710d57065536f726d09ffbde38fe6f303aea304651b727e12e5375",
+        "src/sc_neurocore/asic_flow/decks.py": "2ac7fa0982e6e18d680c26af6f9707506cffd41301f50cdc9932cbaaa50fa867",
+        "src/sc_neurocore/asic_flow/design.py": "4f974c307f16c42547dd13a67639bd89cd73540ac8b6e37867c9ba25f2d69551",
         "src/sc_neurocore/asic_flow/estimation.py": "d5f23b02e11a80aafbdfcad290370f413a75fcf93f3b74803adf98562fb3f020",
         "src/sc_neurocore/asic_flow/flow.py": "96701a5356e53c5e51e5d4d3dec37fbd0ccf1cd819a90b67bceac4bcc791532f",
         "src/sc_neurocore/asic_flow/hierarchy.py": "e6ca97c251ab39b43d8fe69379fe5112e6fec3936459a575f248b57d093f30ed",
@@ -861,8 +861,8 @@
         "src/sc_neurocore/asic_flow/readiness.py": "203b039551364fc04c75d9c20f71aa0c4eab9eaf98817d15287049066efa1d78",
         "src/sc_neurocore/asic_flow/signoff.py": "49cf95fc889b5aa9c4c5302543801014c9af44035d3baadef9c8c668e410e823"
       },
-      "source_ref": "9093560c3f1b1830c3fe91edc3940d30a71a422b",
-      "source_sha256": "02b0a706dabcebe0b93522ce7dfedcdb8b59ea75a9237d8f24a4d559fe88c9c3",
+      "source_ref": "c557478902d339920a0e45eb1b686267e100261b",
+      "source_sha256": "cc8a3312df47f7a439f8ca3b26a4dae1aea0dd9ce1ede1b80b89c2c61d06616b",
       "surface_dirty": false
     }
   ]

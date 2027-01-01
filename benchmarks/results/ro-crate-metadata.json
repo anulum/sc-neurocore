@@ -2204,9 +2204,9 @@
       "@id": "bench_asic_flow.json",
       "@type": "File",
       "name": "bench_asic_flow.json",
-      "contentSize": "36763",
+      "contentSize": "36760",
       "encodingFormat": "application/json",
-      "sha256": "dc72d99c2a4be494a6d110846e6bc65bd31121ca20b5f1b43734c424bd3e2d79"
+      "sha256": "ea519541076ec2ed1cf36965eab68c9dd5aed7858f3b78c6cbf667ed2b373e5c"
     },
     {
       "@id": "bench_av_ron_cardiac.json",

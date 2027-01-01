@@ -3915,7 +3915,7 @@
         "polyglot_applicability.rust": "removed_nonfunctional_generated_mirror",
         "schema_version": "sc-neurocore.asic-flow-modularisation-benchmark.v1",
         "source_file_count": 14,
-        "source_sha256": "02b0a706dabcebe0b93522ce7dfedcdb8b59ea75a9237d8f24a4d559fe88c9c3"
+        "source_sha256": "cc8a3312df47f7a439f8ca3b26a4dae1aea0dd9ce1ede1b80b89c2c61d06616b"
       },
       "id": "asic-flow-modularisation-local-diagnostics",
       "required_numbers": [
