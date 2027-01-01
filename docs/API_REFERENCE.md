@@ -27945,10 +27945,19 @@ Central orchestrator that sequences registered modules into a pipeline.
 Connects disparate processing modules and routes a :class:`TensorStream`
 through them in execution order.
 
+Attributes
+----------
+modules : Dict&#91;str, Any&#93;, default=field(default_factory=dict)
+    Modules by name, each with a method ``forward`` or ``step``.
+active_goals : List&#91;str&#93;, default=field(default_factory=list)
+    Goals noted by an ensemble. The pipeline does not read them.
+attention_focus : Optional&#91;str&#93;, default=None
+    Module noted by :meth:`set_attention`. The pipeline does not read it either.
+
 - **register_module**(name, module_obj)
   - Register a named module object for later pipeline execution.
 - **set_attention**(module_name)
-  - Focus orchestrator resources on a specific module.
+  - Note a registered module as the focus; another name changes nothing.
 - **execute_pipeline**(pipeline, initial_input)
   - Execute a sequence of modules, handling TensorStream conversions.
 

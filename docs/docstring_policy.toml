@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7436
+expected_file_count = 7437
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -4135,6 +4135,10 @@ rationale = "Shared public core types for resource budgets, reports, and layer e
 [[file]]
 path = "src/sc_neurocore/core/tensor_stream.py"
 rationale = "Public tensor stream conversion type used across probability, bitstream, and quantum domains."
+
+[[file]]
+path = "tests/test_core_orchestrator_contracts.py"
+rationale = "Pass streams through registered modules and refuse a module without an output."
 
 [[file]]
 path = "src/sc_neurocore/core/orchestrator.py"
