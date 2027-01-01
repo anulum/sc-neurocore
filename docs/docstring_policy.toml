@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7279
+expected_file_count = 7280
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1379,6 +1379,10 @@ rationale = "Real loopback index: equal, new and differing files, and every answ
 [[file]]
 path = "tests/test_tools/test_random_test_order.py"
 rationale = "Real pytest runs in the random order of a seed."
+
+[[file]]
+path = "tests/test_tools/test_run_lightweight_security_scanners.py"
+rationale = "Check the lane that runs Ruff, Bandit, actionlint and ShellCheck before a release."
 
 [[file]]
 path = "tests/test_tools/test_shd_recording_bundle.py"

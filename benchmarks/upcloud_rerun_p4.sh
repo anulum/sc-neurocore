@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — UpCloud re-run of the Brunel, Kuramoto and Brian2 benchmarks
@@ -41,7 +41,7 @@ if command -v rustc &>/dev/null; then
     rustc --version
     cargo --version
 fi
-cat /proc/cpuinfo | grep "model name" | head -1 || true
+grep "model name" /proc/cpuinfo | head -1 || true
 free -h | head -2
 
 # Capture system info to JSON

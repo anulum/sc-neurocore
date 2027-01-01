@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore - Security scanner CI packet
@@ -49,7 +49,9 @@ sequence.
   artefacts with stable paths.
 - A lightweight scanner lane summary at
   `security/lightweight_scanner_summary.json` when CI runs the executable
-  `ruff`, `bandit`, and `actionlint` lane.
+  `ruff`, `bandit`, `actionlint` and `shellcheck` lane. ShellCheck reads the
+  commands inside the workflows through `actionlint` and every maintained shell
+  script by itself; its findings are in `security/shellcheck.json`.
 - A Rust scanner lane summary at `security/rust_scanner_summary.json` when CI
   runs `cargo-audit` and `cargo-deny`.
 - A Python compliance scanner summary at `security/python_compliance_summary.json`
@@ -162,8 +164,8 @@ launched.
 
 It is therefore a mixed execution/planning envelope:
 
-- lightweight scanner commands are executed for `ruff`, `bandit`, and
-  `actionlint`,
+- lightweight scanner commands are executed for `ruff`, `bandit`,
+  `actionlint` and `shellcheck`,
 - Rust scanner commands are executed for `cargo-audit` and `cargo-deny`,
 - Python compliance commands are executed for blocking `pip-audit` and
   blocking REUSE lint,

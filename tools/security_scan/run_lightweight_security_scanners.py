@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — lightweight security scanner runner
@@ -26,6 +26,10 @@ from tools.host_limits import time_limit
 
 LIGHTWEIGHT_SCANNER_SCHEMA_VERSION = "sc-neurocore.lightweight-security-scanners.v1"
 RunCommand = Callable[..., subprocess.CompletedProcess[str]]
+#: Folders whose shell scripts ShellCheck reads. The scripts below ``results`` are records of runs.
+SHELL_SCRIPT_FOLDERS = (".clusterfuzzlite", ".github", "benchmarks", "hdl", "src", "tools")
+#: Folders of installed packages; what they hold is not ours to change.
+INSTALLED = {".pixi", ".venv", "node_modules"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -95,13 +99,54 @@ def _parse_actionlint_json_lines(stdout: str) -> list[dict[str, Any]]:
     return findings
 
 
+def check_shell_scripts(
+    repo_root: Path, output: Path, *, run_command: RunCommand = subprocess.run
+) -> dict[str, Any]:
+    """Let ShellCheck read every shell script of the maintained folders.
+
+    Parameters
+    ----------
+    repo_root : Path
+        Repository root to inspect.
+    output : Path
+        File that receives the findings as JSON.
+    run_command : RunCommand, default=subprocess.run
+        Subprocess runner callback.
+
+    Returns
+    -------
+    dict[str, Any]
+        Name, artefact, exit code and error text of the scanner. A tree without a shell script fails,
+        because nothing was checked then.
+    """
+    scripts = sorted(
+        str(script.relative_to(repo_root))
+        for folder in SHELL_SCRIPT_FOLDERS
+        for script in (repo_root / folder).rglob("*.sh")
+        if not INSTALLED & set(script.parts)
+    )
+    result = {"name": "shellcheck", "artifact": str(output)}
+    if not scripts:
+        _write_json(output, [])
+        return {**result, "returncode": 1, "stderr": "no shell script found"}
+    # SC1091 only says that a file sourced at run time was not given to ShellCheck.
+    ended = _run(
+        ["shellcheck", "--format=json", "--exclude=SC1091", *scripts],
+        repo_root=repo_root,
+        run_command=run_command,
+        timeout=time_limit(600),
+    )
+    _write_json(output, json.loads(ended.stdout or "[]"))
+    return {**result, "returncode": ended.returncode, "stderr": ended.stderr}
+
+
 def run_lightweight_scanners(
     *,
     repo_root: Path,
     output_dir: Path,
     run_command: RunCommand = subprocess.run,
 ) -> dict[str, Any]:
-    """Run Ruff, Bandit and actionlint and write JSON summaries under ``output_dir``.
+    """Run Ruff, Bandit, actionlint and ShellCheck and write JSON summaries under ``output_dir``.
 
     Parameters
     ----------
@@ -191,7 +236,7 @@ def run_lightweight_scanners(
         [
             "actionlint",
             "-shellcheck",
-            "",
+            "shellcheck",
             "-pyflakes",
             "",
             "-format",
@@ -209,6 +254,10 @@ def run_lightweight_scanners(
             "returncode": actionlint.returncode,
             "stderr": actionlint.stderr,
         }
+    )
+
+    scanner_results.append(
+        check_shell_scripts(repo_root, security_dir / "shellcheck.json", run_command=run_command)
     )
 
     failed = [scanner["name"] for scanner in scanner_results if scanner["returncode"] != 0]

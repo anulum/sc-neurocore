@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hosted step: Build accelerator backends (Go + Mojo)
@@ -35,14 +35,13 @@ python tools/build_accel_backends.py --language mojo --require "$REQUIRED" --moj
 # partition is built too: without libpartition.so the chiplet Go/Mojo KL-refine
 # load paths never execute and the "Chiplet hierarchical partitioner exact
 # coverage" step (--fail-under=100 on chiplet/hierarchical*.py) drops to 94%.
-for model in partition; do
-  go_cshared "src/sc_neurocore/accel/go/${model}" "lib${model}.so" .
-  # --target-cpu x86-64-v3 keeps this explicit build within the same portable ISA
-  # baseline as tools/build_accel_backends.py, so it cannot emit AVX-512 that SIGILLs
-  # on a runner without AVX-512F. The drift gate below enforces this on every library.
-  ( cd "src/sc_neurocore/accel/mojo/${model}" \
-      && "$MOJO_BIN" build --emit shared-lib --target-cpu x86-64-v3 -o "lib${model}.so" "${model}.mojo" )
-done
+model=partition
+go_cshared "src/sc_neurocore/accel/go/${model}" "lib${model}.so" .
+# --target-cpu x86-64-v3 keeps this explicit build within the same portable ISA
+# baseline as tools/build_accel_backends.py, so it cannot emit AVX-512 that SIGILLs
+# on a runner without AVX-512F. The drift gate below enforces this on every library.
+( cd "src/sc_neurocore/accel/mojo/${model}" \
+    && "$MOJO_BIN" build --emit shared-lib --target-cpu x86-64-v3 -o "lib${model}.so" "${model}.mojo" )
 go_cshared src/sc_neurocore/accel/go/neurons/mckean libsc_triangular_mckean.so mckean.go
 "$MOJO_BIN" build --emit shared-lib --target-cpu x86-64-v3 \
   -o src/sc_neurocore/accel/mojo/neurons/libsc_triangular_mckean.so \

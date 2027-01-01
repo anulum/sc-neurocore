@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Six-phase scaling benchmark runner for UpCloud GPU servers
@@ -48,7 +48,7 @@ log 1 "Collecting system info"
   echo ""
   echo "## OS"
   uname -a
-  cat /etc/os-release 2>/dev/null | head -3 || true
+  head -3 /etc/os-release 2>/dev/null || true
   echo ""
   echo "## SIMD"
   if grep -q avx512 /proc/cpuinfo 2>/dev/null; then echo "AVX-512: YES"; else echo "AVX-512: NO"; fi
