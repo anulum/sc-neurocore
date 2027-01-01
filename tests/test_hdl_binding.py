@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native RTL replay tests
@@ -11,7 +11,9 @@
 from __future__ import annotations
 
 import json
-import subprocess
+import os
+import shutil
+import sys
 from pathlib import Path
 from dataclasses import replace
 from hashlib import sha256
@@ -19,6 +21,7 @@ from hashlib import sha256
 import pytest
 
 from tests.engine_requirement import require_engine
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
 
 require_engine()
 
@@ -189,36 +192,51 @@ def test_native_metadata_must_match_verified_graph(monkeypatch: pytest.MonkeyPat
         emit_rtl_bundle(graph, target="generic", clock_mhz=None)
 
 
-def test_replay_rejects_wrong_elaborated_top(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Change only the root module in a real Icarus result after a successful elaboration.
+def test_replay_rejects_wrong_elaborated_top(tmp_path: Path) -> None:
+    """An Icarus that ends well and records another top is refused.
 
-    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
-    the review record: a released Icarus that elaborates successfully records the
-    top it was given, so another top after success is a faulty or replaced tool.
-    The real Icarus runs and only its output is then changed. Real replays that
-    elaborate the right top are in the other tests of this file.
+    A released Icarus records the top it was given. The one on the path of this case starts the
+    real one, and after its success writes another name over the top in the result.
     """
-    from sc_neurocore.hdl import binding, native_tools
-
+    installed = shutil.which("iverilog")
+    assert installed is not None
     graph = parse_ir(_IR)
-    bundle = emit_rtl_bundle(graph, target="generic", clock_mhz=None)
-    execute = native_tools.run_native_command
-
-    def change_top(
-        command: list[str], *, timeout_seconds: float
-    ) -> subprocess.CompletedProcess[str]:
-        """Keep the successful exit status while substituting the recorded top."""
-        result = execute(command, timeout_seconds=timeout_seconds)
-        output = Path(command[command.index("-o") + 1])
-        output.write_bytes(output.read_bytes().replace(graph.name.encode(), b"other_top"))
-        return result
-
-    monkeypatch.setattr(binding, "run_native_command", change_top)
-    with pytest.raises(ValueError, match="Icarus did not elaborate"):
-        replay_rtl_bundle(
-            bundle,
-            expected_sha256=bundle.sha256,
-            ir=graph.to_text(),
-            target="generic",
-            clock_mhz=None,
-        )
+    tool = tmp_path / "iverilog"
+    tool.write_text(
+        f"""#!{sys.executable}
+import subprocess, sys
+from pathlib import Path
+ended = subprocess.run([{installed!r}, *sys.argv[1:]]).returncode
+if ended == 0 and "-o" in sys.argv:
+    output = Path(sys.argv[sys.argv.index("-o") + 1])
+    output.write_bytes(output.read_bytes().replace({graph.name.encode()!r}, b"other_top"))
+sys.exit(ended)
+""",
+        encoding="utf-8",
+    )
+    tool.chmod(0o755)
+    answer = run_in_installation(
+        REPOSITORY / "src",
+        """
+import json, sys
+from sc_neurocore_engine.ir import parse_ir
+from sc_neurocore.hdl.binding import emit_rtl_bundle, replay_rtl_bundle
+graph = parse_ir(sys.argv[1])
+bundle = emit_rtl_bundle(graph, target="generic", clock_mhz=None)
+try:
+    replay_rtl_bundle(
+        bundle,
+        expected_sha256=bundle.sha256,
+        ir=graph.to_text(),
+        target="generic",
+        clock_mhz=None,
+    )
+    told = "replayed"
+except ValueError as error:
+    told = str(error)
+print(json.dumps({"told": told}))
+""",
+        _IR,
+        environment={"PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"},
+    )
+    assert answer == {"told": "Icarus did not elaborate the requested top"}

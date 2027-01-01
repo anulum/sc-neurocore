@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Synchronous process response identity contracts
@@ -74,26 +74,19 @@ def test_default_process_response_retains_existing_shape(tmp_path: Path) -> None
     assert set(result) == {"payload", "worker_job_id"}
 
 
-@pytest.mark.parametrize(
-    ("route", "task_constant", "payload"),
-    [
-        ("run", "SYNTHESIS_RUN_PROCESS_TASK", {"verilog": "module t; endmodule"}),
-        ("multi-target", "SYNTHESIS_MULTI_TARGET_PROCESS_TASK", {"verilog": "module t; endmodule"}),
-        ("terminal", "SYNTHESIS_TERMINAL_PROCESS_TASK", None),
-        ("pnr", "SYNTHESIS_PNR_PROCESS_TASK", {"json_path": "controlled.json"}),
-    ],
-)
-def test_synthesis_routes_return_the_executed_process_receipt(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    route: str,
-    task_constant: str,
-    payload: dict[str, object] | None,
-) -> None:
-    """Real routing and process execution preserve identity; substitute EDA task only."""
-    if payload is None:  # the terminal judges its records first, so it gets real ones
-        payload = selected_request()
-    monkeypatch.setattr(synthesis_routes, task_constant, "tests.studio_job_tasks:process_echo_task")
+@pytest.mark.parametrize("route", ["run", "multi-target", "terminal", "pnr"])
+def test_synthesis_routes_return_the_executed_process_receipt(tmp_path: Path, route: str) -> None:
+    """Each route answers with the receipt of the process that did its real work.
+
+    The ledger holds the same answer under the number of the receipt, and every artefact named
+    there lies in the folder of that job with its digest. A host without the synthesis tools gives
+    a receipt too: the process then reports what is missing.
+    """
+    source: dict[str, object] = {"verilog": "module t(input a, output y); assign y = a; endmodule"}
+    if route == "terminal":  # it judges its records first, so it gets real ones
+        source = selected_request()
+    elif route == "pnr":  # no job has written this netlist, which the process finds out
+        source = {"json_path": "design.json"}
     app = FastAPI()
     context = build_studio_api_context(
         app,
@@ -101,12 +94,14 @@ def test_synthesis_routes_return_the_executed_process_receipt(
     )
     app.include_router(synthesis_routes.build_synthesis_router(context))
     with TestClient(app, headers={"sec-fetch-site": "none"}) as client:
-        response = client.post(f"/api/synth/{route}", json=payload)
+        response = client.post(f"/api/synth/{route}", json=source)
     assert response.status_code == 200, response.text
     result = response.json()
-    assert result["studio_job_receipt"]["job_id"] == result["worker_job_id"]
-    assert result["studio_job_receipt"]["kind"] == "synthesis"
-    assert (
-        result["studio_job_receipt"]["artifacts"][0]["relative_path"]
-        == "reports/process-result.txt"
-    )
+    receipt = result.pop("studio_job_receipt")
+    assert (receipt["kind"], receipt["status"]) == ("synthesis", "completed")
+    done = context.studio_job_manager.wait(receipt["job_id"], timeout_seconds=time_limit(300))
+    assert done.result == result
+    for artefact in receipt["artifacts"]:
+        written = (tmp_path / receipt["job_id"] / artefact["relative_path"]).read_bytes()
+        assert sha256(written).hexdigest() == artefact["sha256"]
+        assert len(written) == artefact["size_bytes"]
