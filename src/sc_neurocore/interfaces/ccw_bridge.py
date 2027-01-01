@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — ↔ CCW/VIBRANA bridge
@@ -250,9 +250,6 @@ class CCWBridge:
         mod_depth = ccw_params.get("modulation_depth", 0.5)
         amplitude = ccw_params.get("amplitude", 0.5)
         base_freq = ccw_params.get("base_frequency", 7.83)
-
-        # Time array
-        t = np.arange(duration_samples) * dt
 
         # Generate binaural beat (carrier + offset for right channel)
         left_freq = carrier

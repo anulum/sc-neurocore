@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Network-level formal property compiler
@@ -163,7 +163,6 @@ def compile_dense_lif_fixture_rtl(network: DenseLIFNetworkSpec) -> str:
         SystemVerilog text of the module. The sum of a sample is computed wide enough
         for all inputs, whatever the width of the state.
     """
-    max_index = max(network.input_width - 1, network.output_width - 1)
     drive_width = max(2, network.input_width.bit_length() + 1)
     threshold = 1 << max(0, min(network.state_width - 2, 8))
     leak = max(1, threshold // 8)

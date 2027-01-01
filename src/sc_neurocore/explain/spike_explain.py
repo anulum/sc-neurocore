@@ -43,7 +43,6 @@ class ExplanationResult:
         """Return top-k most important (timestep, neuron_id, score) tuples."""
         flat = self.importance_map.ravel()
         indices = np.argsort(flat)[::-1][:k]
-        T = self.importance_map.shape[0]
         results = []
         for idx in indices:
             t = idx // self.importance_map.shape[1]

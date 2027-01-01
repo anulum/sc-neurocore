@@ -80,11 +80,6 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `network/sc_compte_wm.py`, `spike_codec/` | `SCCompteProtocolSpec.delay_duration_ms`, `distractor_delay_ms`; `NativeWaveformOptions.denoise_background` | Open |
 | `adapters/holonomic/` | `encode(domain_state)` in all sixteen adapters, `keystone_frequency` in the resonance kernel, and eleven parameters such as `sec_lambda`, `hrv_resonance` and `zeta_source` | Open |
 
-### Values computed and not used
-
-Local values such as `bq1` in `quantum/hybrid_pipeline.py` and `max_index` in `formal/property_compiler.py` change no
-result.
-
 ### Functions nothing calls
 
 `_sexp` and `_scosh` in `neurons/models/butera_respiratory.py` are private and unused. `_fast_sigmoid_proxy` in

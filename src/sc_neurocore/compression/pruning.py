@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SNN weight and structural pruning
@@ -143,7 +143,6 @@ def prune_neurons(
 
     for i in range(n_layers):
         w = pruned_weights[i]
-        n_out = w.shape[0]
 
         if firing_rates is not None and i < len(firing_rates):
             importance = firing_rates[i]
@@ -161,8 +160,6 @@ def prune_neurons(
 
         if i + 1 < n_layers:
             pruned_weights[i + 1] = pruned_weights[i + 1][:, keep_mask]
-
-    total_remaining = total_neurons - neurons_pruned
 
     original_params = sum(w.size for w in weights)
     remaining_params = sum(w.size for w in pruned_weights)
