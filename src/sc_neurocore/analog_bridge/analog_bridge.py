@@ -130,19 +130,64 @@ class AnalogBridge:
         return dac, actual
 
     def emit_analog_config(self, nodes: List[Any]) -> Dict[str, Dict[str, Any]]:
-        """Emit DAC configuration dictionaries for SC weights and LIF nodes."""
+        """Emit DAC configuration dictionaries for SC weights and LIF nodes.
+
+        Parameters
+        ----------
+        nodes : List[Any]
+            Objects with ``type``, ``id`` and either ``probability`` (``SC_WEIGHT``) or
+            ``threshold`` (``LIF_MEMBRANE``). A neuron may name what it asks of the chip as
+            ``tau_mem_ms``, ``tau_syn_ms`` and ``fan_in``. Other types are left out.
+
+        Returns
+        -------
+        Dict[str, Dict[str, Any]]
+            The codes of ``synapses`` and ``neurons`` and the ``errors`` of the synapses by id.
+
+        Raises
+        ------
+        ValueError
+            If a probability or a threshold is not within [0, 1], or if a neuron asks for what
+            the profile of the chip does not offer.
+        """
         config: Dict[str, Dict[str, Any]] = {"synapses": {}, "neurons": {}, "errors": {}}
         for n in nodes:
             if n.type == "SC_WEIGHT":
+                self._require_share(n.id, "probability", n.probability)
                 target_g = self.g_min + n.probability * (self.g_max - self.g_min)
                 dac, actual = self._quantize(target_g, self.g_min, self.g_max)
                 config["synapses"][n.id] = {"dac": dac, "g_ns": actual}
                 config["errors"][n.id] = abs(target_g - actual)
             elif n.type == "LIF_MEMBRANE":
+                self._require_share(n.id, "threshold", n.threshold)
+                self._require_offer(n)
                 target_v = self.v_min + n.threshold * (self.v_max - self.v_min)
                 dac, actual = self._quantize(target_v, self.v_min, self.v_max)
                 config["neurons"][n.id] = {"dac": dac, "v_mv": actual}
         return config
+
+    @staticmethod
+    def _require_share(node: str, name: str, value: float) -> None:
+        """Refuse a value that the converter could only saturate."""
+        if not 0.0 <= value <= 1.0:
+            raise ValueError(f"the {name} of node {node!r} has to be within [0, 1], not {value}")
+
+    def _require_offer(self, node: Any) -> None:
+        """Refuse a neuron whose time constants or inputs the chip does not have."""
+        if self.profile is None:
+            return
+        chip = self.profile
+        offers = {
+            "tau_mem_ms": chip.tau_mem_range,
+            "tau_syn_ms": chip.tau_syn_range,
+            "fan_in": (0, chip.max_fanin),
+        }
+        for name, (low, high) in offers.items():
+            wanted = getattr(node, name, None)
+            if wanted is not None and not low <= wanted <= high:
+                raise ValueError(
+                    f"{chip.name} offers {name} from {low} to {high}, node {node.id!r} asks for {wanted}"
+                )
 
 
 class EventDrivenInterface:

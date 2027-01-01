@@ -71,11 +71,11 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `energy_accounting/` | `DutyCycleConfig.bitstream_length_scale`, `pruning_fraction` | Repaired |
 | `debug/sc_scope.py` | `TransportConfig.baud_rate`, `dma_base_addr`, `dma_length`, `timeout_ms`; the triggers for correlation and error budget | Repaired: a hardware source does not connect without the class of a deployment, for which the fields are; both triggers fire |
 | `control/` | `AdaptiveLoopConfig.enable_logging`; `RuntimeConfig.ecc_overhead_bits` | Repaired |
-| `analog_bridge/` | `AnalogSubstrateProfile.tau_mem_range`, `tau_syn_range` | Open |
+| `analog_bridge/` | `AnalogSubstrateProfile.tau_mem_range`, `tau_syn_range`, `max_fanin` | Repaired: a neuron that asks for more is refused |
 | `spintronic/` | `SpintronicDeviceConfig.retention_years`; `SkyrmionHallCorrector.dmi_strength`; the weights of the generated circuit | Repaired: they set `retention_failure`, the size of the skyrmion and the sums of the rows |
 | `optics/photonic_layer.py` | `PhotonicBitstreamLayer.laser_power` | Repaired: it sets the intensity |
 | `evo_substrate/` | `SafetyBounds.max_replications_per_gen`; `Organism.lifespan_steps`; `ResourceBudget.max_power_mw`; `FitnessEvaluator(fitness_type)` | Repaired |
-| `continual/` | `PlasticityConfig.homeostatic_target` | Open |
+| `continual/` | `PlasticityConfig.homeostatic_target` | Stays: a start value that the learner hands to the caller, like the other fields of the class |
 | `distillation/` | `SelfDistiller.T_student` | Repaired |
 | `audio/ssgf_engine.py` | `SSGFConfig.K_base`, `K_alpha` | Repaired |
 | `network/sc_compte_wm.py`, `spike_codec/` | `SCCompteProtocolSpec.delay_duration_ms`, `distractor_delay_ms`; `NativeWaveformOptions.denoise_background` | Open |

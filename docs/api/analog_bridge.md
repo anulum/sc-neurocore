@@ -138,11 +138,9 @@ custom = AnalogSubstrateProfile(
 )
 ```
 
-The bridge treats profiles as opaque parameter bundles; only the
-numeric fields (`g_min`, `g_max`, `v_min`, `v_max`, `dac_resolution`)
-feed the quantiser. The string `name` and the time-constant ranges
-are reported back in downstream tooling but do not participate in
-the DAC arithmetic.
+The ranges of conductance and voltage and the resolution feed the
+quantiser. The ranges of the time constants and the fan-in are limits:
+`emit_analog_config` refuses a neuron that asks for more (§4.3).
 
 ## 4. The bridge
 
@@ -230,6 +228,10 @@ sub-dict:
   (the envelope asymmetry between conductance and voltage paths is
   historical; a future revision will unify them once downstream
   consumers settle on a SNR model for threshold DACs as well).
+
+A probability or a threshold outside [0, 1] raises `ValueError`. A neuron may
+also name its `tau_mem_ms`, `tau_syn_ms` and `fan_in`; with a profile, a value
+that the chip does not offer raises `ValueError` too.
 
 The function returns a plain dict, trivially JSON-serialisable. The
 contract with downstream tooling is: "two layers deep, neuron /

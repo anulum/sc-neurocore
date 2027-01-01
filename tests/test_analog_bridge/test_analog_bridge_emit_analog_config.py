@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestEmitAnalogConfig from former test_analog_bridge.py
@@ -15,11 +15,14 @@ from pathlib import Path as _Path
 
 sys.path.insert(0, str(_Path(__file__).resolve().parent))
 import unittest
+from types import SimpleNamespace
+
 from analog_bridge_support import (
     MockNode,
 )
 from sc_neurocore.analog_bridge import (
     AnalogBridge,
+    AnalogSubstrateProfile,
 )
 
 
@@ -72,3 +75,28 @@ class TestEmitAnalogConfig(unittest.TestCase):
         nodes = [MockNode("SC_WEIGHT", "s1", probability=1.0)]
         config = bridge.emit_analog_config(nodes)
         self.assertAlmostEqual(config["synapses"]["s1"]["g_ns"], 100.0, places=1)
+
+    def test_a_value_beyond_the_range_is_refused(self) -> None:
+        """A weight or a threshold that the converter would saturate raises."""
+        for value in (-0.1, 1.1, float("nan")):
+            with self.assertRaisesRegex(ValueError, "probability of node 's1'"):
+                self.bridge.emit_analog_config([MockNode("SC_WEIGHT", "s1", probability=value)])
+            with self.assertRaisesRegex(ValueError, "threshold of node 'n1'"):
+                self.bridge.emit_analog_config([MockNode("LIF_MEMBRANE", "n1", threshold=value)])
+
+    def test_a_neuron_that_the_chip_does_not_offer_is_refused(self) -> None:
+        """Each limit of the profile is accepted, and the next value beyond it is not."""
+        bridge = AnalogBridge(profile=AnalogSubstrateProfile.brainscales3())
+        limits = {"tau_mem_ms": (1.0, 50.0), "tau_syn_ms": (0.5, 20.0), "fan_in": (0, 256)}
+        for name, (low, high) in limits.items():
+            for wanted, offered in ((low, True), (high, True), (low - 1, False), (high + 1, False)):
+                with self.subTest(name=name, wanted=wanted):
+                    neuron = SimpleNamespace(type="LIF_MEMBRANE", id="n1", threshold=0.5)
+                    setattr(neuron, name, wanted)
+                    if offered:
+                        self.assertIn("n1", bridge.emit_analog_config([neuron])["neurons"])
+                    else:
+                        with self.assertRaisesRegex(ValueError, f"BrainScaleS-3 offers {name}"):
+                            bridge.emit_analog_config([neuron])
+                    # Without a profile nothing is known of the chip.
+                    self.assertIn("n1", self.bridge.emit_analog_config([neuron])["neurons"])
