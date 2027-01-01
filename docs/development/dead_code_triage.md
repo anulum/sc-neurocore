@@ -78,7 +78,8 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `continual/` | `PlasticityConfig.homeostatic_target` | Stays: a start value that the learner hands to the caller, like the other fields of the class |
 | `distillation/` | `SelfDistiller.T_student` | Repaired |
 | `audio/ssgf_engine.py` | `SSGFConfig.K_base`, `K_alpha` | Repaired |
-| `network/sc_compte_wm.py`, `spike_codec/` | `SCCompteProtocolSpec.delay_duration_ms`, `distractor_delay_ms`; `NativeWaveformOptions.denoise_background` | Open |
+| `network/sc_compte_wm.py` | `SCCompteProtocolSpec.cue_duration_ms`, `delay_duration_ms`, `response_duration_ms`, `response_current_pa`, `distractor_delay_ms`; the runs take these times from `SCCompteWMBehaviorProtocol` or from the epochs of the caller | Open |
+| `spike_codec/` | `NativeWaveformOptions.denoise_background` | No finding: the Rust engine reads it |
 | `adapters/holonomic/` | `encode(domain_state)` in all sixteen adapters, `keystone_frequency` in the resonance kernel, and eleven parameters such as `sec_lambda`, `hrv_resonance` and `zeta_source` | Open |
 
 ### Functions nothing calls
