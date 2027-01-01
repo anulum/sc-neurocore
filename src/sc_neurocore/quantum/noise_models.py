@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — IBM Heron r2 calibration parameters (2024)
+
+"""Noise of single gates and of the readout, with the calibration of IBM Heron r2."""
 
 from __future__ import annotations
 
@@ -29,6 +31,14 @@ class HeronR2NoiseParams:
 
 
 class HeronR2NoiseModel:
+    """Noise channels of a device with the given calibration.
+
+    Parameters
+    ----------
+    params : HeronR2NoiseParams | None, default=None
+        The calibration; that of 2024 without it.
+    """
+
     def __init__(self, params: HeronR2NoiseParams | None = None) -> None:
         self.params = params or HeronR2NoiseParams()
 
@@ -70,7 +80,9 @@ class HeronR2NoiseModel:
         return 0 if np.random.random() < p.readout_1to0 else 1
 
     def gate_fidelity_1q(self) -> float:
+        """Return the fidelity of a gate on one qubit."""
         return 1.0 - self.params.single_qubit_error
 
     def gate_fidelity_2q(self) -> float:
+        """Return the fidelity of a gate on two qubits."""
         return 1.0 - self.params.cx_error

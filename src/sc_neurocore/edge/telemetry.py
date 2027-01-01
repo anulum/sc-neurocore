@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Runtime Telemetry (ported from tinysc_riscv/telemetry.rs)
@@ -30,6 +30,7 @@ class TelemetryRing:
         self._lock = threading.Lock()
 
     def push(self, value: int) -> None:
+        """Keep a value; a full ring loses its oldest one."""
         with self._lock:
             self._buf[self._write_idx % self._cap] = value
             self._write_idx += 1
@@ -37,6 +38,7 @@ class TelemetryRing:
                 self._count += 1
 
     def mean(self) -> float:
+        """Return the mean of the kept values, 0.0 for an empty ring."""
         with self._lock:
             if self._count == 0:
                 return 0.0
@@ -48,6 +50,7 @@ class TelemetryRing:
             return total / n
 
     def last(self) -> int:
+        """Return the newest value, 0 for an empty ring."""
         with self._lock:
             if self._count == 0:
                 return 0
@@ -55,11 +58,13 @@ class TelemetryRing:
 
     @property
     def count(self) -> int:
+        """Number of kept values."""
         with self._lock:
             return self._count
 
     @property
     def capacity(self) -> int:
+        """Largest number of values that the ring keeps."""
         return self._cap
 
 
@@ -85,14 +90,17 @@ class LayerTelemetry:
 
     @property
     def mean_spike_rate(self) -> float:
+        """Mean number of spikes of a tick, over the last 64 ticks."""
         return self.spike_rate_ring.mean()
 
     @property
     def mean_utilization(self) -> float:
+        """Mean share of neurons that fired, in whole per cent of each of the last 64 ticks."""
         return self.utilization_ring.mean()
 
     @property
     def lifetime_spike_rate(self) -> float:
+        """Mean number of spikes of a tick, over all ticks."""
         if self.tick_count == 0:
             return 0.0
         return self.spike_count / self.tick_count
@@ -108,16 +116,29 @@ class DeviceTelemetry:
     error_count: int = 0
 
     def get_layer(self, layer_id: str) -> LayerTelemetry:
+        """Return the counters of a layer; an unknown one begins at 0."""
         if layer_id not in self.layers:
             self.layers[layer_id] = LayerTelemetry(layer_id=layer_id)
         return self.layers[layer_id]
 
     def record(self, layer_id: str, n_spikes: int, n_neurons: int) -> None:
+        """Add one tick of a layer.
+
+        Parameters
+        ----------
+        layer_id : str
+            The layer.
+        n_spikes : int
+            Spikes of this tick.
+        n_neurons : int
+            Neurons of the layer.
+        """
         self.total_ticks += 1
         self.total_spikes += n_spikes
         self.get_layer(layer_id).record_tick(n_spikes, n_neurons)
 
     def summary(self) -> dict[str, Any]:
+        """Return all counters as plain values, those of a layer under its name."""
         return {
             "total_ticks": self.total_ticks,
             "total_spikes": self.total_spikes,

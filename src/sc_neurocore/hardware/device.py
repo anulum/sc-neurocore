@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Neuromorphic Hardware Device Catalog
@@ -36,21 +36,36 @@ class DeviceFamily(Enum):
 class DeviceSpec:
     """Physical specification of a neuromorphic device.
 
-    Attributes:
-        family: Hardware family identifier.
-        cores: Number of neuro-cores on the chip.
-        neurons_per_core: Maximum neurons per core.
-        synapses_per_core: Maximum synaptic connections per core.
-        axons_per_core: Maximum input axons per core.
-        tick_ns: Duration of one simulation tick in nanoseconds.
-        precision_bits: Weight precision in bits.
-        supports_learning: Whether on-chip learning is supported.
-        power_per_core_mw: Estimated power per active core (mW).
-        max_fan_in: Maximum fan-in per neuron.
-        max_fan_out: Maximum fan-out per neuron.
-        weight_bits: Synaptic weight bit-width.
-        delay_bits: Synaptic delay bit-width.
-        max_delay_ticks: Maximum synaptic delay in ticks.
+    Attributes
+    ----------
+    family : DeviceFamily
+        Hardware family identifier.
+    cores : int
+        Number of neuro-cores on the chip.
+    neurons_per_core : int
+        Maximum neurons per core.
+    synapses_per_core : int
+        Maximum synaptic connections per core.
+    axons_per_core : int
+        Maximum input axons per core.
+    tick_ns : float
+        Duration of one simulation tick in nanoseconds.
+    precision_bits : int
+        Weight precision in bits.
+    supports_learning : bool
+        Whether on-chip learning is supported.
+    power_per_core_mw : float
+        Estimated power per active core (mW).
+    max_fan_in : int, default=256
+        Maximum fan-in per neuron.
+    max_fan_out : int, default=4096
+        Maximum fan-out per neuron.
+    weight_bits : int, default=8
+        Synaptic weight bit-width.
+    delay_bits : int, default=6
+        Synaptic delay bit-width.
+    max_delay_ticks : int, default=63
+        Maximum synaptic delay in ticks.
     """
 
     family: DeviceFamily

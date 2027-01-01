@@ -1,13 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Circadian rhythm modelling and chronotype-aware sleep
-
-from __future__ import annotations
-from typing import Any
 
 """Circadian rhythm modelling and chronotype-aware sleep optimisation.
 
@@ -16,11 +13,12 @@ bed-/wake-time and a default audio protocol.  The optimizer provides
 melatonin-level estimation (sinusoidal model) and protocol recommendations.
 """
 
+from __future__ import annotations
 
 import math
 from dataclasses import dataclass
 from enum import Enum
-from typing import Dict, Tuple
+from typing import Any, Dict, Tuple
 
 import numpy as np
 
@@ -120,16 +118,16 @@ _PROFILES: Dict[Chronotype, CircadianProfile] = {
 class CircadianOptimizer:
     """Chronotype-aware circadian rhythm optimizer.
 
-    Parameters
-    ----------
-    chronotype : Chronotype
-        The user's chronotype.
-
-    Example::
+    ::
 
         opt = CircadianOptimizer(Chronotype.BEAR)
         profile = opt.get_profile()
         print(opt.melatonin_level(23.0))  # near-peak for a Bear
+
+    Parameters
+    ----------
+    chronotype : Chronotype
+        The user's chronotype.
     """
 
     def __init__(self, chronotype: Chronotype) -> None:

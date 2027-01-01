@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Network-level formal property contracts
+
+"""Contracts of properties that hold for a whole spiking network."""
 
 from __future__ import annotations
 
@@ -47,6 +49,7 @@ class DenseLIFNetworkSpec:
     reset_name: str = "rst_n"
 
     def __post_init__(self) -> None:
+        """Refuse a name that is no identifier and a number outside its range."""
         validate_systemverilog_identifier(self.name, field_name="name")
         validate_systemverilog_identifier(self.timestep_name, field_name="timestep_name")
         validate_systemverilog_identifier(self.output_signal, field_name="output_signal")
@@ -67,6 +70,7 @@ class NetworkRateBound:
     max_spikes: int
 
     def __post_init__(self) -> None:
+        """Refuse a name that is no identifier and a number outside its range."""
         validate_systemverilog_identifier(self.name, field_name="name")
         _validate_non_negative_int(self.output_index, field_name="output_index")
         _validate_positive_int(self.window_cycles, field_name="window_cycles")
@@ -84,6 +88,7 @@ class NetworkRefractoryInvariant:
     refractory_cycles: int
 
     def __post_init__(self) -> None:
+        """Refuse a name that is no identifier and a number outside its range."""
         validate_systemverilog_identifier(self.name, field_name="name")
         _validate_non_negative_int(self.output_index, field_name="output_index")
         _validate_positive_int(self.refractory_cycles, field_name="refractory_cycles")
@@ -98,6 +103,7 @@ class NetworkAntagonisticOutputExclusion:
     output_b: int
 
     def __post_init__(self) -> None:
+        """Refuse a name that is no identifier and a number outside its range."""
         validate_systemverilog_identifier(self.name, field_name="name")
         _validate_non_negative_int(self.output_a, field_name="output_a")
         _validate_non_negative_int(self.output_b, field_name="output_b")
@@ -115,6 +121,7 @@ class NetworkOutputTemporalSeparation:
     separation_cycles: int
 
     def __post_init__(self) -> None:
+        """Refuse a name that is no identifier and a number outside its range."""
         validate_systemverilog_identifier(self.name, field_name="name")
         _validate_non_negative_int(self.output_a, field_name="output_a")
         _validate_non_negative_int(self.output_b, field_name="output_b")
@@ -131,6 +138,7 @@ class NetworkPopulationCoactivationCap:
     max_active_outputs: int
 
     def __post_init__(self) -> None:
+        """Refuse a name that is no identifier and a number outside its range."""
         validate_systemverilog_identifier(self.name, field_name="name")
         _validate_non_negative_int(self.max_active_outputs, field_name="max_active_outputs")
 
@@ -144,6 +152,7 @@ class NetworkPopulationSilenceAfterCoactivation:
     silence_cycles: int
 
     def __post_init__(self) -> None:
+        """Refuse a name that is no identifier and a number outside its range."""
         validate_systemverilog_identifier(self.name, field_name="name")
         _validate_positive_int(
             self.trigger_active_outputs,
@@ -160,5 +169,6 @@ class NetworkPopulationInactivityBound:
     max_silent_cycles: int
 
     def __post_init__(self) -> None:
+        """Refuse a name that is no identifier and a number outside its range."""
         validate_systemverilog_identifier(self.name, field_name="name")
         _validate_positive_int(self.max_silent_cycles, field_name="max_silent_cycles")

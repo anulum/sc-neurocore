@@ -496,6 +496,11 @@ def _scalar_format(text: str) -> ScalarFormat:
     text : str
         The type as the IR writes it.
 
+    Returns
+    -------
+    ScalarFormat
+        The layout.
+
     Raises
     ------
     UnsupportedDesignError

@@ -81,7 +81,7 @@ class PACTActivation(nn.Module):
 
     Attributes
     ----------
-    alpha : torch.nn.Parameter
+    alpha : nn.Parameter
         The learned clipping bound. A value that the optimiser has moved below
         ``1e-8`` is used as ``1e-8`` and keeps its gradient.
 
@@ -91,6 +91,8 @@ class PACTActivation(nn.Module):
         If the bit width is outside 2 to 24, or if ``alpha_init`` is not positive and
         finite.
     """
+
+    alpha: nn.Parameter
 
     def __init__(self, n_bits: int = 8, alpha_init: float = 6.0) -> None:
         super().__init__()

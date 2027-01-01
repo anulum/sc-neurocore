@@ -73,6 +73,9 @@ class HardwareExperimentError(ValueError):
         What is wrong, in words an operator can act on.
     """
 
+    field: str
+    reason: str
+
     def __init__(self, field: str, reason: str) -> None:
         super().__init__(f"{field}: {reason}")
         self.field = field

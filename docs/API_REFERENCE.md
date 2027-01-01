@@ -25418,6 +25418,7 @@ Kinds of update package a compiler service may emit.
 Digital-twin sync requirements for a compiler-service request.
 
 - **__post_init__**()
+  - Refuse a field without content and a number outside its range.
 - **to_dict**()
   - Return a JSON-compatible sync contract.
 
@@ -25433,6 +25434,7 @@ Policy deciding whether a compiler update needs re-synthesis.
 One request accepted by the compiler-service contract boundary.
 
 - **__post_init__**()
+  - Refuse a field without content and a number outside its range.
 - **to_dict**()
   - Return a deterministic request manifest.
 
@@ -29299,7 +29301,7 @@ Records fired trigger events for post-mortem analysis.
 
 Attributes
 ----------
-entries : list of SpikeEvent
+entries : list&#91;SpikeEvent&#93;
     The fired events, in order, never trimmed.
 
 - **__init__**()
@@ -29686,7 +29688,7 @@ Attributes
 ----------
 num_layers : int
     The number given at construction.
-windows : dict of int to AnalysisWindow
+windows : Dict&#91;int, AnalysisWindow&#93;
     One window per layer seen; a layer first seen in a sample gets a
     window of 64 samples, not ``window_size``.
 total_samples : int
@@ -29774,9 +29776,9 @@ Evaluates capture triggers against incoming samples.
 
 Attributes
 ----------
-conditions : list of TriggerCondition
+conditions : List&#91;TriggerCondition&#93;
     The triggers, tested in order.
-events : list of TriggerEvent
+events : List&#91;TriggerEvent&#93;
     Fired events, the first ``max_events`` of them.
 max_events : int
     Largest number of events kept; later ones are returned but not kept.
@@ -29994,7 +29996,7 @@ num_nodes : int
 
 Attributes
 ----------
-clock : numpy.ndarray
+clock : np.ndarray&#91;Any, Any&#93;
     One int64 counter per node, all 0 at the start.
 
 - **__init__**(node_id, num_nodes)
@@ -30939,10 +30941,15 @@ Fixed-size ring buffer for telemetry samples (u32 values).
 
 - **__init__**(capacity)
 - **push**(value)
+  - Keep a value; a full ring loses its oldest one.
 - **mean**()
+  - Return the mean of the kept values, 0.0 for an empty ring.
 - **last**()
+  - Return the newest value, 0 for an empty ring.
 - **count**()
+  - Number of kept values.
 - **capacity**()
+  - Largest number of values that the ring keeps.
 
 ### Class `LayerTelemetry`
 Telemetry counters for a single SC layer.
@@ -30950,15 +30957,21 @@ Telemetry counters for a single SC layer.
 - **record_tick**(n_spikes, n_neurons)
   - Record one tick's worth of activity.
 - **mean_spike_rate**()
+  - Mean number of spikes of a tick, over the last 64 ticks.
 - **mean_utilization**()
+  - Mean share of neurons that fired, in whole per cent of each of the last 64 ticks.
 - **lifetime_spike_rate**()
+  - Mean number of spikes of a tick, over all ticks.
 
 ### Class `DeviceTelemetry`
 Aggregate telemetry for the full device/network.
 
 - **get_layer**(layer_id)
+  - Return the counters of a layer; an unknown one begins at 0.
 - **record**(layer_id, n_spikes, n_neurons)
+  - Add one tick of a layer.
 - **summary**()
+  - Return all counters as plain values, those of a layer under its name.
 
 ---
 
@@ -31622,6 +31635,7 @@ Vivado-style utilisation report.
 - **dynamic_power_mw**()
   - Estimate dynamic power: P = C_eff * V² * f * activity.
 - **total_power_mw**()
+  - Static and dynamic power together, in milliwatts.
 - **power_breakdown**()
   - Per-component dynamic power breakdown in mW.
 - **scale_dvfs**(clock_mhz, voltage_v)
@@ -31630,11 +31644,14 @@ Vivado-style utilisation report.
   - Parse from a Vivado utilisation report dictionary.
 
 ### Class `GridRegion`
+Electricity grids with a known share of carbon.
+
 
 ### Class `CarbonModel`
 CO₂ emissions model for a given power profile.
 
 - **co2_g_per_kwh**()
+  - Grams of CO₂ for a kilowatt-hour from this grid.
 - **compute**(power_mw, duration_hours)
   - Return grams of CO₂ emitted.
 - **annual_footprint_kg**(power_mw)
@@ -31644,39 +31661,64 @@ CO₂ emissions model for a given power profile.
 Manufacturing + end-of-life carbon footprint.
 
 - **total_embodied_kg**()
+  - Kilograms of CO₂ of manufacture, packaging, board and disposal.
 - **amortised_annual_kg**()
   - Annual embodied carbon amortised over device lifetime.
 
 ### Class `EnergyHarvester`
+Sources from which a device can take energy.
+
 
 ### Class `HarvestProfile`
 Energy-harvesting power curve.
 
+Attributes
+----------
+harvester : EnergyHarvester
+    The source.
+peak_power_mw : float, default=0.0
+    Largest power in milliwatts; 0 stands for the usual one of the source.
+duty_cycle : float, default=0.5
+    Share of the time in which the source gives power. For the sun it is the
+    share of the day between sunrise and sunset, with noon in its middle.
+storage_capacity_mwh : float, default=0.01
+    Energy that the harvester can keep, in milliwatt-hours.
+
 - **__post_init__**()
+  - Use the usual peak of the source when none is given.
 - **average_power_mw**()
+  - Mean power of a whole day, in milliwatts.
 - **energy_over**(hours)
   - Total energy harvested in mWh.
 - **power_at**(hour_of_day)
-  - Instantaneous power at a given hour (0–24).
+  - Return the power at an hour, in milliwatts.
 
 ### Class `MultiHarvestStack`
 Combines multiple energy-harvesting sources.
 
 - **__init__**(profiles)
 - **add**(profile)
+  - Add a source of energy to the stack.
 - **average_power_mw**()
+  - Average power of all sources together, in milliwatts.
 - **power_at**(hour_of_day)
+  - Return the power of all sources at an hour, in milliwatts.
 - **energy_over**(hours)
+  - Return the energy of all sources over some hours, in milliwatt-hours.
 - **num_sources**()
+  - Number of sources in the stack.
 
 ### Class `EnergyStorageSim`
 Battery/supercap state-of-charge simulation.
 
 - **__post_init__**()
+  - Begin the history at the first state of charge.
 - **step**(net_power_mw, dt_hours)
   - Advance one time step. Returns clamped SoC.
 - **energy_stored_mwh**()
+  - Stored energy in milliwatt-hours.
 - **is_depleted**()
+  - Whether nothing is stored.
 
 ### Class `ThermalModel`
 Simple junction-temperature model.
@@ -31684,7 +31726,9 @@ Simple junction-temperature model.
 T_j = T_ambient + P_total * R_theta_ja
 
 - **junction_temp**(power_mw)
+  - Return the temperature of the junction at a power in milliwatts, in degrees Celsius.
 - **is_safe**(power_mw)
+  - Tell whether the junction stays within its limit at a power in milliwatts.
 - **max_power_mw**()
   - Maximum power before thermal limit.
 
@@ -31695,13 +31739,36 @@ Optimised duty-cycle configuration for a deployment.
 ### Class `NetZeroReport`
 Results of a net-zero feasibility analysis.
 
+Attributes
+----------
+total_power_mw : float
+    Power of the device in milliwatts.
+harvest_power_mw : float
+    Mean harvested power in milliwatts.
+deficit_mw : float
+    Power that the harvest does not cover, in milliwatts.
+carbon_g_per_hour : float
+    Grams of CO₂ for the deficit of one hour.
+annual_carbon_kg : float
+    Kilograms of CO₂ for the deficit of one year.
+net_zero_feasible : bool
+    Whether the harvest covers the device.
+time_to_neutral_hours : float
+    Hours of harvest with the device switched off that make up for the
+    deficit of the analysed hours: 0 without a deficit, infinite when nothing
+    is harvested or nothing can be stored.
+optimization : Optional&#91;DutyCycleConfig&#93;, default=None
+    Settings that bring the device closer to the harvest.
+suggestions : List&#91;str&#93;, default=field(default_factory=list)
+    Advice in words.
+
 
 ### Class `SustainabilityOptimizer`
 Optimises SC deployment for net-zero energy operation.
 
 - **__init__**(fpga, carbon, embodied, thermal)
 - **analyze**(harvest, target_hours)
-  - Run full sustainability analysis.
+  - Compare the power of the device with the mean harvest.
 - **hourly_profile**(harvest, hours)
   - Generate an hourly power-balance profile.
 - **simulate_storage**(harvest, storage, hours)
@@ -31729,15 +31796,6 @@ Combined report from runtime profiling + sustainability analysis.
 ### Class `UnifiedEnergyReporter`
 Orchestrates power estimation → carbon accounting → thermal analysis.
 
-Parameters
-----------
-region : GridRegion, default=GridRegion.GLOBAL
-    Grid region used by the carbon model; defaults to the global profile.
-ambient_temp_c : float, default=25.0
-    Ambient temperature in degrees Celsius, defaulting to 25.
-asic_power_mw : float, default=0.0
-    ASIC power contribution in milliwatts, added to every analysis.
-
 The public analysis time argument is in seconds. The example accounts for
 one hour by passing 3600 seconds.
 
@@ -31749,8 +31807,16 @@ Usage::
     reporter = UnifiedEnergyReporter(region=GridRegion.EU)
     report = reporter.analyze(total_power_mw=150.0, inference_time_s=3600.0)
 
+Parameters
+----------
+region : GridRegion, default=GridRegion.GLOBAL
+    Grid region used by the carbon model; defaults to the global profile.
+ambient_temp_c : float, default=25.0
+    Ambient temperature in degrees Celsius, defaulting to 25.
+asic_power_mw : float, default=0.0
+    ASIC power contribution in milliwatts, added to every analysis.
+
 - **__init__**(region, ambient_temp_c, asic_power_mw)
-  - Configure the carbon and thermal models used by each analysis.
 - **analyze**(layer_configs, total_power_mw, inference_time_s)
   - Combine supplied power contributions for the requested elapsed time.
 
@@ -34103,7 +34169,7 @@ the root and its descendants.
 
 Attributes
 ----------
-root : DecisionNode or None
+root : Optional&#91;DecisionNode&#93;
     The first node recorded without a parent.
 
 - **__init__**()
@@ -34371,7 +34437,7 @@ Human-readable symbolic path: input → encoding → decision.
 
 Attributes
 ----------
-steps : list of SymbolicPathStep
+steps : List&#91;SymbolicPathStep&#93;
     The steps in the order added.
 
 - **__init__**()
@@ -34408,10 +34474,9 @@ multi_layer : MultiLayerTrace
 symbolic : SymbolicPath
     One step per decision with its popcount comparison.
 
-Raises
-------
-ValueError
-    If ``seed`` is 0.
+Notes
+-----
+:class:`LFSRReplay` raises ``ValueError`` if ``seed`` is 0.
 
 - **__init__**(seed)
 - **explain_spike**(neuron_id, threshold_q16, bitstream_length, spike_threshold_count, scc, timestep, layer_id, contributing_neurons)
@@ -35856,41 +35921,49 @@ Checks the proofs of the bundled ``safety_bounds.lean`` with Lean 4.
 Formal boundary contract for a dense LIF network HDL module.
 
 - **__post_init__**()
+  - Refuse a name that is no identifier and a number outside its range.
 
 ### Class `NetworkRateBound`
 Bound a selected output neuron's spike count inside a fixed time window.
 
 - **__post_init__**()
+  - Refuse a name that is no identifier and a number outside its range.
 
 ### Class `NetworkRefractoryInvariant`
 Forbid a selected output from spiking during its refractory window.
 
 - **__post_init__**()
+  - Refuse a name that is no identifier and a number outside its range.
 
 ### Class `NetworkAntagonisticOutputExclusion`
 Forbid two antagonistic network outputs from spiking in the same cycle.
 
 - **__post_init__**()
+  - Refuse a name that is no identifier and a number outside its range.
 
 ### Class `NetworkOutputTemporalSeparation`
 Forbid two outputs from spiking within a bounded cycle window.
 
 - **__post_init__**()
+  - Refuse a name that is no identifier and a number outside its range.
 
 ### Class `NetworkPopulationCoactivationCap`
 Bound the number of simultaneously active outputs in a sample cycle.
 
 - **__post_init__**()
+  - Refuse a name that is no identifier and a number outside its range.
 
 ### Class `NetworkPopulationSilenceAfterCoactivation`
 Require global output silence after a population coactivation event.
 
 - **__post_init__**()
+  - Refuse a name that is no identifier and a number outside its range.
 
 ### Class `NetworkPopulationInactivityBound`
 Bound consecutive valid cycles with no active network outputs.
 
 - **__post_init__**()
+  - Refuse a name that is no identifier and a number outside its range.
 
 ### Function `validate_systemverilog_identifier(value, *, field_name)`
 Return ``value`` after checking it is a plain SystemVerilog identifier.
@@ -36249,12 +36322,18 @@ n_features : int
 ### Class `Violation`
 A single hardware constraint violation.
 
-Attributes:
-    neuron_id: Index of the offending neuron.
-    constraint: Name of the violated constraint.
-    value: Actual value that violates the constraint.
-    limit: Maximum allowed value.
-    message: Human-readable description.
+Attributes
+----------
+neuron_id : int
+    Index of the offending neuron, or -1 when the whole network is meant.
+constraint : str
+    Name of the violated constraint.
+value : float
+    Actual value that violates the constraint.
+limit : float
+    Maximum allowed value.
+message : str, default=""
+    Human-readable description.
 
 
 ### Class `HardwareConstraints`
@@ -36269,7 +36348,7 @@ Derived from a ``DeviceSpec``, or specified manually.
 Check and optionally fix hardware constraint violations.
 
 - **check**(adjacency, constraints, weights, delays)
-  - Check all constraints. Returns list of violations (empty if clean).
+  - Check all constraints.
 - **auto_fix**(adjacency, constraints)
   - Attempt automatic fixes: prune weakest connections to satisfy fan-in/out.
 
@@ -36314,21 +36393,36 @@ Supported neuromorphic hardware families.
 ### Class `DeviceSpec`
 Physical specification of a neuromorphic device.
 
-Attributes:
-    family: Hardware family identifier.
-    cores: Number of neuro-cores on the chip.
-    neurons_per_core: Maximum neurons per core.
-    synapses_per_core: Maximum synaptic connections per core.
-    axons_per_core: Maximum input axons per core.
-    tick_ns: Duration of one simulation tick in nanoseconds.
-    precision_bits: Weight precision in bits.
-    supports_learning: Whether on-chip learning is supported.
-    power_per_core_mw: Estimated power per active core (mW).
-    max_fan_in: Maximum fan-in per neuron.
-    max_fan_out: Maximum fan-out per neuron.
-    weight_bits: Synaptic weight bit-width.
-    delay_bits: Synaptic delay bit-width.
-    max_delay_ticks: Maximum synaptic delay in ticks.
+Attributes
+----------
+family : DeviceFamily
+    Hardware family identifier.
+cores : int
+    Number of neuro-cores on the chip.
+neurons_per_core : int
+    Maximum neurons per core.
+synapses_per_core : int
+    Maximum synaptic connections per core.
+axons_per_core : int
+    Maximum input axons per core.
+tick_ns : float
+    Duration of one simulation tick in nanoseconds.
+precision_bits : int
+    Weight precision in bits.
+supports_learning : bool
+    Whether on-chip learning is supported.
+power_per_core_mw : float
+    Estimated power per active core (mW).
+max_fan_in : int, default=256
+    Maximum fan-in per neuron.
+max_fan_out : int, default=4096
+    Maximum fan-out per neuron.
+weight_bits : int, default=8
+    Synaptic weight bit-width.
+delay_bits : int, default=6
+    Synaptic delay bit-width.
+max_delay_ticks : int, default=63
+    Maximum synaptic delay in ticks.
 
 
 ### Function `get_device(family)`
@@ -40382,11 +40476,11 @@ Attributes
 ----------
 sensitivity : float
     Scale of the thresholds.
-rng : numpy.random.Generator
+rng : np.random.Generator
     A generator the controller does not use.
-observation_window : collections.deque
+observation_window : Deque&#91;Dict&#91;str, float&#93;&#93;
     The last 100 observed metric dictionaries.
-signal_history : list of MetaControlSignal
+signal_history : List&#91;MetaControlSignal&#93;
     Every signal :meth:`decide` returned, in order.
 
 - **__init__**(sensitivity, rng_seed)
@@ -52580,11 +52674,6 @@ q_format : str
     Q-format label (e.g. ``"Q8.8"``).
 interconnect : str
     ``"direct"``, ``"aer"``, or ``"folded"`` (the time-multiplexed shared datapath).
-folded_metrics : FoldedResourceMetrics | None, default=None
-    Architectural fold resource summary when ``interconnect == "folded"``; ``None``
-    for the direct/AER paths.
-warnings : list&#91;str&#93;, default=field(default_factory=list)
-    Quantisation and compilation warnings.
 scnir_document : SCNIRDocument
     SC-aware metadata document consumed by the compilation artefacts.
 scnir_source_modules : dict&#91;str, str&#93;
@@ -52595,6 +52684,11 @@ scnir_external_inputs : tuple&#91;SCNIRExternalInputManifestEntry, ...&#93;
     Deterministic flattened input-bus layout for external source names.
 scnir_hierarchy_modules : dict&#91;str, str&#93;
     Standalone SC-NIR hierarchy boundary modules keyed by module name.
+folded_metrics : FoldedResourceMetrics | None, default=None
+    Architectural fold resource summary when ``interconnect == "folded"``; ``None``
+    for the direct/AER paths.
+warnings : list&#91;str&#93;, default=field(default_factory=list)
+    Quantisation and compilation warnings.
 timing : CircuitTiming, default=field(default_factory=CircuitTiming)
     Steps between an input and its spikes, and the connections that are late.
 
@@ -55652,7 +55746,7 @@ alpha_init : float, default=6.0
 
 Attributes
 ----------
-alpha : torch.nn.Parameter
+alpha : nn.Parameter
     The learned clipping bound. A value that the optimiser has moved below
     ``1e-8`` is used as ``1e-8`` and keeps its gradient.
 
@@ -56031,6 +56125,13 @@ IBM Heron r2 calibration parameters (2024).
 
 
 ### Class `HeronR2NoiseModel`
+Noise channels of a device with the given calibration.
+
+Parameters
+----------
+params : HeronR2NoiseParams | None, default=None
+    The calibration; that of 2024 without it.
+
 - **__init__**(params)
 - **depolarizing_channel**(p)
   - Kraus operators for single-qubit depolarizing channel.
@@ -56043,7 +56144,9 @@ IBM Heron r2 calibration parameters (2024).
 - **apply_readout_noise**(measurement)
   - Apply asymmetric readout error.
 - **gate_fidelity_1q**()
+  - Return the fidelity of a gate on one qubit.
 - **gate_fidelity_2q**()
+  - Return the fidelity of a gate on two qubits.
 
 ---
 
@@ -58994,10 +59097,10 @@ graph : Reference
     Independent model admitted by the compiler's graph reference.
 verilog : str
     Emitted top-level SystemVerilog source.
-replay : RtlReplay | None, default=None
-    Independent binding for device-specific RTL.
 cycles : int
     Total rising edges including reset. Must reach an observable post-reset edge.
+replay : RtlReplay | None, default=None
+    Independent binding for device-specific RTL.
 
 Returns
 -------
@@ -60531,16 +60634,16 @@ core_body_temp_nadir_hour : float
 ### Class `CircadianOptimizer`
 Chronotype-aware circadian rhythm optimizer.
 
-Parameters
-----------
-chronotype : Chronotype
-    The user's chronotype.
-
-Example::
+::
 
     opt = CircadianOptimizer(Chronotype.BEAR)
     profile = opt.get_profile()
     print(opt.melatonin_level(23.0))  # near-peak for a Bear
+
+Parameters
+----------
+chronotype : Chronotype
+    The user's chronotype.
 
 - **__init__**(chronotype)
 - **get_profile**()
@@ -63264,8 +63367,10 @@ the variability model with draws from one generator seeded by
 
 Parameters
 ----------
-rows, cols : int
-    Array dimensions.
+rows : int
+    Number of rows.
+cols : int
+    Number of columns.
 tech : SpintronicTech, default=SpintronicTech.SOT_MRAM
     Technology of every cell.
 variability : Optional&#91;VariabilityModel&#93;, default=None
@@ -63275,13 +63380,15 @@ rng_seed : int, default=42
 
 Attributes
 ----------
-rows, cols : int
-    Array dimensions.
+rows : int
+    Number of rows.
+cols : int
+    Number of columns.
 tech : SpintronicTech
     Technology of every cell.
-rng : numpy.random.Generator
+rng : np.random.Generator
     The generator the cells' variability was drawn from.
-cells : list of list of SpintronicCell
+cells : List&#91;List&#91;SpintronicCell&#93;&#93;
     The cells, indexed ``cells&#91;row&#93;&#91;col&#93;``.
 
 - **__init__**(rows, cols, tech, variability, rng_seed)
@@ -63345,7 +63452,7 @@ tech : SpintronicTech
     Technology of the arrays.
 variability : VariabilityModel
     The variability applied to every array.
-rng : numpy.random.Generator
+rng : np.random.Generator
     The generator that draws each array's seed.
 
 - **__init__**(tech, variability, rng_seed)
@@ -63516,9 +63623,9 @@ Tracks and remaps defective cells in a spintronic array.
 
 Attributes
 ----------
-defects : list of DefectEntry
+defects : List&#91;DefectEntry&#93;
     The recorded defects, in the order added.
-remap : dict
+remap : Dict&#91;Tuple&#91;int, int&#93;, Tuple&#91;int, int&#93;&#93;
     Spare address for each remapped ``(row, col)``.
 
 - **__init__**()
@@ -87654,16 +87761,15 @@ torch.Size(&#91;5, 3, 8&#93;)
 ### Function `reset_states(monitors)`
 Clear SpikeMonitor recorded data.
 
+This does NOT reset membrane voltages or adaptation variables.
+To reset neuron state, re-initialise the model or call forward()
+with fresh zero-initialised hidden states. To reset a single
+monitor, call ``monitor.reset()`` directly.
+
 Parameters
 ----------
 monitors : list&#91;Any&#93; | None, default=None
-    The monitors to clear.
-    Monitors to reset. If None, does nothing.
-
-Note: this does NOT reset membrane voltages or adaptation variables.
-To reset neuron state, re-initialize the model or call forward()
-with fresh zero-initialized hidden states. To reset a single
-monitor, call ``monitor.reset()`` directly.
+    The monitors to clear. Without them nothing happens.
 
 ### Function `model_info(model)`
 Summarise the parameters and the spiking cells of a model.
@@ -88939,6 +89045,7 @@ Status of one evidence item or standard requirement.
 One evidence item used in a formal SNN verification claim.
 
 - **__post_init__**()
+  - Refuse a field without content.
 - **to_dict**()
   - Return a JSON-ready evidence record.
 
@@ -88946,6 +89053,7 @@ One evidence item used in a formal SNN verification claim.
 One mandatory or optional requirement in a standard profile.
 
 - **__post_init__**()
+  - Refuse a field without content.
 - **to_dict**()
   - Return a JSON-ready requirement.
 
@@ -88953,6 +89061,7 @@ One mandatory or optional requirement in a standard profile.
 Named set of requirements for a formal SNN verification claim.
 
 - **__post_init__**()
+  - Refuse a field without content and a requirement that is named twice.
 - **to_dict**()
   - Return a JSON-ready profile.
 

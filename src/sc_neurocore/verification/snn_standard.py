@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Formal SNN verification standard
@@ -69,6 +69,7 @@ class SNNVerificationEvidence:
     digest: str = ""
 
     def __post_init__(self) -> None:
+        """Refuse a field without content."""
         if not self.evidence_id:
             raise ValueError("evidence_id must be non-empty")
         if not self.description:
@@ -98,6 +99,7 @@ class SNNVerificationRequirement:
     mandatory: bool = True
 
     def __post_init__(self) -> None:
+        """Refuse a field without content."""
         if not self.requirement_id:
             raise ValueError("requirement_id must be non-empty")
         if not self.accepted_kinds:
@@ -125,6 +127,7 @@ class SNNVerificationStandardProfile:
     requirements: tuple[SNNVerificationRequirement, ...]
 
     def __post_init__(self) -> None:
+        """Refuse a field without content and a requirement that is named twice."""
         if not self.profile_id:
             raise ValueError("profile_id must be non-empty")
         if not self.description:

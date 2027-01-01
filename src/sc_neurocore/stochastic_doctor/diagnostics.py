@@ -153,6 +153,11 @@ def _binary_stream(stream: ArrayLike, name: str) -> np.ndarray[Any, Any]:
     name : str
         Name of the argument for messages.
 
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        The checked values.
+
     Raises
     ------
     ValueError

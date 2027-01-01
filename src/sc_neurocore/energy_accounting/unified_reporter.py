@@ -55,15 +55,6 @@ class UnifiedEnergyReport:
 class UnifiedEnergyReporter:
     """Orchestrates power estimation → carbon accounting → thermal analysis.
 
-    Parameters
-    ----------
-    region : GridRegion, default=GridRegion.GLOBAL
-        Grid region used by the carbon model; defaults to the global profile.
-    ambient_temp_c : float, default=25.0
-        Ambient temperature in degrees Celsius, defaulting to 25.
-    asic_power_mw : float, default=0.0
-        ASIC power contribution in milliwatts, added to every analysis.
-
     The public analysis time argument is in seconds. The example accounts for
     one hour by passing 3600 seconds.
 
@@ -74,6 +65,15 @@ class UnifiedEnergyReporter:
 
         reporter = UnifiedEnergyReporter(region=GridRegion.EU)
         report = reporter.analyze(total_power_mw=150.0, inference_time_s=3600.0)
+
+    Parameters
+    ----------
+    region : GridRegion, default=GridRegion.GLOBAL
+        Grid region used by the carbon model; defaults to the global profile.
+    ambient_temp_c : float, default=25.0
+        Ambient temperature in degrees Celsius, defaulting to 25.
+    asic_power_mw : float, default=0.0
+        ASIC power contribution in milliwatts, added to every analysis.
     """
 
     def __init__(
@@ -82,17 +82,6 @@ class UnifiedEnergyReporter:
         ambient_temp_c: float = 25.0,
         asic_power_mw: float = 0.0,
     ) -> None:
-        """Configure the carbon and thermal models used by each analysis.
-
-        Parameters
-        ----------
-        region : GridRegion, default=GridRegion.GLOBAL
-            Grid region for the carbon model, defaulting to the global profile.
-        ambient_temp_c : float, default=25.0
-            Ambient temperature in degrees Celsius, defaulting to 25.
-        asic_power_mw : float, default=0.0
-            ASIC power contribution in milliwatts, defaulting to zero.
-        """
         self.carbon_model = CarbonModel(region=region)
         self.thermal_model = ThermalModel(ambient_c=ambient_temp_c)
         self.asic_power_mw = asic_power_mw

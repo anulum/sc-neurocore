@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — End-to-end SHD top-level Verilog cosim vs Python reference
@@ -73,6 +73,20 @@ from shd_q88_reference import (  # noqa: E402
 
 @dataclass(frozen=True)
 class StimulusCase:
+    """One random input.
+
+    Attributes
+    ----------
+    name : str
+        Name of the case.
+    t_orig : int
+        Number of time steps.
+    spike_density : float
+        Chance of a spike for each input and step.
+    seed : int
+        Seed of the random input.
+    """
+
     name: str
     t_orig: int
     spike_density: float
@@ -136,11 +150,41 @@ def write_spikes_hex(path: str, spikes: np.ndarray) -> None:
 
 
 def write_scales(path: str, s1: int, s2: int, s3: int) -> None:
+    """Write the three scales, in Q16.16, into one line of a file.
+
+    Parameters
+    ----------
+    path : str
+        The file.
+    s1 : int
+        Scale of the first layer.
+    s2 : int
+        Scale of the second layer.
+    s3 : int
+        Scale of the third layer.
+    """
     with open(path, "w") as f:
         f.write(f"{s1} {s2} {s3}\n")
 
 
 def parse_outputs(path: str) -> list[int]:
+    """Read the second number of each line that the test bench wrote.
+
+    Parameters
+    ----------
+    path : str
+        The file.
+
+    Returns
+    -------
+    list[int]
+        One sum for each output.
+
+    Raises
+    ------
+    ValueError
+        If a line does not hold two numbers.
+    """
     rows: list[int] = []
     with open(path) as f:
         for line in f:
@@ -155,6 +199,20 @@ def parse_outputs(path: str) -> list[int]:
 
 
 def run_iverilog(case: StimulusCase, work_dir: str) -> None:
+    """Compile the design and run its test bench.
+
+    Parameters
+    ----------
+    case : StimulusCase
+        The input.
+    work_dir : str
+        Folder with the files of this input.
+
+    Raises
+    ------
+    RuntimeError
+        If the compiler or the simulator fails.
+    """
     binary = os.path.join(work_dir, "tb_shd_top_sim")
     compile_cmd = [
         "iverilog",
@@ -179,6 +237,20 @@ def run_iverilog(case: StimulusCase, work_dir: str) -> None:
 
 
 def cosim_one_case(case: StimulusCase) -> None:
+    """Compare the circuit with the Python reference on one input.
+
+    Parameters
+    ----------
+    case : StimulusCase
+        The input.
+
+    Raises
+    ------
+    RuntimeError
+        If the exported weights are missing.
+    AssertionError
+        If a sum differs.
+    """
     if not os.path.isdir(ARTIFACTS_DIR):
         raise RuntimeError(
             f"missing artifacts dir: {ARTIFACTS_DIR}\nrun tools/extract_shd_weights.py first"
@@ -235,6 +307,7 @@ def cosim_one_case(case: StimulusCase) -> None:
 
 
 def make_cases() -> list[StimulusCase]:
+    """Return the three inputs of the comparison."""
     return [
         StimulusCase("tiny_T16", 16, 0.30, seed=1),
         StimulusCase("small_T64", 64, 0.15, seed=2),
@@ -243,6 +316,7 @@ def make_cases() -> list[StimulusCase]:
 
 
 def main() -> int:
+    """Compare all cases and return 0, or 2 when Icarus Verilog is missing."""
     if shutil.which("iverilog") is None or shutil.which("vvp") is None:
         sys.stderr.write("ERROR: iverilog/vvp not found on PATH\n")
         return 2
@@ -265,6 +339,7 @@ try:
 
     @pytest.mark.parametrize("case", make_cases(), ids=_pytest_param_id)
     def test_cosim_case(case: StimulusCase) -> None:
+        """The circuit gives the sums of the Python reference."""
         if shutil.which("iverilog") is None or shutil.which("vvp") is None:
             pytest.skip("iverilog/vvp not installed")
         if not os.path.isdir(ARTIFACTS_DIR):

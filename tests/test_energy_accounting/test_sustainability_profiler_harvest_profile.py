@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestHarvestProfile from former test_sustainability_profiler.py
@@ -40,6 +40,20 @@ class TestHarvestProfile:
         h = HarvestProfile(harvester=EnergyHarvester.SOLAR)
         noon = h.power_at(12.0)
         assert noon == pytest.approx(h.peak_power_mw)
+
+    @pytest.mark.parametrize("duty_cycle", [0.0, 0.3, 0.5, 1.0])
+    def test_solar_mean_is_the_mean_of_its_day(self, duty_cycle: float) -> None:
+        """The mean power is that of the curve, for short and long days."""
+        h = HarvestProfile(harvester=EnergyHarvester.SOLAR, duty_cycle=duty_cycle)
+        steps = 24_000
+        mean = sum(h.power_at(24.0 * (k + 0.5) / steps) for k in range(steps)) / steps
+        assert h.average_power_mw == pytest.approx(mean, rel=1e-6)
+
+    def test_solar_days_repeat(self) -> None:
+        """The second day is like the first one."""
+        h = HarvestProfile(harvester=EnergyHarvester.SOLAR)
+        assert [h.power_at(24.0 + k) for k in range(24)] == [h.power_at(k) for k in range(24)]
+        assert h.power_at(36.0) == pytest.approx(h.peak_power_mw)
 
     def test_piezo_constant(self) -> None:
         """Piezoelectric harvest is constant through the day."""

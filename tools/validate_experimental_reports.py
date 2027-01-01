@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
@@ -20,6 +20,30 @@ from typing import Any
 
 @dataclass(frozen=True)
 class ValidationResult:
+    """Result of one report.
+
+    Attributes
+    ----------
+    path : Path
+        File of the report.
+    route_name : str
+        The route that it describes.
+    ok : bool
+        Whether it passes.
+    reasons : list[str]
+        Why it does not.
+    max_abs_diff : float | None
+        Largest absolute difference of a case, when one was measured.
+    max_rel_diff : float | None
+        Largest relative difference of a case, when one was measured.
+    matched_cases : int
+        Cases in which both paths agree.
+    total_cases : int
+        All cases.
+    candidate_failures : int
+        Cases in which the alternative path failed.
+    """
+
     path: Path
     route_name: str
     ok: bool
@@ -31,6 +55,7 @@ class ValidationResult:
     candidate_failures: int
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the result as plain values."""
         return {
             "path": str(self.path),
             "route_name": self.route_name,
@@ -102,6 +127,26 @@ def validate_report(
     max_rel_diff: float | None = None,
     require_mode: str | None = None,
 ) -> ValidationResult:
+    """Check one report against the limits.
+
+    Parameters
+    ----------
+    report : dict[str, Any]
+        The report.
+    path : Path
+        File that it comes from.
+    max_abs_diff : float | None, default=None
+        Largest absolute difference that passes; every one without it.
+    max_rel_diff : float | None, default=None
+        Largest relative difference that passes; every one without it.
+    require_mode : str | None, default=None
+        Mode that the report has to have; any without it.
+
+    Returns
+    -------
+    ValidationResult
+        Whether the report passes, and why not.
+    """
     reasons: list[str] = []
     route_name = str(report.get("route_name", "<unknown>"))
     candidate_failures = int(report.get("candidate_failures", 0))
@@ -191,6 +236,7 @@ def _format_text(results: list[ValidationResult]) -> str:
 
 
 def main() -> int:
+    """Check the reports of the command line; return 1 when one fails and 2 without any."""
     args = _parse_args()
     report_paths = (
         [Path(item) for item in args.reports] if args.reports else _default_report_paths()

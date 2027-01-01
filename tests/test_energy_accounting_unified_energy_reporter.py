@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestUnifiedEnergyReporter from former test_energy_accounting.py
@@ -66,7 +66,8 @@ class TestUnifiedEnergyReporter:
         """Run the actual class documentation example through the public interface."""
         doc = inspect.getdoc(UnifiedEnergyReporter)
         assert doc is not None
-        usage = textwrap.dedent(doc.split("Usage::\n\n", 1)[1]).strip()
+        usage = doc.split("Usage::\n\n", 1)[1].split("\nParameters\n", 1)[0]
+        usage = textwrap.dedent(usage).strip()
         prompted = "\n".join(">>> " + line for line in usage.splitlines() if line.strip())
         example = doctest.DocTestParser().get_doctest(
             prompted,

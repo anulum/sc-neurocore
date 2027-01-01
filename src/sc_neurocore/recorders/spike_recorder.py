@@ -112,10 +112,8 @@ class BitstreamSpikeRecorder:
 
         Returns
         -------
-        hist:
-            Histogram counts.
-        bin_edges:
-            Bin edges (ms).
+        tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+            The counts of the histogram, and the edges of the bins in milliseconds.
 
         Raises
         ------

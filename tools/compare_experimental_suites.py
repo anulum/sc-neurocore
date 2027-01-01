@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
@@ -33,6 +33,20 @@ def _route_map(summary: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def compare_suites(baseline_suite: Path, candidate_suite: Path) -> dict[str, Any]:
+    """Compare the largest differences of each route that both suites ran.
+
+    Parameters
+    ----------
+    baseline_suite : Path
+        Folder of the older suite.
+    candidate_suite : Path
+        Folder of the newer suite.
+
+    Returns
+    -------
+    dict[str, Any]
+        The comparison of the common routes, and the routes that only one suite has.
+    """
     baseline_summary = _load_summary(baseline_suite)
     candidate_summary = _load_summary(candidate_suite)
 
@@ -102,6 +116,7 @@ def _format_text(result: dict[str, Any]) -> str:
 
 
 def main() -> int:
+    """Compare the two suites of the command line and print the result."""
     args = _parse_args()
     result = compare_suites(Path(args.baseline_suite), Path(args.candidate_suite))
     if args.json:

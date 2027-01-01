@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestMultiHarvestAnalysis from former test_sustainability_profiler.py
@@ -9,6 +9,8 @@
 """Focused suite: TestMultiHarvestAnalysis from former test_sustainability_profiler.py."""
 
 from __future__ import annotations
+
+import pytest
 
 from sc_neurocore.energy_accounting.sustainability_profiler import (
     analyze_multi_harvest,
@@ -33,6 +35,7 @@ class TestMultiHarvestAnalysis:
         )
         report = analyze_multi_harvest(fpga, stack)
         assert report.net_zero_feasible
+        assert report.time_to_neutral_hours == 0.0
 
     def test_stacked_deficit(self) -> None:
         """Too little stacked harvest leaves a deficit."""
@@ -46,3 +49,6 @@ class TestMultiHarvestAnalysis:
         report = analyze_multi_harvest(fpga, stack)
         assert not report.net_zero_feasible
         assert report.deficit_mw > 0
+        assert report.time_to_neutral_hours * report.harvest_power_mw == pytest.approx(
+            report.deficit_mw * 8760.0
+        )

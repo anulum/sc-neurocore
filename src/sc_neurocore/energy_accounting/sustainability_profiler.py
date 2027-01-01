@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Sustainable Neuromorphics Profiler
@@ -48,7 +48,7 @@ class FPGAResourceReport:
 
         Uses an empirical per-resource capacitance model.
         """
-        c_lut = 2.5e-12  # fF per LUT
+        c_lut = 2.5e-12  # farads per LUT
         c_ff = 1.0e-12
         c_bram = 50e-12  # per kB
         c_dsp = 30e-12
@@ -62,6 +62,7 @@ class FPGAResourceReport:
 
     @property
     def total_power_mw(self) -> float:
+        """Static and dynamic power together, in milliwatts."""
         return self.static_power_mw + self.dynamic_power_mw
 
     def power_breakdown(self) -> Dict[str, float]:
@@ -113,6 +114,8 @@ class FPGAResourceReport:
 
 
 class GridRegion(Enum):
+    """Electricity grids with a known share of carbon."""
+
     EU = "eu"
     US = "us"
     CN = "cn"
@@ -137,6 +140,7 @@ class CarbonModel:
 
     @property
     def co2_g_per_kwh(self) -> float:
+        """Grams of CO₂ for a kilowatt-hour from this grid."""
         return _CO2_G_PER_KWH[self.region]
 
     def compute(self, power_mw: float, duration_hours: float) -> float:
@@ -161,6 +165,7 @@ class EmbodiedCarbon:
 
     @property
     def total_embodied_kg(self) -> float:
+        """Kilograms of CO₂ of manufacture, packaging, board and disposal."""
         return (
             self.manufacturing_kg_co2
             + self.packaging_kg_co2
@@ -180,6 +185,8 @@ class EmbodiedCarbon:
 
 
 class EnergyHarvester(Enum):
+    """Sources from which a device can take energy."""
+
     PIEZO = "piezo"
     RF = "rf"
     SOLAR = "solar"
@@ -198,7 +205,20 @@ _HARVEST_PEAK_MW: Dict[EnergyHarvester, float] = {
 
 @dataclass
 class HarvestProfile:
-    """Energy-harvesting power curve."""
+    """Energy-harvesting power curve.
+
+    Attributes
+    ----------
+    harvester : EnergyHarvester
+        The source.
+    peak_power_mw : float, default=0.0
+        Largest power in milliwatts; 0 stands for the usual one of the source.
+    duty_cycle : float, default=0.5
+        Share of the time in which the source gives power. For the sun it is the
+        share of the day between sunrise and sunset, with noon in its middle.
+    storage_capacity_mwh : float, default=0.01
+        Energy that the harvester can keep, in milliwatt-hours.
+    """
 
     harvester: EnergyHarvester
     peak_power_mw: float = 0.0
@@ -206,28 +226,44 @@ class HarvestProfile:
     storage_capacity_mwh: float = 0.01
 
     def __post_init__(self) -> None:
+        """Use the usual peak of the source when none is given."""
         if self.peak_power_mw <= 0:
             self.peak_power_mw = _HARVEST_PEAK_MW.get(self.harvester, 1.0)
 
     @property
     def average_power_mw(self) -> float:
-        return self.peak_power_mw * self.duty_cycle
+        """Mean power of a whole day, in milliwatts."""
+        mean = self.peak_power_mw * self.duty_cycle
+        # The mean of half a sine is 2 / pi of its peak.
+        return mean * 2.0 / math.pi if self.harvester == EnergyHarvester.SOLAR else mean
 
     def energy_over(self, hours: float) -> float:
         """Total energy harvested in mWh."""
         return self.average_power_mw * hours
 
     def power_at(self, hour_of_day: float) -> float:
-        """Instantaneous power at a given hour (0–24).
+        """Return the power at an hour, in milliwatts.
 
-        Solar follows a sinusoidal day curve; others are constant.
+        The sun follows half a sine from sunrise to sunset, the same on each
+        day; the other sources give their mean power all the time.
+
+        Parameters
+        ----------
+        hour_of_day : float
+            Hours since the first midnight; 24 and more lie on later days.
+
+        Returns
+        -------
+        float
+            The power.
         """
-        if self.harvester == EnergyHarvester.SOLAR:
-            if 6.0 <= hour_of_day <= 18.0:
-                phase = math.pi * (hour_of_day - 6.0) / 12.0
-                return self.peak_power_mw * math.sin(phase)
+        if self.harvester != EnergyHarvester.SOLAR:
+            return self.average_power_mw
+        daylight = 24.0 * self.duty_cycle
+        since_sunrise = hour_of_day % 24.0 - (12.0 - daylight / 2.0)
+        if daylight <= 0.0 or not 0.0 <= since_sunrise <= daylight:
             return 0.0
-        return self.average_power_mw
+        return self.peak_power_mw * math.sin(math.pi * since_sunrise / daylight)
 
 
 class MultiHarvestStack:
@@ -237,20 +273,25 @@ class MultiHarvestStack:
         self.profiles: List[HarvestProfile] = profiles or []
 
     def add(self, profile: HarvestProfile) -> None:
+        """Add a source of energy to the stack."""
         self.profiles.append(profile)
 
     @property
     def average_power_mw(self) -> float:
+        """Average power of all sources together, in milliwatts."""
         return sum(p.average_power_mw for p in self.profiles)
 
     def power_at(self, hour_of_day: float) -> float:
+        """Return the power of all sources at an hour, in milliwatts."""
         return sum(p.power_at(hour_of_day) for p in self.profiles)
 
     def energy_over(self, hours: float) -> float:
+        """Return the energy of all sources over some hours, in milliwatt-hours."""
         return sum(p.energy_over(hours) for p in self.profiles)
 
     @property
     def num_sources(self) -> int:
+        """Number of sources in the stack."""
         return len(self.profiles)
 
 
@@ -267,6 +308,7 @@ class EnergyStorageSim:
     self_discharge_rate: float = 0.001  # per hour
 
     def __post_init__(self) -> None:
+        """Begin the history at the first state of charge."""
         self.soc: float = self.initial_soc
         self.history: List[float] = [self.soc]
 
@@ -279,10 +321,12 @@ class EnergyStorageSim:
         if self.capacity_mwh <= 0:
             return self.soc
         delta_mwh = net_power_mw * dt_hours
+        # A round trip loses on the way in and on the way out.
+        one_way = math.sqrt(self.efficiency)
         if delta_mwh > 0:
-            delta_mwh *= self.efficiency
+            delta_mwh *= one_way
         else:
-            delta_mwh /= max(self.efficiency, 0.01)
+            delta_mwh /= max(one_way, 0.1)
         self.soc += delta_mwh / self.capacity_mwh
         self.soc -= self.self_discharge_rate * dt_hours
         self.soc = max(0.0, min(1.0, self.soc))
@@ -291,10 +335,12 @@ class EnergyStorageSim:
 
     @property
     def energy_stored_mwh(self) -> float:
+        """Stored energy in milliwatt-hours."""
         return self.soc * self.capacity_mwh
 
     @property
     def is_depleted(self) -> bool:
+        """Whether nothing is stored."""
         return self.soc <= 0.0
 
 
@@ -313,9 +359,11 @@ class ThermalModel:
     max_junction_c: float = 85.0
 
     def junction_temp(self, power_mw: float) -> float:
+        """Return the temperature of the junction at a power in milliwatts, in degrees Celsius."""
         return self.ambient_c + (power_mw / 1000.0) * self.r_theta_ja
 
     def is_safe(self, power_mw: float) -> bool:
+        """Tell whether the junction stays within its limit at a power in milliwatts."""
         return self.junction_temp(power_mw) <= self.max_junction_c
 
     def max_power_mw(self) -> float:
@@ -337,7 +385,31 @@ class DutyCycleConfig:
 
 @dataclass
 class NetZeroReport:
-    """Results of a net-zero feasibility analysis."""
+    """Results of a net-zero feasibility analysis.
+
+    Attributes
+    ----------
+    total_power_mw : float
+        Power of the device in milliwatts.
+    harvest_power_mw : float
+        Mean harvested power in milliwatts.
+    deficit_mw : float
+        Power that the harvest does not cover, in milliwatts.
+    carbon_g_per_hour : float
+        Grams of CO₂ for the deficit of one hour.
+    annual_carbon_kg : float
+        Kilograms of CO₂ for the deficit of one year.
+    net_zero_feasible : bool
+        Whether the harvest covers the device.
+    time_to_neutral_hours : float
+        Hours of harvest with the device switched off that make up for the
+        deficit of the analysed hours: 0 without a deficit, infinite when nothing
+        is harvested or nothing can be stored.
+    optimization : Optional[DutyCycleConfig], default=None
+        Settings that bring the device closer to the harvest.
+    suggestions : List[str], default=field(default_factory=list)
+        Advice in words.
+    """
 
     total_power_mw: float
     harvest_power_mw: float
@@ -348,6 +420,17 @@ class NetZeroReport:
     time_to_neutral_hours: float
     optimization: Optional[DutyCycleConfig] = None
     suggestions: List[str] = field(default_factory=list)
+
+
+def _hours_to_neutral(
+    deficit_mw: float, harvest_mw: float, storage_mwh: float, target_hours: float
+) -> float:
+    """Return the hours of pure harvest that cover the deficit of ``target_hours``."""
+    if deficit_mw <= 0.0:
+        return 0.0
+    if harvest_mw <= 0.0 or storage_mwh <= 0.0:
+        return math.inf
+    return deficit_mw * target_hours / harvest_mw
 
 
 class SustainabilityOptimizer:
@@ -370,7 +453,20 @@ class SustainabilityOptimizer:
         harvest: Optional[HarvestProfile] = None,
         target_hours: float = 8760.0,
     ) -> NetZeroReport:
-        """Run full sustainability analysis."""
+        """Compare the power of the device with the mean harvest.
+
+        Parameters
+        ----------
+        harvest : Optional[HarvestProfile], default=None
+            The source; none without it.
+        target_hours : float, default=8760.0
+            Hours of operation whose deficit ``time_to_neutral_hours`` covers.
+
+        Returns
+        -------
+        NetZeroReport
+            The balance, its CO₂ and advice.
+        """
         total_power = self.fpga.total_power_mw
         harvest_power = harvest.average_power_mw if harvest else 0.0
         deficit = max(0.0, total_power - harvest_power)
@@ -379,14 +475,7 @@ class SustainabilityOptimizer:
         annual = self.carbon.annual_footprint_kg(deficit)
 
         feasible = deficit <= 0.0
-        ttn = 0.0
-        if harvest and harvest_power > 0 and not feasible:
-            surplus_needed_mwh = deficit * target_hours / 1000.0
-            storage = harvest.storage_capacity_mwh
-            if storage > 0:
-                ttn = surplus_needed_mwh / storage
-            else:
-                ttn = float("inf")
+        storage = harvest.storage_capacity_mwh if harvest else 0.0
 
         suggestions = self._generate_suggestions(total_power, harvest_power, deficit)
 
@@ -401,7 +490,7 @@ class SustainabilityOptimizer:
             carbon_g_per_hour=carbon_per_hour,
             annual_carbon_kg=annual,
             net_zero_feasible=feasible,
-            time_to_neutral_hours=ttn,
+            time_to_neutral_hours=_hours_to_neutral(deficit, harvest_power, storage, target_hours),
             optimization=optimization,
             suggestions=suggestions,
         )
@@ -589,6 +678,8 @@ def analyze_multi_harvest(
         carbon_g_per_hour=carbon_per_hour,
         annual_carbon_kg=annual,
         net_zero_feasible=feasible,
-        time_to_neutral_hours=0.0,
+        time_to_neutral_hours=_hours_to_neutral(
+            deficit, harvest_power, sum(p.storage_capacity_mwh for p in stack.profiles), 8760.0
+        ),
         suggestions=suggestions,
     )

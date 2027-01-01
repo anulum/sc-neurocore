@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — MLPerf-SC fixture runner tool
@@ -19,6 +19,7 @@ from sc_neurocore.benchmarks import MLPerfSCValidationError, run_mlperf_sc_fixtu
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the fixture of the command line; return 1 when a setting is invalid."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="Output directory")
     parser.add_argument("--task", default="synthetic_sc_xor", help="Fixture task name")

@@ -225,8 +225,8 @@ class SwarmAgent:
 
         Returns
         -------
-        speed : float  in [0, max_speed]
-        turn  : float  in [-pi, pi]
+        tuple[float, float]
+            The speed in [0, max_speed] and the turn in [-pi, pi].
 
         Raises
         ------

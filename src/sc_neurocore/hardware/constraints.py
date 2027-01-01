@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware Constraint Checker
@@ -26,12 +26,18 @@ from .device import DeviceSpec
 class Violation:
     """A single hardware constraint violation.
 
-    Attributes:
-        neuron_id: Index of the offending neuron.
-        constraint: Name of the violated constraint.
-        value: Actual value that violates the constraint.
-        limit: Maximum allowed value.
-        message: Human-readable description.
+    Attributes
+    ----------
+    neuron_id : int
+        Index of the offending neuron, or -1 when the whole network is meant.
+    constraint : str
+        Name of the violated constraint.
+    value : float
+        Actual value that violates the constraint.
+    limit : float
+        Maximum allowed value.
+    message : str, default=""
+        Human-readable description.
     """
 
     neuron_id: int
@@ -76,13 +82,23 @@ class ConstraintChecker:
         weights: np.ndarray[Any, Any] | None = None,
         delays: np.ndarray[Any, Any] | None = None,
     ) -> list[Violation]:
-        """Check all constraints. Returns list of violations (empty if clean).
+        """Check all constraints.
 
-        Parameters:
-            adjacency: (N, N) connectivity matrix (nonzero = connected).
-            constraints: Hardware constraint set.
-            weights: Optional (N, N) weight matrix to check precision.
-            delays: Optional (N, N) delay matrix in ticks.
+        Parameters
+        ----------
+        adjacency : np.ndarray[Any, Any]
+            (N, N) connectivity matrix (nonzero = connected).
+        constraints : HardwareConstraints
+            Hardware constraint set.
+        weights : np.ndarray[Any, Any] | None, default=None
+            (N, N) weight matrix whose precision is checked.
+        delays : np.ndarray[Any, Any] | None, default=None
+            (N, N) delay matrix in ticks.
+
+        Returns
+        -------
+        list[Violation]
+            The violations; empty when the network fits.
         """
         violations: list[Violation] = []
         n = adjacency.shape[0]

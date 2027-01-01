@@ -450,8 +450,10 @@ class SpintronicArray:
 
     Parameters
     ----------
-    rows, cols : int
-        Array dimensions.
+    rows : int
+        Number of rows.
+    cols : int
+        Number of columns.
     tech : SpintronicTech, default=SpintronicTech.SOT_MRAM
         Technology of every cell.
     variability : Optional[VariabilityModel], default=None
@@ -461,15 +463,23 @@ class SpintronicArray:
 
     Attributes
     ----------
-    rows, cols : int
-        Array dimensions.
+    rows : int
+        Number of rows.
+    cols : int
+        Number of columns.
     tech : SpintronicTech
         Technology of every cell.
-    rng : numpy.random.Generator
+    rng : np.random.Generator
         The generator the cells' variability was drawn from.
-    cells : list of list of SpintronicCell
+    cells : List[List[SpintronicCell]]
         The cells, indexed ``cells[row][col]``.
     """
+
+    rows: int
+    cols: int
+    tech: SpintronicTech
+    rng: np.random.Generator
+    cells: List[List[SpintronicCell]]
 
     def __init__(
         self,
@@ -485,7 +495,7 @@ class SpintronicArray:
         self.rng = np.random.default_rng(rng_seed)
         base_device = SpintronicDeviceConfig.from_tech(tech)
         var = variability or VariabilityModel()
-        self.cells: List[List[SpintronicCell]] = []
+        self.cells = []
         for r in range(rows):
             row = []
             for c in range(cols):
@@ -638,9 +648,13 @@ class SpintronicMapper:
         Technology of the arrays.
     variability : VariabilityModel
         The variability applied to every array.
-    rng : numpy.random.Generator
+    rng : np.random.Generator
         The generator that draws each array's seed.
     """
+
+    tech: SpintronicTech
+    variability: VariabilityModel
+    rng: np.random.Generator
 
     def __init__(
         self,
@@ -1523,15 +1537,18 @@ class DefectMap:
 
     Attributes
     ----------
-    defects : list of DefectEntry
+    defects : List[DefectEntry]
         The recorded defects, in the order added.
-    remap : dict
+    remap : Dict[Tuple[int, int], Tuple[int, int]]
         Spare address for each remapped ``(row, col)``.
     """
 
+    defects: List[DefectEntry]
+    remap: Dict[Tuple[int, int], Tuple[int, int]]
+
     def __init__(self) -> None:
-        self.defects: List[DefectEntry] = []
-        self.remap: Dict[Tuple[int, int], Tuple[int, int]] = {}
+        self.defects = []
+        self.remap = {}
 
     def add_defect(self, row: int, col: int, defect_type: str) -> None:
         """Record one defective cell.

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
@@ -169,6 +169,28 @@ def run_suite(
     output_dir: Path,
     real_only: bool = False,
 ) -> dict[str, Any]:
+    """Evaluate every route several times and write a report for each run.
+
+    Parameters
+    ----------
+    repetitions : int
+        Runs of each route.
+    mode : str
+        How the alternative path is used.
+    max_abs_diff : float
+        Largest absolute difference that passes.
+    max_rel_diff : float
+        Largest relative difference that passes.
+    output_dir : Path
+        Folder of the reports.
+    real_only : bool, default=False
+        Leave out the routes that only demonstrate the method.
+
+    Returns
+    -------
+    dict[str, Any]
+        Summary of all runs.
+    """
     registry = build_builtin_registry()
     route_names = _select_route_names(registry.names(), real_only=real_only)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -212,6 +234,7 @@ def run_suite(
 
 
 def main() -> int:
+    """Run the suite of the command line; return 1 when a run fails."""
     args = _parse_args()
     output_dir = (
         Path(args.output_dir)

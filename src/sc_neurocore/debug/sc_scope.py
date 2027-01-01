@@ -396,18 +396,20 @@ class LiveAnalyzer:
     ----------
     num_layers : int
         The number given at construction.
-    windows : dict of int to AnalysisWindow
+    windows : Dict[int, AnalysisWindow]
         One window per layer seen; a layer first seen in a sample gets a
         window of 64 samples, not ``window_size``.
     total_samples : int
         Samples ingested.
     """
 
+    num_layers: int
+    windows: Dict[int, AnalysisWindow]
+    total_samples: int
+
     def __init__(self, num_layers: int = 1, window_size: int = 64):
         self.num_layers = num_layers
-        self.windows: Dict[int, AnalysisWindow] = {
-            i: AnalysisWindow(window_size=window_size) for i in range(num_layers)
-        }
+        self.windows = {i: AnalysisWindow(window_size=window_size) for i in range(num_layers)}
         self.total_samples = 0
 
     def ingest(self, sample: BitstreamSample) -> None:
@@ -590,18 +592,22 @@ class TriggerEngine:
 
     Attributes
     ----------
-    conditions : list of TriggerCondition
+    conditions : List[TriggerCondition]
         The triggers, tested in order.
-    events : list of TriggerEvent
+    events : List[TriggerEvent]
         Fired events, the first ``max_events`` of them.
     max_events : int
         Largest number of events kept; later ones are returned but not kept.
     """
 
+    conditions: List[TriggerCondition]
+    events: List[TriggerEvent]
+    max_events: int
+
     def __init__(self) -> None:
-        self.conditions: List[TriggerCondition] = []
-        self.events: List[TriggerEvent] = []
-        self.max_events: int = 1000
+        self.conditions = []
+        self.events = []
+        self.max_events = 1000
 
     def add_trigger(self, condition: TriggerCondition) -> None:
         """Append a trigger condition."""

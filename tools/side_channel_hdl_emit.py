@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — side-channel HDL hook emission tool
@@ -25,6 +25,7 @@ from sc_neurocore.security import (
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Write the circuit and its manifest; return 1 when a setting is invalid."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verilog-output", required=True, type=Path)
     parser.add_argument("--manifest-output", required=True, type=Path)

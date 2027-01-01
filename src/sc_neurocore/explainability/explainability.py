@@ -91,6 +91,9 @@ class LFSRReplay:
         If ``seed`` is 0.
     """
 
+    initial_seed: int
+    reg: int
+
     def __init__(self, seed: int) -> None:
         if seed == 0:
             raise ValueError("LFSR seed must be non-zero")
@@ -251,12 +254,14 @@ class SpikeDecisionTree:
 
     Attributes
     ----------
-    root : DecisionNode or None
+    root : Optional[DecisionNode]
         The first node recorded without a parent.
     """
 
+    root: Optional[DecisionNode]
+
     def __init__(self) -> None:
-        self.root: Optional[DecisionNode] = None
+        self.root = None
         self._nodes: List[DecisionNode] = []
 
     def add_decision(
@@ -1144,12 +1149,14 @@ class SymbolicPath:
 
     Attributes
     ----------
-    steps : list of SymbolicPathStep
+    steps : List[SymbolicPathStep]
         The steps in the order added.
     """
 
+    steps: List[SymbolicPathStep]
+
     def __init__(self) -> None:
-        self.steps: List[SymbolicPathStep] = []
+        self.steps = []
 
     def add(self, neuron_id: str, decision: SpikeDecision, reason: str) -> None:
         """Append one step.
@@ -1207,11 +1214,18 @@ class ExplainabilityEngine:
     symbolic : SymbolicPath
         One step per decision with its popcount comparison.
 
-    Raises
-    ------
-    ValueError
-        If ``seed`` is 0.
+    Notes
+    -----
+    :class:`LFSRReplay` raises ``ValueError`` if ``seed`` is 0.
     """
+
+    seed: int
+    replay: LFSRReplay
+    tree: SpikeDecisionTree
+    provenance: ProvenanceTrace
+    temporal: TemporalWindow
+    multi_layer: MultiLayerTrace
+    symbolic: SymbolicPath
 
     def __init__(self, seed: int = 0xACE1) -> None:
         self.seed = seed

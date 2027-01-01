@@ -380,12 +380,14 @@ class TriggerLog:
 
     Attributes
     ----------
-    entries : list of SpikeEvent
+    entries : list[SpikeEvent]
         The fired events, in order, never trimmed.
     """
 
+    entries: list[SpikeEvent]
+
     def __init__(self) -> None:
-        self.entries: list[SpikeEvent] = []
+        self.entries = []
         self._lock = threading.Lock()
 
     def fire(self, evt: SpikeEvent) -> None:

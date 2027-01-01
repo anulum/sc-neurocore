@@ -74,8 +74,10 @@ class LamportClock:
         The current logical time; starts at 0.
     """
 
+    time: int
+
     def __init__(self) -> None:
-        self.time: int = 0
+        self.time = 0
 
     def tick(self) -> int:
         """Advance the clock for a local event.
@@ -128,9 +130,11 @@ class VectorClock:
 
     Attributes
     ----------
-    clock : numpy.ndarray
+    clock : np.ndarray[Any, Any]
         One int64 counter per node, all 0 at the start.
     """
+
+    clock: np.ndarray[Any, Any]
 
     def __init__(self, node_id: int, num_nodes: int):
         self.node_id = node_id

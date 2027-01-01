@@ -369,19 +369,24 @@ class MetaController:
     ----------
     sensitivity : float
         Scale of the thresholds.
-    rng : numpy.random.Generator
+    rng : np.random.Generator
         A generator the controller does not use.
-    observation_window : collections.deque
+    observation_window : Deque[Dict[str, float]]
         The last 100 observed metric dictionaries.
-    signal_history : list of MetaControlSignal
+    signal_history : List[MetaControlSignal]
         Every signal :meth:`decide` returned, in order.
     """
+
+    sensitivity: float
+    rng: np.random.Generator
+    observation_window: Deque[Dict[str, float]]
+    signal_history: List[MetaControlSignal]
 
     def __init__(self, sensitivity: float = 1.0, rng_seed: int = 42) -> None:
         self.sensitivity = sensitivity
         self.rng = np.random.default_rng(rng_seed)
-        self.observation_window: Deque[Dict[str, float]] = deque(maxlen=100)
-        self.signal_history: List[MetaControlSignal] = []
+        self.observation_window = deque(maxlen=100)
+        self.signal_history = []
 
     def observe(self, metrics: Dict[str, float]) -> None:
         """Record one observation of network state."""

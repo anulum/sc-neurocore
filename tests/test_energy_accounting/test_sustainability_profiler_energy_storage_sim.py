@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestEnergyStorageSim from former test_sustainability_profiler.py
@@ -48,6 +48,14 @@ class TestEnergyStorageSim:
         es.step(net_power_mw=-100.0, dt_hours=1.0)
         assert es.soc >= 0.0
         assert es.is_depleted
+
+    def test_a_round_trip_loses_its_share_once(self) -> None:
+        """Of the energy that went in, the efficiency comes out again."""
+        es = EnergyStorageSim(
+            capacity_mwh=10, initial_soc=0.5, efficiency=0.81, self_discharge_rate=0.0
+        )
+        assert es.step(net_power_mw=1.0) == pytest.approx(0.59)
+        assert es.step(net_power_mw=-0.81) == pytest.approx(0.5)
 
     def test_history_tracked(self) -> None:
         """The history holds the start and each step."""

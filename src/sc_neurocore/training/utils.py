@@ -20,16 +20,15 @@ import torch.nn as nn
 def reset_states(monitors: list[Any] | None = None) -> None:
     """Clear SpikeMonitor recorded data.
 
+    This does NOT reset membrane voltages or adaptation variables.
+    To reset neuron state, re-initialise the model or call forward()
+    with fresh zero-initialised hidden states. To reset a single
+    monitor, call ``monitor.reset()`` directly.
+
     Parameters
     ----------
     monitors : list[Any] | None, default=None
-        The monitors to clear.
-        Monitors to reset. If None, does nothing.
-
-    Note: this does NOT reset membrane voltages or adaptation variables.
-    To reset neuron state, re-initialize the model or call forward()
-    with fresh zero-initialized hidden states. To reset a single
-    monitor, call ``monitor.reset()`` directly.
+        The monitors to clear. Without them nothing happens.
     """
     if monitors is None:
         return

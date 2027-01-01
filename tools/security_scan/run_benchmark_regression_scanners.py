@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — benchmark regression scanner runner
@@ -21,6 +21,7 @@ BENCHMARK_REGRESSION_SCHEMA_VERSION = "sc-neurocore.benchmark-regression.v1"
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Return the parser of the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", required=True, type=Path)
     parser.add_argument("--current", required=True, type=Path)
@@ -72,6 +73,24 @@ def run_benchmark_regression_check(
     output: Path,
     max_regression_pct: float = 5.0,
 ) -> dict[str, Any]:
+    """Compare every figure of two measurements and write the report.
+
+    Parameters
+    ----------
+    baseline : Path
+        JSON file of the older measurement.
+    current : Path
+        JSON file of the newer measurement.
+    output : Path
+        File of the report.
+    max_regression_pct : float, default=5.0
+        Largest loss that passes, in per cent.
+
+    Returns
+    -------
+    dict[str, Any]
+        The report.
+    """
     baseline_payload = _load_json(baseline)
     current_payload = _load_json(current)
     baseline_metrics = dict(_numeric_metrics(baseline_payload))
@@ -112,6 +131,7 @@ def run_benchmark_regression_check(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Compare the two files of the command line; return 1 when a figure got worse."""
     args = build_parser().parse_args(argv)
     report = run_benchmark_regression_check(
         baseline=args.baseline,

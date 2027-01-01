@@ -326,10 +326,10 @@ def cosimulate_graph(
         Independent model admitted by the compiler's graph reference.
     verilog : str
         Emitted top-level SystemVerilog source.
-    replay : RtlReplay | None, default=None
-        Independent binding for device-specific RTL.
     cycles : int
         Total rising edges including reset. Must reach an observable post-reset edge.
+    replay : RtlReplay | None, default=None
+        Independent binding for device-specific RTL.
 
     Returns
     -------

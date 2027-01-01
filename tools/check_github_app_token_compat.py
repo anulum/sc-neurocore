@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — GitHub App token format compatibility guard
+
+"""Find code that relies on the length or the form of a GitHub App token."""
 
 from __future__ import annotations
 
@@ -93,6 +95,7 @@ def _scan(path: Path) -> list[tuple[int, str, str]]:
 
 
 def main() -> int:
+    """Print each finding and return 1 when there is one."""
     findings_total: list[tuple[str, int, str, str]] = []
     for file_path in _iter_files():
         for line, message, snippet in _scan(file_path):

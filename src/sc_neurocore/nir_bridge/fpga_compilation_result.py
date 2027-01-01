@@ -223,11 +223,6 @@ class NetworkCompilationResult:
         Q-format label (e.g. ``"Q8.8"``).
     interconnect : str
         ``"direct"``, ``"aer"``, or ``"folded"`` (the time-multiplexed shared datapath).
-    folded_metrics : FoldedResourceMetrics | None, default=None
-        Architectural fold resource summary when ``interconnect == "folded"``; ``None``
-        for the direct/AER paths.
-    warnings : list[str], default=field(default_factory=list)
-        Quantisation and compilation warnings.
     scnir_document : SCNIRDocument
         SC-aware metadata document consumed by the compilation artefacts.
     scnir_source_modules : dict[str, str]
@@ -238,6 +233,11 @@ class NetworkCompilationResult:
         Deterministic flattened input-bus layout for external source names.
     scnir_hierarchy_modules : dict[str, str]
         Standalone SC-NIR hierarchy boundary modules keyed by module name.
+    folded_metrics : FoldedResourceMetrics | None, default=None
+        Architectural fold resource summary when ``interconnect == "folded"``; ``None``
+        for the direct/AER paths.
+    warnings : list[str], default=field(default_factory=list)
+        Quantisation and compilation warnings.
     timing : CircuitTiming, default=field(default_factory=CircuitTiming)
         Steps between an input and its spikes, and the connections that are late.
     """

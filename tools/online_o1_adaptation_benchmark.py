@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Online O(1) adaptation benchmark tool
@@ -20,6 +20,7 @@ from sc_neurocore.learning.online_o1 import OnlineO1Config
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the benchmark with the settings of the command line and write its report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path, help="Output report JSON path")
     parser.add_argument("--n-synapses", type=int, default=1024)

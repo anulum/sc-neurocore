@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7385
+expected_file_count = 7414
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -637,6 +637,10 @@ path = "src/sc_neurocore/compiler/whitebox_taps.py"
 rationale = "Document the added observation ports and the names that a tap may have."
 
 [[file]]
+path = "src/sc_neurocore/compiler_service.py"
+rationale = "Requests to a compiler service and the contract of its replies."
+
+[[file]]
 path = "src/sc_neurocore/control/adaptive_loop.py"
 rationale = "Closed-loop controller from the runtime's drift detection to a new optimisation."
 
@@ -689,12 +693,20 @@ path = "src/sc_neurocore/edge/power_estimator.py"
 rationale = "Estimates of energy and memory for small boards."
 
 [[file]]
+path = "src/sc_neurocore/edge/telemetry.py"
+rationale = "Counters of spikes and load on a small device."
+
+[[file]]
 path = "src/sc_neurocore/edge/weights.py"
 rationale = "Packed connection masks for SC networks."
 
 [[file]]
 path = "src/sc_neurocore/energy/fpga_costs.py"
 rationale = "Costs of the FPGA estimates, fitted to two committed records of syntheses."
+
+[[file]]
+path = "src/sc_neurocore/energy_accounting/sustainability_profiler.py"
+rationale = "Power, carbon, harvested energy and heat of a device."
 
 [[file]]
 path = "src/sc_neurocore/ensembles/orchestrator.py"
@@ -729,12 +741,28 @@ path = "src/sc_neurocore/fitting/pareto.py"
 rationale = "Compare supplied measurements only under one explicit acquisition contract."
 
 [[file]]
+path = "src/sc_neurocore/formal/counterexample_replay.py"
+rationale = "Replay of recorded spikes against the properties of a network."
+
+[[file]]
+path = "src/sc_neurocore/formal/network_properties.py"
+rationale = "Contracts of properties of a whole spiking network."
+
+[[file]]
 path = "src/sc_neurocore/generative/audio_synthesis.py"
 rationale = "Turn probabilities and bitstreams into audio samples."
 
 [[file]]
 path = "src/sc_neurocore/generative/text_gen.py"
 rationale = "Draw words of a vocabulary from probability distributions."
+
+[[file]]
+path = "src/sc_neurocore/hardware/constraints.py"
+rationale = "Check of a network against the limits of a device."
+
+[[file]]
+path = "src/sc_neurocore/hardware/device.py"
+rationale = "Published limits of neuromorphic devices."
 
 [[file]]
 path = "src/sc_neurocore/hardware/resource_estimator.py"
@@ -901,6 +929,10 @@ path = "src/sc_neurocore/quantum/hybrid_pipeline.py"
 rationale = "Trainable circuit with and without a noise model"
 
 [[file]]
+path = "src/sc_neurocore/quantum/noise_models.py"
+rationale = "Noise channels with the calibration of IBM Heron r2."
+
+[[file]]
 path = "src/sc_neurocore/quantum/param_shift.py"
 rationale = "Gradients of a circuit's expectation value from two shifted evaluations."
 
@@ -967,6 +999,10 @@ rationale = "Write a trigger pattern into the weights of a layer as a watermark 
 [[file]]
 path = "src/sc_neurocore/security/zkp.py"
 rationale = "Commit to a spike bitstream and check the stream that is later opened against it."
+
+[[file]]
+path = "src/sc_neurocore/sleep/circadian_optimizer.py"
+rationale = "Model of the daily rhythm for four chronotypes."
 
 [[file]]
 path = "src/sc_neurocore/sleep/protocol_library.py"
@@ -1269,8 +1305,16 @@ path = "src/sc_neurocore/utils/steps.py"
 rationale = "Count the whole time steps that fit into a duration."
 
 [[file]]
+path = "src/sc_neurocore/verification/snn_standard.py"
+rationale = "Evidence and requirements of a claim about a verified network."
+
+[[file]]
 path = "src/sc_neurocore/viz/neuro_art.py"
 rationale = "Draw an abstract picture that a state vector decides."
+
+[[file]]
+path = "src/scpn_neurocore/bridge.py"
+rationale = "Checked record of a phase network for the coupling to SCPN."
 
 [[file]]
 path = "tests/analysis_backend_hosts.py"
@@ -2981,6 +3025,10 @@ path = "tools/check_changelog_fragments.py"
 rationale = "Refuse a changelog fragment with an unknown type, a heading, no header or no text, and an entry written into the changelog itself."
 
 [[file]]
+path = "tools/check_github_app_token_compat.py"
+rationale = "Search for code that relies on the form of a GitHub App token."
+
+[[file]]
 path = "tools/check_image_referrers.py"
 rationale = "Reader of the evidence that a registry holds beside an image."
 
@@ -2991,6 +3039,10 @@ rationale = "Reports AVX-512 instructions in compiled Mojo libraries and display
 [[file]]
 path = "tools/check_secrets.py"
 rationale = "Scan tracked files for leaked secrets, API keys, and credentials."
+
+[[file]]
+path = "tools/compare_experimental_suites.py"
+rationale = "Comparison of two suites of experimental routes."
 
 [[file]]
 path = "tools/compare_release_payloads.py"
@@ -3007,6 +3059,10 @@ rationale = "End-to-end cosim driver for hdl/sc_dense_int8_sparse.v."
 [[file]]
 path = "tools/cosim_q88_vs_pytorch.py"
 rationale = "Compare the bit-true Q8.8 SHD reference with the PyTorch model on the SHD test set."
+
+[[file]]
+path = "tools/cosim_shd_top_verilog.py"
+rationale = "Comparison of the SHD circuit with its Python reference."
 
 [[file]]
 path = "tools/cosim_vmin_lif_verilog.py"
@@ -3049,12 +3105,20 @@ path = "tools/extract_shd_weights.py"
 rationale = "Extract the parameters of the Masquelier SHD model from a PyTorch checkpoint."
 
 [[file]]
+path = "tools/extract_shd_weights_support.py"
+rationale = "Support for the tests of the exported SHD weights."
+
+[[file]]
 path = "tools/focused_coverage.py"
 rationale = "Runs the focused coverage gates of a hosted shard from their table."
 
 [[file]]
 path = "tools/folded_network_resources.py"
 rationale = "Measurement of folded networks behind the FPGA estimate, with a check that needs no synthesis tool."
+
+[[file]]
+path = "tools/fpga_deploy.py"
+rationale = "List of supported parts and copy of the synthesisable sources."
 
 [[file]]
 path = "tools/frontend_packages.py"
@@ -3117,8 +3181,24 @@ path = "tools/license_matrix.py"
 rationale = "Validate legal/IP model-data license matrices."
 
 [[file]]
+path = "tools/mlperf_sc_report.py"
+rationale = "Joint report of several MLPerf-SC results."
+
+[[file]]
+path = "tools/mlperf_sc_run.py"
+rationale = "Run of the MLPerf-SC fixture."
+
+[[file]]
 path = "tools/mnist_reproducibility_manifest.py"
 rationale = "Generate or verify the committed ConvSpikingNet MNIST evidence manifest."
+
+[[file]]
+path = "tools/online_o1_adaptation_benchmark.py"
+rationale = "Report of the adaptation with constant memory."
+
+[[file]]
+path = "tools/optimise_sc_design.py"
+rationale = "Plan of compiler settings from recorded measurements."
 
 [[file]]
 path = "tools/populate_behavior_tags.py"
@@ -3155,6 +3235,18 @@ rationale = "Completion of the release SBOM of the Python environment."
 [[file]]
 path = "tools/release_vex.py"
 rationale = "Writer of the VEX document of a release."
+
+[[file]]
+path = "tools/run_experimental_path.py"
+rationale = "Evaluation of one experimental route."
+
+[[file]]
+path = "tools/run_experimental_suite.py"
+rationale = "Repeated evaluation of all experimental routes."
+
+[[file]]
+path = "tools/run_kuramoto_rtl_error_report.py"
+rationale = "Report of the fixed-point error of the Kuramoto circuit."
 
 [[file]]
 path = "tools/run_notebooks.py"
@@ -3333,6 +3425,10 @@ path = "tools/security_scan/release_security_sweep.py"
 rationale = "Release sweep whose verdict decides whether a tag is published; each lane says what it runs."
 
 [[file]]
+path = "tools/security_scan/run_benchmark_regression_scanners.py"
+rationale = "Comparison of two measurements with a limit for losses."
+
+[[file]]
 path = "tools/security_scan/run_trivy_fs_scanners.py"
 rationale = "Filesystem vulnerability lane of the release sweep; a stopped scan never counts as clean."
 
@@ -3345,8 +3441,20 @@ path = "tools/shd_recording_bundle.py"
 rationale = "The reader of SHD recording bundles states the three arrays, their shapes and every reason for a refusal."
 
 [[file]]
+path = "tools/side_channel_benchmark.py"
+rationale = "Analytic report about side channels of an encoding."
+
+[[file]]
+path = "tools/side_channel_hdl_emit.py"
+rationale = "Circuit and manifest of a protected encoding."
+
+[[file]]
 path = "tools/snn_memory_discipline_audit.py"
 rationale = "Check that the memory records of a repository name their producer, kind and project."
+
+[[file]]
+path = "tools/stochastic_backprop_benchmark.py"
+rationale = "Report of training with stochastic gradients."
 
 [[file]]
 path = "tools/studio_event_runtime_environment.py"
@@ -9969,6 +10077,10 @@ path = "tools/ultrascale_dense_folding.py"
 rationale = "Dense-layer folding planner for resource-bounded UltraScale+ targets."
 
 [[file]]
+path = "tools/validate_experimental_reports.py"
+rationale = "Check of route reports against their limits."
+
+[[file]]
 path = "tools/validate_mnist_sc_checkpoint.py"
 rationale = "Validate a real MNIST checkpoint against a bipolar SC readout bridge."
 
@@ -10391,6 +10503,10 @@ rationale = "The current Syft pin, retained CycloneDX inventory and refusal of m
 [[file]]
 path = "tests/test_container_build_parallelism.py"
 rationale = "The production container shell forwards an explicit compiler job limit and preserves inherited or automatic parallelism otherwise."
+
+[[file]]
+path = "tools/vivado_report.py"
+rationale = "Reader of Vivado reports."
 
 [[file]]
 path = "tools/withdrawn_sources.py"

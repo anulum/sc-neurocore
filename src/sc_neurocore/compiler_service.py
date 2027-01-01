@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Compiler service contract boundary
@@ -47,6 +47,7 @@ class DigitalTwinSyncContract:
     )
 
     def __post_init__(self) -> None:
+        """Refuse a field without content and a number outside its range."""
         if not self.session_id:
             raise ValueError("session_id must be non-empty")
         if self.twin_nodes <= 0:
@@ -60,7 +61,6 @@ class DigitalTwinSyncContract:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible sync contract."""
-
         return {
             "checkpoint_interval_ns": self.checkpoint_interval_ns,
             "event_channels": list(self.event_channels),
@@ -104,7 +104,6 @@ class LiveUpdatePolicy:
 
     def classify(self, changed_fields: tuple[str, ...]) -> LiveUpdateKind:
         """Classify changed fields into the minimum required update kind."""
-
         if not changed_fields:
             raise ValueError("changed_fields must be non-empty")
         known = (
@@ -123,7 +122,6 @@ class LiveUpdatePolicy:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible policy manifest."""
-
         return {
             "full_resynthesis_fields": list(self.full_resynthesis_fields),
             "hot_swap_fields": list(self.hot_swap_fields),
@@ -145,6 +143,7 @@ class CompilerServiceRequest:
     objective: str = "minimise_power_under_accuracy_budget"
 
     def __post_init__(self) -> None:
+        """Refuse a field without content and a number outside its range."""
         if not self.request_id:
             raise ValueError("request_id must be non-empty")
         if not self.network:
@@ -156,7 +155,6 @@ class CompilerServiceRequest:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a deterministic request manifest."""
-
         return {
             "changed_fields": list(self.changed_fields),
             "evidence_payload_present": self.evidence_payload is not None,
@@ -183,7 +181,6 @@ class LiveUpdatePackage:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible package summary."""
-
         return {
             "changed_fields": list(self.changed_fields),
             "kind": self.kind.value,
@@ -209,7 +206,6 @@ class CompilerServiceResponse:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible compiler-service response."""
-
         return {
             "accepted": self.accepted,
             "diagnostics": list(self.diagnostics),
@@ -227,7 +223,6 @@ def build_compiler_service_contract(
     policy: LiveUpdatePolicy | None = None,
 ) -> dict[str, Any]:
     """Build a deterministic compiler-service boundary manifest."""
-
     if not targets:
         raise ValueError("targets must be non-empty")
     target_names = [target.name for target in targets]
@@ -250,7 +245,6 @@ def plan_live_update(
     policy: LiveUpdatePolicy | None = None,
 ) -> LiveUpdatePackage:
     """Classify a request into a live-update package."""
-
     active_policy = policy or LiveUpdatePolicy()
     kind = active_policy.classify(request.changed_fields)
     return LiveUpdatePackage(
@@ -271,7 +265,6 @@ def build_compiler_service_response(
     policy: LiveUpdatePolicy | None = None,
 ) -> CompilerServiceResponse:
     """Build a response without invoking a network service or toolchain."""
-
     update_package = plan_live_update(request, policy=policy)
     diagnostics = _response_diagnostics(update_package)
     return CompilerServiceResponse(
