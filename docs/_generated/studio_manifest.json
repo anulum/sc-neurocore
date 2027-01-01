@@ -991,7 +991,7 @@
       "studio.sc-inference.v1",
       "studio.spike-analysis.v1"
     ],
-    "platform_sdk": ">=0.11.3,<0.12",
+    "platform_sdk": ">=0.11.3,<0.13",
     "protocol_version": "1",
     "studio": "sc-neurocore",
     "studio_version": "5.0.0",

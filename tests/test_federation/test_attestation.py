@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio federation seal/attestation tests
@@ -282,15 +282,25 @@ def test_unaddressed_artifacts_cannot_be_attested(digest: str) -> None:
         FpgaArtifact("cosim-transcript", digest, "text/plain")
 
 
-@pytest.mark.parametrize("count", [1317, 2**53 - 1])
-def test_signed_units_survive_real_browser_json_transport(count: int) -> None:
+@pytest.mark.parametrize(
+    ("count", "slack_ns", "decimal"),
+    [(1317, 4.048, "4.048"), (2**53 - 1, 4.048, "4.048"), (1317, 1e-5, "1e-05")],
+)
+def test_signed_units_survive_real_browser_json_transport(
+    count: int, slack_ns: float, decimal: str
+) -> None:
     """Preserve both real signatures across Node JSON.parse and JSON.stringify."""
     signer, keyring = _signer_and_keyring()
     inference = seal_sc_inference(
         _bit_true_inference(), signer=signer, freshness=Freshness.VERIFIED_AT_SOURCE
     ).to_dict()
     cosim = attest_fpga_deployment(
-        replace(_cosim_contract_result(), lut_used=count, ff_used=count),
+        replace(
+            _cosim_contract_result(),
+            lut_used=count,
+            ff_used=count,
+            worst_negative_slack_ns=slack_ns,
+        ),
         _artifacts(),
         signer=signer,
         freshness=Freshness.VERIFIED_AT_SOURCE,
@@ -314,9 +324,9 @@ def test_signed_units_survive_real_browser_json_transport(count: int) -> None:
         assert envelope == original
         assert envelope["unit"]["freshness"] == "verified-at-source"
         assert verify_envelope(envelope, "reference-validated", keyring=keyring) is Verdict.VERIFIED
-    assert isinstance(inference["unit"]["max_abs_error"], str)
-    assert isinstance(cosim["unit"]["clock_mhz"], str)
-    assert isinstance(cosim["unit"]["worst_negative_slack_ns"], str)
+    assert restored[0]["unit"]["max_abs_error"] == "0.0"
+    assert restored[1]["unit"]["clock_mhz"] == "100.0"
+    assert restored[1]["unit"]["worst_negative_slack_ns"] == decimal
     assert cosim["unit"]["substrate"] == "simulator"
     assert cosim["unit"]["evidence_kind"] == "measured"
     assert cosim["attestation"]["result_pack_digest"] == content_digest(cosim["unit"])

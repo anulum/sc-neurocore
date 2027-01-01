@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio federation capability manifest
@@ -35,7 +35,7 @@ from sc_neurocore._version import VERSION
 
 from .verbs import NEUROCORE_VERBS, STUDIO_ID, evidence_schemas
 
-PLATFORM_SDK_RANGE = ">=0.11.3,<0.12"
+PLATFORM_SDK_RANGE = ">=0.11.3,<0.13"
 """The platform SDK SemVer range the studio builds on (matches the ``federation`` extra)."""
 
 PROTOCOL_VERSION = "1"

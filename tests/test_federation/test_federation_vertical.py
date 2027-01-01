@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio federation vertical tests
@@ -53,7 +53,7 @@ def test_manifest_is_well_formed_and_digest_is_reproducible() -> None:
     assert manifest.contract_era == "v2"
     assert manifest.studio == STUDIO_ID == "sc-neurocore"
     assert manifest.studio_version == SOURCE_VERSION
-    assert manifest.platform_sdk == ">=0.11.3,<0.12"
+    assert manifest.platform_sdk == ">=0.11.3,<0.13"
     assert manifest.ui_module is not None
     assert manifest.ui_module.to_dict() == {
         "remote_entry": "https://www.anulum.org/studios/sc-neurocore/remoteEntry.js",

@@ -1,20 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio federation vertical
 
-"""SC-NeuroCore's STUDIO federation vertical on the scpn-studio-platform contract.
+"""Publish Studio capabilities and evidence to the Hub.
 
-Hub-facing federation surface (schema-A capability manifest + schema-B evidence
-bundles), distinct from the local FastAPI Studio web app under
-``sc_neurocore.studio``. Importing this package requires the ``federation`` extra
-(``pip install sc-neurocore[federation]`` → ``scpn-studio-platform>=0.11.3,<0.12``, the
-platform SDK with the verifiable-honesty :mod:`~scpn_studio_platform.seal` module); a
-clean ``ModuleNotFoundError`` is raised when the platform SDK is absent, which is
-why tests guard with ``pytest.importorskip("scpn_studio_platform")``.
+This package builds schema-A manifests and schema-B evidence bundles.
+The local FastAPI app lives in ``sc_neurocore.studio``. Install the
+``federation`` extra to use the Hub contract and :mod:`~scpn_studio_platform.seal`.
+It requires ``scpn-studio-platform>=0.11.3,<0.13``. Without the SDK,
+importing the federation package raises ``ModuleNotFoundError``.
 
 Example
 -------

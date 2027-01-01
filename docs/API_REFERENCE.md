@@ -35590,7 +35590,9 @@ Returns
 Verdict
     :data:`~scpn_studio_platform.seal.verdict.Verdict.VERIFIED` only when the
     signature is valid and the rendered grade equals the grade recomputed from the
-    signed unit; otherwise ``STRIPPED`` / ``FORGED`` / ``UNGRADED``.
+    signed unit. Other verdicts are ``STRIPPED``, ``FORGED`` and ``UNGRADED``.
+    Platform 0.12 can also return ``FORMER_FORM``. Keep that envelope and
+    issue a new seal from the original evidence before showing a verified grade.
 
 ---
 

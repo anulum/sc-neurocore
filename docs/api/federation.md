@@ -1,3 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Studio federation API -->
+
 # Studio Federation API
 
 `sc_neurocore.federation` is the optional Hub-facing Studio federation surface.
@@ -12,7 +20,7 @@ pip install "sc-neurocore[federation]"
 ```
 
 Federation requires Python **3.14**, the same floor as the base
-library, and pins `scpn-studio-platform>=0.11.3,<0.12`. Environments without that
+library, and accepts `scpn-studio-platform>=0.11.3,<0.13`. Environments without that
 platform SDK should not import this package; tests use `pytest.importorskip` so
 the base CI lane stays independent of the optional federation dependency.
 
@@ -92,9 +100,11 @@ from datetime import datetime, timezone
 import numpy as np
 from scpn_studio_platform.evidence import Freshness
 
+from sc_neurocore import __version__
 from sc_neurocore.accel import pack_bitstream, sc_forward
 from sc_neurocore.federation import (
     ScInferenceResult,
+    build_manifest,
     sc_inference_evidence,
 )
 
@@ -120,11 +130,13 @@ result = ScInferenceResult(
 bundle = sc_inference_evidence(
     result,
     operator="opaque:tenant-1",
-    studio_version="4.3.0",
+    studio_version=__version__,
     started=started,
     ended=datetime.now(timezone.utc).isoformat(),
     freshness=Freshness.VERIFIED_AT_SOURCE,
 )
+assert bundle.agent.studio_version == build_manifest().studio_version
+assert bundle.claim_boundary.status.value == "reference-validated"
 ```
 
 This example requires the Rust engine as well as the federation extra. It hashes
@@ -151,8 +163,22 @@ verified from signed evidence:
 - `seal_sc_inference()` uses recompute mode for SC inference against NumPy.
 - `attest_fpga_deployment()` signs a pre-silicon result pack in attestation mode.
   The signature identifies the producer; it is not hardware-rooted attestation.
-- `verify_envelope()` recomputes the grade by schema and detects stripped,
-  forged, or mismatched rendered claims.
+- `verify_envelope()` recomputes the grade for the signed schema. Only
+  `verified` permits the page to show a verified grade.
+
+### Reading older envelopes
+
+Platform 0.12 follows RFC 8785 when it writes numbers. For example, it writes
+the number `5.0` as `5`. Its Python verifier can return `former-form` for a
+signature made with the previous number format. Preserve the original envelope.
+Have the producer recheck the source evidence and issue a new seal. Verify the
+new envelope against the displayed grade before using it. Converting the JSON
+in a browser can lose the original number spelling, so send the original bytes
+to the producer for this check.
+
+The inference and FPGA producers already write decimal measurements as
+strings. A string such as `"5.0"` keeps its spelling across both releases.
+Check the verdict before deciding whether a record needs a new seal.
 
 Both seal functions take the same explicit `freshness` argument as the bundle
 mappers. A source-unchecked bit-exact result is refused before signing. Freshness

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Studio integration and project management -->
@@ -130,7 +130,7 @@ The optional Hub-facing federation surface lives under
 declares the schema-A capability manifest, the eight advertised verbs, and the
 evidence-bundle contracts consumed by SCPN Studio platform federation.
 
-Federation requires Python 3.14 or newer and Platform `>=0.11.3,<0.12`. Its manifest
+Federation requires Python 3.14 or newer and Platform `>=0.11.3,<0.13`. Its manifest
 declares contract era `v2`; consumers must support that era. Install the optional
 SDK before generating or checking the committed manifest:
 
