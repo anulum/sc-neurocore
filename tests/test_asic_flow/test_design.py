@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — ASIC design parameter tests
@@ -11,11 +11,18 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
 from sc_neurocore._script_text import ScriptTextRefused
-from sc_neurocore.asic_flow.asic_flow import DesignParams, SCASICOptimisationConfig
+from sc_neurocore.asic_flow.asic_flow import (
+    DesignParams,
+    FloorplanGenerator,
+    PDKConfig,
+    PDKType,
+    SCASICOptimisationConfig,
+)
 
 
 class TestDesignParams:
@@ -36,6 +43,33 @@ class TestDesignParams:
         """The core area is stated in square millimetres."""
         dp = DesignParams(core_area_um=(20, 20, 480, 480))
         assert abs(dp.core_area_mm2 - 0.2116) < 0.001
+
+    def test_a_floor_plan_that_meets_its_demands_is_written(self) -> None:
+        """The stated shape and room agree with the corners, and 100 by 101 is square enough."""
+        pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
+        design = DesignParams(
+            die_area_um=(0, 0, 120, 131),
+            core_area_um=(10, 15, 110, 116),
+            aspect_ratio=1.0,
+            io_margin_um=10,
+        )
+        assert "-core_area {10 15 110 116}" in FloorplanGenerator.generate(pdk, design)
+
+    @pytest.mark.parametrize(
+        ("demand", "message"),
+        [
+            ({"aspect_ratio": 2.0}, "a ratio of 1; aspect_ratio asks for 2"),
+            ({"io_margin_um": 20.5}, "leaves 20 um to the nearest edge of the die; io_margin_um"),
+            ({"core_area_um": (20, 20, 20, 480)}, "has no area"),
+        ],
+    )
+    def test_a_floor_plan_that_misses_a_demand_is_refused(
+        self, demand: dict[str, Any], message: str
+    ) -> None:
+        """The refusal states the corners' own value and the demand."""
+        pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
+        with pytest.raises(ValueError, match=message):
+            FloorplanGenerator.generate(pdk, DesignParams(**demand))
 
     @pytest.mark.parametrize("bad", ["", "-force", "a b", "a;exec", "$(X)", "[exec id]", "a\nb"])
     @pytest.mark.parametrize(

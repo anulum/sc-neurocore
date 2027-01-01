@@ -223,6 +223,11 @@ when the cells do not fit into the core or when the router leaves a design rule 
 antenna rule broken; `route_drc_<top>.rpt` names the places. These rules are those of the
 technology LEF. They do not replace a check with the full rules of the process.
 
+`die_area_um` and `core_area_um` of `DesignParams` state the corners of the die and of the core.
+Two more settings are demands on them, and a floorplan that misses one is refused:
+`io_margin_um` is the room that the core must leave to each edge of the die, and `aspect_ratio`
+the height of the core over its width, within one percent. Without them any corners are taken.
+
 The power grid joins one supply and one ground net to every cell. A design that names more
 nets in `DesignParams.power_nets` is refused, because no cell would get the others.
 
@@ -343,6 +348,11 @@ from sc_neurocore.asic_flow.asic_flow import DesignParams, PDKConfig, PDKType, S
 design = DesignParams(top_module="sc_neurocore_top", reset_release_ns=(0.8, 2.5))
 constraints = SDCGenerator.generate(PDKConfig.from_pdk_type(PDKType.SKY130), design)
 ```
+
+The window applies to the edge that releases the reset. That is the rising edge of an active-low
+reset. For an active-high one set `reset_active_low=False`, otherwise its release is checked
+with the budget of an input and not with the window. The edge that starts the reset keeps that
+budget.
 
 No timing analysis can judge a reset that is released without regard to the clock. Such a
 reset needs a synchroniser in front of the design.

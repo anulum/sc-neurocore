@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — ASIC design and stochastic-computing synthesis parameters
@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
@@ -39,7 +40,47 @@ class SCASICOptimisationConfig:
 
 @dataclass
 class DesignParams:
-    """ASIC design parameters."""
+    """ASIC design parameters.
+
+    The corners of the die and of the core decide the floor plan. ``aspect_ratio`` and
+    ``io_margin_um`` are demands on them: a floor plan that misses a stated one is refused.
+
+    Attributes
+    ----------
+    top_module : str, default="sc_neurocore_top"
+        Name of the top module.
+    clock_name : str, default="clk"
+        Port of the clock.
+    reset_name : str, default="rst_n"
+        Port of the reset.
+    reset_active_low : bool, default=True
+        Level of the active reset. An active-low reset is released by its rising edge, an
+        active-high one by its falling edge, and ``reset_release_ns`` times that edge.
+    target_frequency_mhz : float, default=100.0
+        Frequency of the clock.
+    die_area_um : Tuple[float, float, float, float], default=(0, 0, 500, 500)
+        Left, lower, right and upper edge of the die.
+    core_area_um : Tuple[float, float, float, float], default=(20, 20, 480, 480)
+        The same edges of the area for the cells.
+    utilisation : float, default=0.5
+        Density of the placement.
+    aspect_ratio : Optional[float], default=None
+        Height of the core over its width, which the core must have within one percent.
+    io_margin_um : Optional[float], default=None
+        Room that the core must leave to each edge of the die.
+    power_nets : List[str], default=field(default_factory=lambda: ["VDD", "VSS"])
+        The supply net and the ground net.
+    rtl_files : List[str], default=field(default_factory=list)
+        Sources of the design.
+    sc_optimisation : SCASICOptimisationConfig, default=field(default_factory=SCASICOptimisationConfig)
+        Settings of the synthesis.
+    reset_release_ns : Optional[Tuple[float, float]], default=None
+        Earliest and latest time in nanoseconds after a clock edge at which the reset is
+        released; without it the reset has the budget of every other input.
+    hold_uncertainty_ns : float, default=0.25
+        Time in nanoseconds that hold checks keep in reserve for the spread of the clock. The
+        default is the value that open_pdks states for GF180MCU.
+    """
 
     top_module: str = "sc_neurocore_top"
     clock_name: str = "clk"
@@ -49,16 +90,12 @@ class DesignParams:
     die_area_um: Tuple[float, float, float, float] = (0, 0, 500, 500)
     core_area_um: Tuple[float, float, float, float] = (20, 20, 480, 480)
     utilisation: float = 0.5
-    aspect_ratio: float = 1.0
-    io_margin_um: float = 20.0
+    aspect_ratio: Optional[float] = None
+    io_margin_um: Optional[float] = None
     power_nets: List[str] = field(default_factory=lambda: ["VDD", "VSS"])
     rtl_files: List[str] = field(default_factory=list)
     sc_optimisation: SCASICOptimisationConfig = field(default_factory=SCASICOptimisationConfig)
-    #: Earliest and latest time in nanoseconds after a clock edge at which the reset is
-    #: released; without it the reset has the budget of every other input.
     reset_release_ns: Optional[Tuple[float, float]] = None
-    #: Time in nanoseconds that hold checks keep in reserve for the spread of the clock.
-    #: The default is the value that open_pdks states for GF180MCU.
     hold_uncertainty_ns: float = 0.25
 
     def __post_init__(self) -> None:
@@ -80,6 +117,35 @@ class DesignParams:
             script_word(net, "supply net")
         for path in self.rtl_files:
             script_path(path, "RTL file")
+
+    def check_floor_plan(self) -> None:
+        """Refuse corners that miss the stated shape of the core or its room to the die.
+
+        Raises
+        ------
+        ValueError
+            The core has no area, its shape differs from ``aspect_ratio`` by more than one
+            percent, or it comes nearer to an edge of the die than ``io_margin_um``.
+        """
+        left, lower, right, upper = self.core_area_um
+        width, height = right - left, upper - lower
+        if not (width > 0 and height > 0):
+            raise ValueError(f"the core {self.core_area_um} has no area")
+        if self.aspect_ratio is not None:
+            ratio = height / width
+            if not math.isclose(ratio, self.aspect_ratio, rel_tol=0.01):
+                raise ValueError(
+                    f"the core is {width:g} um wide and {height:g} um high, a ratio of {ratio:.3g};"
+                    f" aspect_ratio asks for {self.aspect_ratio:g}"
+                )
+        if self.io_margin_um is not None:
+            die = self.die_area_um
+            room = min(left - die[0], lower - die[1], die[2] - right, die[3] - upper)
+            if not room >= self.io_margin_um:
+                raise ValueError(
+                    f"the core leaves {room:g} um to the nearest edge of the die;"
+                    f" io_margin_um asks for {self.io_margin_um:g}"
+                )
 
     @property
     def clock_period_ns(self) -> float:

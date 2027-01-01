@@ -9721,10 +9721,51 @@ SC-specific synthesis settings for stochastic neuromorphic datapaths.
 ### Class `DesignParams`
 ASIC design parameters.
 
+The corners of the die and of the core decide the floor plan. ``aspect_ratio`` and
+``io_margin_um`` are demands on them: a floor plan that misses a stated one is refused.
+
+Attributes
+----------
+top_module : str, default="sc_neurocore_top"
+    Name of the top module.
+clock_name : str, default="clk"
+    Port of the clock.
+reset_name : str, default="rst_n"
+    Port of the reset.
+reset_active_low : bool, default=True
+    Level of the active reset. An active-low reset is released by its rising edge, an
+    active-high one by its falling edge, and ``reset_release_ns`` times that edge.
+target_frequency_mhz : float, default=100.0
+    Frequency of the clock.
+die_area_um : Tuple&#91;float, float, float, float&#93;, default=(0, 0, 500, 500)
+    Left, lower, right and upper edge of the die.
+core_area_um : Tuple&#91;float, float, float, float&#93;, default=(20, 20, 480, 480)
+    The same edges of the area for the cells.
+utilisation : float, default=0.5
+    Density of the placement.
+aspect_ratio : Optional&#91;float&#93;, default=None
+    Height of the core over its width, which the core must have within one percent.
+io_margin_um : Optional&#91;float&#93;, default=None
+    Room that the core must leave to each edge of the die.
+power_nets : List&#91;str&#93;, default=field(default_factory=lambda: &#91;"VDD", "VSS"&#93;)
+    The supply net and the ground net.
+rtl_files : List&#91;str&#93;, default=field(default_factory=list)
+    Sources of the design.
+sc_optimisation : SCASICOptimisationConfig, default=field(default_factory=SCASICOptimisationConfig)
+    Settings of the synthesis.
+reset_release_ns : Optional&#91;Tuple&#91;float, float&#93;&#93;, default=None
+    Earliest and latest time in nanoseconds after a clock edge at which the reset is
+    released; without it the reset has the budget of every other input.
+hold_uncertainty_ns : float, default=0.25
+    Time in nanoseconds that hold checks keep in reserve for the spread of the clock. The
+    default is the value that open_pdks states for GF180MCU.
+
 - **__post_init__**()
   - Check the texts of a new design as :meth:`check_texts` does.
 - **check_texts**()
   - Refuse names and paths that could add a command to a script of the flow.
+- **check_floor_plan**()
+  - Refuse corners that miss the stated shape of the core or its room to the die.
 - **clock_period_ns**()
   - Return the target clock period in nanoseconds.
 - **die_width_um**()

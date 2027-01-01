@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Focused SDC deck generation tests
@@ -57,15 +57,21 @@ class TestSDCGenerator:
         }
         assert "rst_n" not in sdc
 
-    def test_the_window_of_the_reset_follows_the_inputs(self) -> None:
-        """Both ends of the window replace the budget that all inputs have."""
+    @pytest.mark.parametrize(("active_low", "edge"), [(True, "rise"), (False, "fall")])
+    def test_the_window_of_the_reset_follows_the_inputs(self, active_low: bool, edge: str) -> None:
+        """Both ends of the window replace the budget of the edge that releases the reset."""
         pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
-        design = DesignParams(clock_name="ck", reset_name="clear", reset_release_ns=(0.25, 3))
+        design = DesignParams(
+            clock_name="ck",
+            reset_name="clear",
+            reset_active_low=active_low,
+            reset_release_ns=(0.25, 3),
+        )
         lines = SDCGenerator.generate(pdk, design).splitlines()
 
         inputs = next(i for i, line in enumerate(lines) if "[all_inputs]" in line)
-        earliest = lines.index("set_input_delay -min 0.250 -clock ck [get_ports clear]")
-        latest = lines.index("set_input_delay -max 3.000 -clock ck [get_ports clear]")
+        earliest = lines.index(f"set_input_delay -min 0.250 -{edge} -clock ck [get_ports clear]")
+        latest = lines.index(f"set_input_delay -max 3.000 -{edge} -clock ck [get_ports clear]")
         assert inputs < earliest < latest
 
     @pytest.mark.parametrize(

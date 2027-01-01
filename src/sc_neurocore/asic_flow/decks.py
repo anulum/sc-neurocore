@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Yosys, OpenROAD, SDC, and GDSII deck generation
@@ -178,9 +178,15 @@ class FloorplanGenerator:
         -------
         str
             Script for ``openroad -exit``.
+
+        Raises
+        ------
+        ValueError
+            The core misses the shape or the room to the die that the design asks for.
         """
         pdk.check_texts()
         design.check_texts()
+        design.check_floor_plan()
         rules = pdk.physical_rules
         if rules is None:
             return _layout_refusal(pdk)
@@ -409,7 +415,8 @@ class SDCGenerator:
         """Render the constraints on clock, inputs, outputs, reset, slopes and loads.
 
         The reset is timed like every other input, so its release is checked at each
-        register (recovery and removal) and wherever the reset serves as data. Nothing is
+        register (recovery and removal) and wherever the reset serves as data. A stated
+        window applies to the edge that releases it, rising for an active-low reset. Nothing is
         cut: a path that a constraint cuts is missing from every later report. The timing
         cannot judge a reset that is released without regard to the clock; such a reset
         needs a synchroniser in front of the design.
@@ -442,7 +449,9 @@ class SDCGenerator:
                 raise ValueError(
                     f"reset_release_ns must be two ascending finite times, got {earliest}, {latest}"
                 )
-            reset = f"-clock {design.clock_name} [get_ports {design.reset_name}]"
+            # Only the edge that ends the reset; its start keeps the budget of an input
+            edge = "rise" if design.reset_active_low else "fall"
+            reset = f"-{edge} -clock {design.clock_name} [get_ports {design.reset_name}]"
             release = (
                 f"# The reset {design.reset_name} is released in this window\n"
                 f"set_input_delay -min {earliest:.3f} {reset}\n"

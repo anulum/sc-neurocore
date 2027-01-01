@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests that OpenSTA runs the constraints and the timing verdict
@@ -80,12 +80,15 @@ def _flow(
     wires: str = _wires(WIRES),
     more_constraints: str = "",
     library: str = "small.lib",
+    reset: str = "rst_n",
 ) -> tuple[PDKConfig, DesignParams]:
     """Write the netlist, its library and the flow of ``trial`` into a folder."""
     pdk = replace(PDKConfig.from_pdk_type(PDKType.CUSTOM), liberty_file=library)
     design = DesignParams(
         top_module="trial",
         target_frequency_mhz=500.0,
+        reset_name=reset,
+        reset_active_low=reset.endswith("_n"),
         reset_release_ns=release,
         hold_uncertainty_ns=0.2,
     )
@@ -124,9 +127,9 @@ def _measured(folder: Path, name: str = "timing_trial.txt") -> dict[str, float]:
         # Setup through the buffer to y: 2 - 0.2 - 0.5 - 0.5 - 0.2.
         # Removal at both registers: 0.5 - 0.2 - 0.25.
         pytest.param(None, (0.6, 0.0), (0.05, 0.0), id="as any input"),
-        # Setup of the input a: 2 - 0.2 - 0.5 - 0.3 for the output q.
+        # Setup as above, because the start of the reset keeps the budget of an input.
         # Removal at both registers: 0.1 - 0.2 - 0.25.
-        pytest.param((0.1, 0.1), (1.0, 0.0), (-0.35, -0.7), id="early"),
+        pytest.param((0.1, 0.1), (0.6, 0.0), (-0.35, -0.7), id="early"),
         # To y: 2 - 0.2 - 0.5 - 1.9 - 0.2. The sum adds the gate, 2 - 0.2 - 0.1 - 1.9 - 0.2,
         # and twice the recovery, 2 - 0.2 - 0.15 - 1.9.
         # Hold of the input a: 0.5 - 0.2 - 0.05, and the same for the gate after a register.
@@ -165,6 +168,34 @@ def test_the_release_of_the_reset_is_judged_on_both_sides(
     judged = SignoffGenerator.evaluate_timing_report(report, design.clock_period_ns)
     assert judged.passed is met
     assert judged.metric == pytest.approx(min(setup[0], hold[0]), abs=1e-6)
+
+
+def test_an_active_high_reset_is_released_by_its_falling_edge(tmp_path: Path) -> None:
+    """Judge the removal with the window, and the start of the reset with the budget of an input."""
+    netlist = (
+        "module trial (clk, rst, a, q, y);\n  input clk, rst, a;\n  output q, y;\n  wire rst_n;\n"
+        "  inv_1 level (.A(rst), .X(rst_n));\n  buf_1 through (.A(rst), .X(y));\n"
+        "  dfrtp_1 only_reg (.CLK(clk), .D(a), .RESET_B(rst_n), .Q(q));\nendmodule\n"
+    )
+    wires = {
+        "clk": ("clk", "only_reg:CLK"),
+        "rst": ("rst", "level:A", "through:A"),
+        "rst_n": ("level:X", "only_reg:RESET_B"),
+        "a": ("a", "only_reg:D"),
+        "q": ("only_reg:Q", "q"),
+        "y": ("through:X", "y"),
+    }
+    _flow(tmp_path, netlist=netlist, wires=_wires(wires), release=(0.1, 0.1), reset="rst")
+
+    ended = _sign_off(tmp_path)
+
+    measured = _measured(tmp_path)
+    # Removal after the gate: 0.1 + 0.2 - 0.2 - 0.25. The start reaches y: 2 - 0.2 - 0.5 - 0.5 - 0.2.
+    assert measured["hold_worst_slack_ns"] == pytest.approx(-0.15, abs=1e-6)
+    assert measured["hold_total_negative_slack_ns"] == pytest.approx(-0.15, abs=1e-6)
+    assert measured["setup_worst_slack_ns"] == pytest.approx(0.6, abs=1e-6)
+    assert (measured["checked_endpoints"], measured["unchecked_endpoints"]) == (4.0, 0.0)
+    assert ended.returncode != 0
 
 
 @pytest.mark.parametrize(
