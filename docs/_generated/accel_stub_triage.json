@@ -2659,7 +2659,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 5,
+        "operators": 7,
         "basis": "a"
       },
       "stubs": [
@@ -4645,7 +4645,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/ccw_bridge.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "119/191",
+          "verbatim_line_share": "103/191",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4654,7 +4654,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/interfaces/ccw_bridge.jl",
           "rule": "header",
-          "verbatim_line_share": "94/220",
+          "verbatim_line_share": "91/220",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -10499,9 +10499,10 @@
       "markers": {
         "app": [],
         "numeric": [
-          "torch calls"
+          "torch calls",
+          "pure numeric calls with multiplicative operators"
         ],
-        "operators": 2,
+        "operators": 8,
         "basis": "a"
       },
       "stubs": [
