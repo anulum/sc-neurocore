@@ -40,7 +40,11 @@ report = loop.compile(adjacency, probabilities=[0.25, 0.5, 0.75])
 
 `report.feasible` is true only when:
 
-- every SC channel density is within the configured two-sided Hoeffding bound;
+- every SC channel density is within the tolerance
+  $\sqrt{3\,\ln(2n/\alpha) / 2L}$ for $n$ channels of $L$ bits, where $\alpha$
+  is `density_alpha`. This is the two-sided Hoeffding bound shared among the channels.
+  The factor 3 covers the correlation of successive shift-register words, so sound
+  channels block a design at most at the rate $\alpha$;
 - all routed optical paths pass detector sensitivity;
 - worst optical power margin is above `min_power_margin_db`;
 - WDM crosstalk is below `max_crosstalk_db`;

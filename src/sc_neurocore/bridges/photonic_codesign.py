@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic Photonic Co-Design Loop
@@ -168,9 +168,14 @@ def _transition_count(bits: npt.NDArray[np.uint8]) -> int:
     return int(np.count_nonzero(bits[1:] != bits[:-1]))
 
 
-def _density_tolerance(bitstream_length: int, alpha: float) -> float:
-    """Two-sided Hoeffding density tolerance for a Bernoulli bitstream."""
-    return math.sqrt(math.log(2.0 / alpha) / (2.0 * bitstream_length))
+def _density_tolerance(bitstream_length: int, alpha: float, channels: int) -> float:
+    """Return the density error that a bank of sound channels exceeds at a rate of alpha.
+
+    This is the two-sided Hoeffding bound with alpha divided among the channels.
+    Successive words of a shift register share all bits but one, so the count of ones
+    varies up to (1 + 1/2) / (1 - 1/2) = 3 times as much as with independent bits.
+    """
+    return math.sqrt(3.0 * math.log(2.0 * channels / alpha) / (2.0 * bitstream_length))
 
 
 def derive_probabilities_from_adjacency(
@@ -319,7 +324,9 @@ class StochasticPhotonicCoDesignLoop:
             seed=self.config.seed,
             names=labels,
         )
-        tolerance = _density_tolerance(self.config.bitstream_length, self.config.density_alpha)
+        tolerance = _density_tolerance(
+            self.config.bitstream_length, self.config.density_alpha, len(bitstreams)
+        )
 
         design = SCToPhotonic().compile(
             matrix,

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Photonic co-design blocker evidence
@@ -43,17 +43,27 @@ def test_a_single_channel_has_no_crosstalk_to_block() -> None:
     assert not any("crosstalk" in blocker for blocker in report.blockers)
 
 
-def test_codesign_loop_flags_density_outside_hoeffding_tolerance() -> None:
+def test_codesign_loop_flags_density_outside_its_tolerance() -> None:
     """A realised density outside its tolerance blocks the design."""
-    adjacency = np.ones((4, 4), dtype=np.float64) - np.eye(4, dtype=np.float64)
-    # A tight density_alpha over a long bitstream shrinks the Hoeffding tolerance
-    # below the realised LFSR density error, forcing a density blocker.
-    config = PhotonicCoDesignConfig(bitstream_length=4096, density_alpha=0.999999, run_fdtd=False)
-    report = StochasticPhotonicCoDesignLoop(config).compile(
-        adjacency, probabilities=[0.2, 0.4, 0.6, 0.8]
+    # With alpha near one the tolerance is small, and seed 77 begins with a run of ones.
+    config = PhotonicCoDesignConfig(
+        bitstream_length=256, seed=77, density_alpha=0.999999, run_fdtd=False
     )
+    report = StochasticPhotonicCoDesignLoop(config).compile(np.zeros((1, 1)), probabilities=[0.05])
+    assert report.bitstreams[0].density_error > report.density_tolerance
     assert report.feasible is False
-    assert any("Hoeffding tolerance" in blocker for blocker in report.blockers)
+    assert any("bitstream density outside" in blocker for blocker in report.blockers)
+
+
+def test_sound_channels_rarely_block_a_design() -> None:
+    """Thirty designs of 24 channels at alpha 0.01 have less than one false alarm."""
+    probabilities = np.linspace(0.03, 0.97, 24)
+    for seed in range(1, 31):
+        config = PhotonicCoDesignConfig(bitstream_length=1024, seed=seed, run_fdtd=False)
+        report = StochasticPhotonicCoDesignLoop(config).compile(
+            np.zeros((24, 24)), probabilities=probabilities
+        )
+        assert not any("density" in blocker for blocker in report.blockers)
 
 
 def test_codesign_loop_flags_optical_paths_below_detector_margin() -> None:
