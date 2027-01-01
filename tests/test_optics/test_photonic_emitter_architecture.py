@@ -160,7 +160,7 @@ def test_valid_outputs_remain_byte_exact_after_responsibility_split() -> None:
         ]
     )
     assert _json_digest(PhotonicEmitter("imec").emit_lumerical_netlist(graph)) == (
-        "a1866a2fac4824fe8cc4fb3af0a92d3616da908a58a754d23de0def8cfb7b7ce"
+        "66b06068fb8ace20c5796f644cb6c592ce74f1796fb5a8bd9da2bf90ce516be9"
     )
 
     compiler = PhotonicCompiler(PhotonicTarget.lightmatter())

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Photonic netlist emission
@@ -56,7 +56,30 @@ class PhotonicEmitter:
         return sorted_nodes
 
     def emit_lumerical_netlist(self, ir_graph: Any) -> str:
-        """Emit a Lumerical-compatible photonic netlist from an IR graph."""
+        """Emit a Lumerical-compatible photonic netlist from an IR graph.
+
+        An ``SC_AND`` with two inputs becomes a modulator and a ``LIF_MEMBRANE`` with
+        one input a resonant cavity. Every port, outputs included, is connected to the
+        signal of its name.
+
+        Parameters
+        ----------
+        ir_graph : Any
+            A graph whose ``nodes`` have ``id``, ``type``, ``inputs`` and ``output``.
+
+        Returns
+        -------
+        str
+            The netlist, drivers before the nodes that read them.
+
+        Raises
+        ------
+        TypeError
+            If the graph has no nodes collection.
+        ValueError
+            If a node has another type or number of inputs: leaving it out would
+            change the circuit without a word.
+        """
         if not hasattr(ir_graph, "nodes"):
             raise TypeError("ir_graph must expose a nodes collection")
         sorted_nodes = self._topological_sort(ir_graph.nodes)
@@ -64,18 +87,21 @@ class PhotonicEmitter:
 
         for node in sorted_nodes:
             if node.type == "SC_AND":
-                if len(node.inputs) < 2:
+                if len(node.inputs) != 2:
                     raise ValueError(f"SC_AND node {node.id!r} requires two inputs")
                 netlist.append(f"ADD MZI_MODULATOR {node.id}")
                 netlist.append(f"CONNECT {node.id}:in1 {node.inputs[0]}")
                 netlist.append(f"CONNECT {node.id}:in2 {node.inputs[1]}")
                 netlist.append(f"SET {node.id}:phase_pi 3.14159")
             elif node.type == "LIF_MEMBRANE":
-                if not node.inputs:
-                    raise ValueError(f"LIF_MEMBRANE node {node.id!r} requires an input")
+                if len(node.inputs) != 1:
+                    raise ValueError(f"LIF_MEMBRANE node {node.id!r} requires an input, one only")
                 netlist.append(f"ADD RESONANT_CAVITY {node.id}")
                 netlist.append(f"CONNECT {node.id}:input {node.inputs[0]}")
                 netlist.append(f"SET {node.id}:Q_factor 15000")
+            else:
+                raise ValueError(f"node {node.id!r} has no photonic form for type {node.type!r}")
+            netlist.append(f"CONNECT {node.id}:out {node.output}")
 
         return "\n".join(netlist)
 

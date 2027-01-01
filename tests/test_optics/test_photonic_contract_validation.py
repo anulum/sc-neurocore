@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Photonic fail-closed validation contracts
@@ -210,7 +210,30 @@ def test_fdtd_and_emitter_validation_rejects_malformed_state() -> None:
         emitter.emit_lumerical_netlist(_Graph([_Node("SC_AND", "a", ["x"], "y")]))
     with pytest.raises(ValueError, match="requires an input"):
         emitter.emit_lumerical_netlist(_Graph([_Node("LIF_MEMBRANE", "a", [], "y")]))
-    assert "ADD" not in emitter.emit_lumerical_netlist(_Graph([_Node("UNKNOWN", "a", [], "y")]))
+    with pytest.raises(ValueError, match="two inputs"):
+        emitter.emit_lumerical_netlist(_Graph([_Node("SC_AND", "a", ["x", "y", "z"], "q")]))
+    with pytest.raises(ValueError, match="one only"):
+        emitter.emit_lumerical_netlist(_Graph([_Node("LIF_MEMBRANE", "a", ["x", "y"], "q")]))
+    with pytest.raises(ValueError, match="no photonic form for type 'SC_MUX'"):
+        emitter.emit_lumerical_netlist(_Graph([_Node("SC_MUX", "a", ["x"], "y")]))
+
+
+def test_every_signal_of_a_netlist_has_its_driver() -> None:
+    """Following the connections leads from the inputs of the graph to its output."""
+    netlist = PhotonicEmitter().emit_lumerical_netlist(
+        _Graph(
+            [
+                _Node("SC_AND", "c", ["a_out", "b_out"], "c_out"),
+                _Node("LIF_MEMBRANE", "a", ["x"], "a_out"),
+                _Node("LIF_MEMBRANE", "b", ["y"], "b_out"),
+            ]
+        )
+    )
+    ports = [line.split()[1:] for line in netlist.splitlines() if line.startswith("CONNECT")]
+    drivers = {signal: port for port, signal in ports if port.endswith(":out")}
+    readers = {signal for port, signal in ports if not port.endswith(":out")}
+    assert drivers == {"a_out": "a:out", "b_out": "b:out", "c_out": "c:out"}
+    assert readers - set(drivers) == {"x", "y"}
 
 
 def test_crosstalk_validation_rejects_malformed_geometry() -> None:
