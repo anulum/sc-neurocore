@@ -33,6 +33,7 @@ from sc_neurocore.bridges.photonic_noc import (
 )
 from sc_neurocore.debug.hil_client import SpikeEvent, export_json
 from sc_neurocore.generative.three_d_gen import SC3DGenerator
+from tests.shipped_modules_support import shipped_module_paths
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "sc_neurocore"
 
@@ -83,7 +84,7 @@ def test_every_writer_refuses_numbers_that_json_does_not_know() -> None:
     """Only the files that wait have a loose writer, and each of them has one."""
     loose = {
         path.relative_to(SOURCE).as_posix(): lines
-        for path in sorted(SOURCE.rglob("*.py"))
+        for path in shipped_module_paths(SOURCE.parent)
         if (lines := _loose_writers(path))
     }
     assert set(loose) == WAITING, sorted(set(loose) ^ WAITING)
