@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (seed_and_rejects) from former test_stochastic_source_emitters.py
@@ -86,3 +86,12 @@ def test_emit_sources_from_ir_defaults_unnamed_source_module() -> None:
     """An unnamed source gets the default numbered module name."""
     verilog = emit_sources_from_ir([{"type": "stochastic_source", "source_type": "sobol"}])
     assert "sc_stochastic_source_0" in verilog
+
+
+def test_a_seed_for_the_halton_source_is_refused() -> None:
+    """The sequence has no seed, so one that is given would change nothing."""
+    with pytest.raises(ValueError, match="the Halton source has no seed"):
+        VerilogGenerator().emit_quasirandom_source("halton", seed=3)
+    with pytest.raises(ValueError, match="the Halton source has no seed"):
+        emit_sources_from_ir({"nodes": [{"type": "halton", "seed": 3}]})
+    assert "counter" in emit_sources_from_ir({"nodes": [{"type": "halton", "seed": 0}]})

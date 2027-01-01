@@ -530,6 +530,11 @@ impl VerilogGenerator {
             emitted.push(match kind {
                 StochasticSourceKind::Lfsr16 => emit_lfsr16_source(name, *seed)?,
                 StochasticSourceKind::Sobol16 => emit_sobol16_source(name, *seed)?,
+                StochasticSourceKind::Halton16 if *seed != 0 => {
+                    return Err(
+                        "the Halton source has no seed; leave it at 0 or use Sobol".to_string()
+                    )
+                }
                 StochasticSourceKind::Halton16 => emit_halton16_source(name)?,
             });
         }

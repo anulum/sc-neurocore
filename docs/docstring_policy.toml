@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7426
+expected_file_count = 7429
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -10527,6 +10527,18 @@ rationale = "The identifier contract documents exact syntax, length, reserved-wo
 [[file]]
 path = "src/sc_neurocore/studio/model_cosim.py"
 rationale = "Native co-simulation consumes the public HDL identifier contract and reports exact state-cycle comparisons."
+
+[[file]]
+path = "src/sc_neurocore/hdl_gen/spice_generator.py"
+rationale = "Public writer of crossbar netlists, which refuses weights outside the range of a device."
+
+[[file]]
+path = "tests/test_hdl_gen/test_spice_generator.py"
+rationale = "Read the devices, sources and loads of a written netlist and refuse weights of no device."
+
+[[file]]
+path = "tests/test_hdl_gen/test_tmr_wrapper_synthesis.py"
+rationale = "Count the registers of a tripled module after synthesis and outvote a faulty copy."
 
 [[file]]
 path = "tests/test_hdl_gen/test_ident.py"

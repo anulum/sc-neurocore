@@ -106,22 +106,22 @@
           0.7732546412281676,
           1.0998913233344194
         ],
-        "max_abs_phase_error_rad": 0.00039697521254256074,
-        "order_parameter_error": 1.0654219356753813e-05,
-        "order_parameter_fixed": 0.9370354209496697,
+        "max_abs_phase_error_rad": 0.00014465076402014887,
+        "order_parameter_error": 8.893472956739146e-06,
+        "order_parameter_fixed": 0.9370371816960698,
         "order_parameter_rust": 0.9370460751690265,
         "regime": "noiseless_all_to_all_scalar_coupling",
-        "rms_phase_error_rad": 0.00029541409745853254
+        "rms_phase_error_rad": 8.745683300485768e-05
       },
       "summary": {
         "coupling": 0.12,
         "data_width": 24,
         "dt": 0.005,
         "final_fixed_phases_rad": [
-          0.1357421875,
+          0.13604736328125,
           0.4626007080078125,
-          0.772857666015625,
-          1.099700927734375
+          0.7731781005859375,
+          1.099884033203125
         ],
         "final_float_phases_rad": [
           0.1361086766655804,
@@ -131,9 +131,9 @@
         ],
         "fraction": 16,
         "lut_size": 128,
-        "max_abs_phase_error_rad": 0.00039697521254256074,
+        "max_abs_phase_error_rad": 0.00014465076402014887,
         "oscillator_count": 4,
-        "rms_phase_error_rad": 0.00017314982699098507,
+        "rms_phase_error_rad": 5.839907953735132e-05,
         "steps": 32
       },
       "thresholds": {
@@ -227,12 +227,12 @@
           0.01895227143180588,
           0.038662421388608106
         ],
-        "max_abs_phase_error_rad": 0.0003476020526704815,
-        "order_parameter_error": 2.135689478266478e-06,
-        "order_parameter_fixed": 0.9999535748310946,
+        "max_abs_phase_error_rad": 0.0001406791973295185,
+        "order_parameter_error": 2.465958549580094e-07,
+        "order_parameter_fixed": 0.9999511925457614,
         "order_parameter_rust": 0.9999514391416163,
         "regime": "noiseless_all_to_all_scalar_coupling",
-        "rms_phase_error_rad": 0.0002540208559826494
+        "rms_phase_error_rad": 0.00011835674904470218
       },
       "summary": {
         "coupling": 0.4,
@@ -240,7 +240,7 @@
         "dt": 0.001,
         "final_fixed_phases_rad": [
           0.01904296875,
-          0.0383148193359375
+          0.0388031005859375
         ],
         "final_float_phases_rad": [
           0.01895227143180588,
@@ -248,9 +248,9 @@
         ],
         "fraction": 16,
         "lut_size": 128,
-        "max_abs_phase_error_rad": 0.0003476020526704815,
+        "max_abs_phase_error_rad": 0.0001406791973295185,
         "oscillator_count": 2,
-        "rms_phase_error_rad": 0.00014996680799813286,
+        "rms_phase_error_rad": 6.970147650699546e-05,
         "steps": 32
       },
       "thresholds": {
@@ -288,19 +288,19 @@
           0.017817859550747366,
           3.1557747940390457
         ],
-        "max_abs_phase_error_rad": 0.0002790642773775609,
-        "order_parameter_error": 0.00016132828135353473,
-        "order_parameter_fixed": 0.001979186830880661,
+        "max_abs_phase_error_rad": 0.0002092169726224391,
+        "order_parameter_error": 8.281192203359738e-05,
+        "order_parameter_fixed": 0.001735046627493529,
         "order_parameter_rust": 0.0018178585495271264,
         "regime": "noiseless_all_to_all_scalar_coupling",
-        "rms_phase_error_rad": 0.00019972131706007623
+        "rms_phase_error_rad": 0.0001511159814537516
       },
       "summary": {
         "coupling": 0.8,
         "data_width": 24,
         "dt": 0.0005,
         "final_fixed_phases_rad": [
-          0.018096923828125,
+          0.017608642578125,
           3.155731201171875
         ],
         "final_float_phases_rad": [
@@ -309,9 +309,9 @@
         ],
         "fraction": 16,
         "lut_size": 128,
-        "max_abs_phase_error_rad": 0.0002790642773775609,
+        "max_abs_phase_error_rad": 0.0002092169726224391,
         "oscillator_count": 2,
-        "rms_phase_error_rad": 0.00011997495048140575,
+        "rms_phase_error_rad": 8.747651403894288e-05,
         "steps": 32
       },
       "thresholds": {

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Top-level Verilog generator for stochastic neural networks
@@ -338,7 +338,7 @@ class VerilogGenerator:
         module_name : str or None
             Optional override for the default module name.
         seed : int
-            Seed for Sobol (ignored for Halton).
+            Digital shift for Sobol. Halton takes 0 only.
 
         Returns
         -------
@@ -508,7 +508,9 @@ def emit_sources_from_ir(ir: Any) -> str:
         elif kind == "sobol16":
             emitted.append(Sobol16Emitter(module_name=module_name, seed=seed).generate())
         else:
-            emitted.append(Halton16Emitter(module_name=module_name).generate())
+            emitted.append(
+                QuasiRandomEmitter(method="halton", module_name=module_name, seed=seed).generate()
+            )
     return "\n\n".join(emitted)
 
 

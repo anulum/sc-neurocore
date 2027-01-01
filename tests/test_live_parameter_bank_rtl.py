@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for the live parameter bank circuit
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import struct
+import subprocess
 import zlib
 from collections.abc import Iterator
 from pathlib import Path
@@ -19,6 +20,7 @@ from typing import cast
 import pytest
 
 from sc_neurocore.compiler.live_control import MMIOUpdateSpec, ParameterBankSpec, TrapSpec
+from sc_neurocore.hdl_gen.bus_interface import generate_live_parameter_bank
 from tests.bus_rtl_support import LiveBank
 from tests.neuron_rtl_support import needs_icarus
 
@@ -376,3 +378,48 @@ def test_axi_transfers_follow_the_handshake(tmp_path: Path, order: int, eager: i
         bank.transfer("s", 0, 0b1111)
         assert (host.read("write_data_lo"), bank.seen.refused) == (0x1234, 0)
         assert bank.pulses == {"update": 2, "apply": 2, "partial_write": 1}
+
+
+def test_a_refused_read_keeps_the_trap_of_a_write_at_the_same_clock_edge(tmp_path: Path) -> None:
+    """The channels are independent: a partial write and a read of no entry leave both traps."""
+    spec = _spec("axi4_lite")
+    at = spec.control_register_addresses
+    bench = f"""
+module tb;
+    reg clk = 1'b0, rst_n = 1'b0, write = 1'b0, read = 1'b0;
+    reg [11:0] awaddr = 12'h{at["entry_index"]:X}, araddr = 12'h{at["read_data_lo"]:X};
+    reg [31:0] wdata = 32'd7;
+    reg [3:0] wstrb = 4'b1111;
+    wire [{spec.effective_trap_width - 1}:0] traps;
+    sc_live_parameter_bank dut (.S_AXI_ACLK(clk), .S_AXI_ARESETN(rst_n), .S_AXI_AWADDR(awaddr),
+        .S_AXI_AWVALID(write), .S_AXI_WDATA(wdata), .S_AXI_WSTRB(wstrb), .S_AXI_WVALID(write),
+        .S_AXI_BREADY(1'b1), .S_AXI_ARADDR(araddr), .S_AXI_ARVALID(read), .S_AXI_RREADY(1'b1),
+        .trap_vector({spec.effective_trap_width}'d0), .trap_status_vector(traps));
+    always #5 clk = ~clk;
+    initial begin
+        repeat (2) @(negedge clk);
+        rst_n = 1'b1;
+        write = 1'b1;
+        @(negedge clk) write = 1'b0;
+        repeat (2) @(negedge clk);
+        wstrb = 4'b0001;
+        write = 1'b1;
+        read = 1'b1;
+        @(negedge clk) write = 1'b0;
+        read = 1'b0;
+        repeat (2) @(negedge clk);
+        $display("TRAPS %0d", traps);
+        $finish(0);
+    end
+endmodule
+"""
+    source, simulation = tmp_path / "bank.sv", tmp_path / "bank.out"
+    rtl = generate_live_parameter_bank(spec, addr_width=12)
+    source.write_text(rtl + bench, encoding="utf-8")
+    subprocess.run(
+        ["iverilog", "-g2012", "-s", "tb", "-o", str(simulation), str(source)], check=True
+    )
+    ended = subprocess.run(
+        ["vvp", "-n", str(simulation)], capture_output=True, text=True, check=True
+    )
+    assert f"TRAPS {_PARTIAL | _SELECTION}\n" in ended.stdout

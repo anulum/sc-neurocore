@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (fixed_point_reference) from former test_kuramoto_rtl.py
@@ -21,6 +21,7 @@ from sc_neurocore.hdl_gen import (
     KuramotoEmitter,
 )
 from typing import (
+    Any,
     cast,
 )
 
@@ -39,7 +40,7 @@ def test_kuramoto_emitter_fixed_point_reference_matches_known_coupled_step() -> 
     )
 
     assert emitter.initial_phase_state_fixed() == [0, 102944]
-    assert emitter.fixed_point_step(emitter.initial_phase_state_fixed()) == [327, 102618]
+    assert emitter.fixed_point_step(emitter.initial_phase_state_fixed()) == [327, 102616]
 
 
 @pytest.mark.parametrize(
@@ -305,3 +306,77 @@ endmodule
         check=False,
     )
     assert sim_result.returncode == 0, sim_result.stdout + sim_result.stderr
+
+
+@pytest.mark.parametrize(
+    ("data_width", "fraction", "lut_size"),
+    [(24, 16, 64), (32, 24, 256), (40, 32, 1024), (20, 15, 16)],
+)
+def test_the_circuit_takes_the_steps_of_the_reference_in_every_format(
+    tmp_path: Path, data_width: int, fraction: int, lut_size: int
+) -> None:
+    """Twenty coupled steps give the same words; a product of 32 bits would not hold the wide ones."""
+    iverilog, vvp = shutil.which("iverilog"), shutil.which("vvp")
+    assert iverilog is not None and vvp is not None
+    emitter = KuramotoEmitter(
+        module_name="formats",
+        n_oscillators=3,
+        omegas=[0.5, -1.0, 1.5],
+        initial_phases=[0.02, 6.2, 3.0],
+        coupling=1.5,
+        dt=0.05,
+        data_width=data_width,
+        fraction=fraction,
+        lut_size=lut_size,
+    )
+    state, expected = emitter.initial_phase_state_fixed(), []
+    for _ in range(20):
+        state = emitter.fixed_point_step(state)
+        expected.append(state)
+    words = ", ".join(f"dut.phase_reg_{index}" for index in range(3))
+    bench = f"""
+module tb;
+    reg clk = 1'b0, rst_n = 1'b0;
+    formats dut (.clk(clk), .rst_n(rst_n), .step_en(1'b1), .update_done(), .phase_bus());
+    always #5 clk = ~clk;
+    initial begin
+        @(negedge clk) rst_n = 1'b1;
+        repeat (20) @(negedge clk) $display("STEP %0d %0d %0d", {words});
+        $finish(0);
+    end
+endmodule
+"""
+    source, simulation = tmp_path / "formats.v", tmp_path / "formats.out"
+    source.write_text(emitter.generate() + bench, encoding="utf-8")
+    subprocess.run([iverilog, "-g2012", "-o", str(simulation), str(source)], check=True)
+    ended = subprocess.run([vvp, "-n", str(simulation)], capture_output=True, text=True, check=True)
+    steps = [line.split()[1:] for line in ended.stdout.splitlines() if line.startswith("STEP")]
+    assert [[int(word) for word in step] for step in steps] == expected
+
+
+def test_two_oscillators_close_together_pull_each_other_equally() -> None:
+    """Their mean phase keeps its own velocity, because the sine of a difference changes its sign."""
+    emitter = KuramotoEmitter(
+        n_oscillators=2, omegas=[0.0, 0.0], initial_phases=[1.0, 1.04], coupling=1.0, dt=0.01
+    )
+    before = emitter.initial_phase_state_fixed()
+    state = before
+    for _ in range(100):
+        state = emitter.fixed_point_step(state)
+    # The table has 64 entries, so a difference below half an entry has the sine of 0.
+    assert state == before
+
+
+@pytest.mark.parametrize(
+    ("settings", "message"),
+    [
+        ({"omegas": [7.5], "coupling": 0.0, "dt": 0.5}, "phase before it is wrapped"),
+        ({"omegas": [7.9, 7.9], "coupling": 1.0, "dt": 0.01}, "largest phase velocity"),
+    ],
+)
+def test_a_word_too_short_for_a_step_is_refused(settings: dict[str, Any], message: str) -> None:
+    """Four integer bits hold 2 pi and each frequency, but not every sum of a step."""
+    with pytest.raises(ValueError, match=message):
+        KuramotoEmitter(
+            n_oscillators=len(settings["omegas"]), data_width=20, fraction=16, **settings
+        )

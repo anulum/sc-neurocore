@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Research-stage Kuramoto HDL path -->
@@ -20,7 +20,8 @@ Current behaviour:
 - noiseless only
 - all-to-all scalar coupling only
 - fixed-point phase registers
-- LUT-based sine approximation
+- LUT-based sine approximation; the entry nearest to the phase is taken, so two oscillators
+  pull each other equally and a difference below half an entry pulls neither
 - explicit `step_en` driven phase advance
 
 It does not cover:

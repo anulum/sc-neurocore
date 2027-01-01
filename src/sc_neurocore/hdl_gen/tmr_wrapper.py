@@ -10,7 +10,7 @@
 
 Given a Verilog module, this utility generates a TMR wrapper that:
 1. Instantiates three copies of the target module
-2. Connects all inputs in parallel
+2. Connects all inputs in parallel, and asks the synthesis tool to leave the copies apart
 3. Routes all outputs through ``sc_tmr_voter`` majority voters
 4. Exposes a per-output ``error`` flag for fault detection
 
@@ -33,6 +33,10 @@ from ._ident import sanitize_ident
 
 logger = logging.getLogger(__name__)
 
+# Equal registers with equal inputs are merged otherwise, and one copy is left for all three.
+# Yosys knows keep_hierarchy only.
+_KEEP = '    (* keep_hierarchy = "yes", dont_touch = "true" *)'
+
 
 def generate_tmr_wrapper(
     module_name: str,
@@ -42,6 +46,10 @@ def generate_tmr_wrapper(
     voter_module: str = "sc_tmr_voter",
 ) -> str:
     """Generate a TMR wrapper for a given Verilog module.
+
+    The attributes ``keep_hierarchy`` and ``dont_touch`` on the copies ask the synthesis tool not
+    to merge them. The voters are not tripled, and a copy whose own state was changed stays apart
+    until a reset or its inputs bring it back.
 
     Parameters
     ----------
@@ -108,7 +116,7 @@ def generate_tmr_wrapper(
 
     # Instantiate three replicas
     for replica in range(3):
-        lines.append(f"    {safe_name} replica_{replica} (")
+        lines.append(f"{_KEEP} {safe_name} replica_{replica} (")
         inst_ports: list[str] = []
         for name, _width in inputs:
             safe = sanitize_ident(name, context="input port")

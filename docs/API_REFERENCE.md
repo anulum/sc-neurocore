@@ -37752,7 +37752,7 @@ The generated RTL is intentionally narrow in scope:
 - noiseless only
 - all-to-all scalar coupling only
 - fixed-point phase state
-- LUT-based sine approximation
+- LUT-based sine approximation, which takes the entry nearest to the phase
 
 This is a synthesis exploration scaffold, not a drop-in replacement for
 the production Kuramoto solvers.
@@ -37781,8 +37781,8 @@ lut_size : int, default=64
 Raises
 ------
 ValueError
-    If a value lies outside its range, or there is not one finite frequency and phase for each
-    oscillator.
+    If a value lies outside its range, there is not one finite frequency and phase for each
+    oscillator, or a word cannot hold the largest velocity or a phase before it is wrapped.
 
 - **__init__**(module_name, \*, n_oscillators, omegas, initial_phases, coupling, dt, data_width, fraction, lut_size)
 - **initial_phase_state_fixed**()
@@ -37876,12 +37876,12 @@ method : Literal&#91;"sobol", "halton"&#93;, default="sobol"
 module_name : str | None, default=None
     Override the default module name.
 seed : int, default=0
-    Seed for Sobol (ignored for Halton).
+    Digital shift of the Sobol sequence. The Halton source has none, so it takes 0 only.
 
 Raises
 ------
 ValueError
-    If the method is unknown.
+    If the method is unknown, or a seed is given for Halton.
 
 - **__init__**(method, module_name, seed)
 - **generate**()
@@ -37927,10 +37927,10 @@ dimension : int, default=1
 ## Module `hdl_gen.spice_generator`
 
 ### Class `SpiceGenerator`
-Generates SPICE netlists for Memristive Crossbars.
+Generate SPICE netlists of memristive crossbars.
 
 - **generate_crossbar**(weights, filename)
-  - weights: (Rows, Cols) - Conductance values &#91;0, 1&#93; mapped to &#91;G_off, G_on&#93;.
+  - Write the netlist of one crossbar.
 
 ---
 
@@ -37938,6 +37938,10 @@ Generates SPICE netlists for Memristive Crossbars.
 
 ### Function `generate_tmr_wrapper(module_name, inputs, outputs, *, voter_module)`
 Generate a TMR wrapper for a given Verilog module.
+
+The attributes ``keep_hierarchy`` and ``dont_touch`` on the copies ask the synthesis tool not
+to merge them. The voters are not tripled, and a copy whose own state was changed stays apart
+until a reset or its inputs bring it back.
 
 Parameters
 ----------

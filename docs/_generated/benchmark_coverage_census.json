@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 35,
-    "outdated": 135,
+    "current": 34,
+    "outdated": 136,
     "reviewed": 15,
     "unbound": 176
   },
@@ -2558,7 +2558,11 @@
       "name": "bench_glif_simulate.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/hdl_gen/spice_generator.py",
+        "src/sc_neurocore/hdl_gen/verilog_generator.py"
+      ],
+      "currency": "outdated",
       "name": "bench_hdl_gen.json"
     },
     {

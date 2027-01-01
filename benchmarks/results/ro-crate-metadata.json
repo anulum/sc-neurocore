@@ -3816,9 +3816,9 @@
       "@id": "kuramoto_rtl_fixed_point_error.json",
       "@type": "File",
       "name": "kuramoto_rtl_fixed_point_error.json",
-      "contentSize": "9644",
+      "contentSize": "9643",
       "encodingFormat": "application/json",
-      "sha256": "feed14f5771829a4479c9e7c73538ace1e53e1982e7e8318f0b8f9282b9c2846"
+      "sha256": "cfde9d6c6a7deaaf2d266fb4c135d77eddc565d495dd8995b301c90ef41abd00"
     },
     {
       "@id": "local_i5_11600k_criterion_2026-04-05.json",

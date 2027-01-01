@@ -9,11 +9,14 @@
 """Unified emitter for quasi-random stochastic number generators.
 
 Consolidates Sobol-16 and Halton-16 into a single factory interface,
-allowing the compiler to select the optimal SNG backend based on
-area/quality tradeoffs:
+allowing the compiler to select the SNG backend:
 
-- **Sobol**: Lower discrepancy (O(1/N)), needs direction-number casez
-- **Halton**: Nearly as good (O(log N / N)), zero LUT cost (pure bit-reversal)
+- **Sobol**: a digital shift by its seed, a comparison with a threshold, and a casez of
+  direction numbers
+- **Halton**: a counter with reversed bits, which needs no logic beside the counter
+
+Both first coordinates fill each block of a power of two with the same points in another order,
+so their discrepancy is the same, O(log N / N).
 
 Usage::
 
@@ -102,12 +105,12 @@ class QuasiRandomEmitter:
     module_name : str | None, default=None
         Override the default module name.
     seed : int, default=0
-        Seed for Sobol (ignored for Halton).
+        Digital shift of the Sobol sequence. The Halton source has none, so it takes 0 only.
 
     Raises
     ------
     ValueError
-        If the method is unknown.
+        If the method is unknown, or a seed is given for Halton.
     """
 
     METHODS = {"sobol", "halton"}
@@ -130,6 +133,8 @@ class QuasiRandomEmitter:
             name = module_name or "sc_sobol16_source"
             self._emitter = Sobol16Emitter(module_name=name, seed=seed)
         else:
+            if seed != 0:
+                raise ValueError("the Halton source has no seed; leave it at 0 or use Sobol")
             name = module_name or "sc_halton16_source"
             self._emitter = Halton16Emitter(module_name=name)
 

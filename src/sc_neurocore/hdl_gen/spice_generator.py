@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Generates SPICE netlists for Memristive Crossbars
+
+"""Write SPICE netlists of memristive crossbars."""
 
 from typing import Any
 import logging
@@ -14,15 +16,32 @@ logger = logging.getLogger(__name__)
 
 
 class SpiceGenerator:
-    """
-    Generates SPICE netlists for Memristive Crossbars.
-    """
+    """Generate SPICE netlists of memristive crossbars."""
 
     @staticmethod
     def generate_crossbar(weights: np.ndarray[Any, Any], filename: str) -> None:
+        """Write the netlist of one crossbar.
+
+        Every input source is at 0 V, so set the inputs and add an analysis before a simulation.
+
+        Parameters
+        ----------
+        weights : np.ndarray[Any, Any]
+            Matrix of rows and columns with values from 0 to 1, which become conductances from
+            1 uS to 100 uS.
+        filename : str
+            Path of the netlist.
+
+        Raises
+        ------
+        ValueError
+            The weights are no matrix, or one of them is outside 0 to 1 or not a number. Outside
+            that range a conductance would be none of a device, and below it even negative.
         """
-        weights: (Rows, Cols) - Conductance values [0, 1] mapped to [G_off, G_on].
-        """
+        if weights.ndim != 2:
+            raise ValueError(f"weights must be a matrix, got {weights.ndim} dimensions")
+        if not np.all((weights >= 0) & (weights <= 1)):
+            raise ValueError("every weight must lie between 0 and 1")
         rows, cols = weights.shape
         g_on = 100e-6  # 100 uS (10 kOhm)
         g_off = 1e-6  # 1 uS (1 MOhm)
@@ -49,6 +68,6 @@ class SpiceGenerator:
 
         netlist += "\n.END\n"
 
-        with open(filename, "w") as f:
+        with open(filename, "w", encoding="utf-8") as f:
             f.write(netlist)
         logger.info("SPICE Netlist saved to %s", filename)

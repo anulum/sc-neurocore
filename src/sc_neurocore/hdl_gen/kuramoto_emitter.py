@@ -23,7 +23,7 @@ class KuramotoEmitter:
     - noiseless only
     - all-to-all scalar coupling only
     - fixed-point phase state
-    - LUT-based sine approximation
+    - LUT-based sine approximation, which takes the entry nearest to the phase
 
     This is a synthesis exploration scaffold, not a drop-in replacement for
     the production Kuramoto solvers.
@@ -52,8 +52,8 @@ class KuramotoEmitter:
     Raises
     ------
     ValueError
-        If a value lies outside its range, or there is not one finite frequency and phase for each
-        oscillator.
+        If a value lies outside its range, there is not one finite frequency and phase for each
+        oscillator, or a word cannot hold the largest velocity or a phase before it is wrapped.
     """
 
     def __init__(
@@ -145,6 +145,10 @@ class KuramotoEmitter:
         max_phase_advance = self.dt * (max_omega + max_coupling_term)
         if max_phase_advance >= 2.0 * math.pi:
             raise ValueError("single-step phase advance must stay below 2pi")
+        self._require_representable_fixed(max_omega + max_coupling_term, "largest phase velocity")
+        self._require_representable_fixed(
+            2.0 * math.pi + max_phase_advance, "phase before it is wrapped"
+        )
 
     def _signed_literal(self, value: int) -> str:
         """Format a signed fixed-point integer as a Verilog decimal literal."""
@@ -278,20 +282,25 @@ class KuramotoEmitter:
     def _sin_lut_fixed(self, phase_value: int, *, phase_modulus: int) -> int:
         """Evaluate the same fixed-point sine lookup used by emitted RTL."""
         wrapped_phase = self._wrap_phase_fixed(phase_value, phase_modulus)
-        lut_index = (wrapped_phase * self.lut_size) // phase_modulus
+        # The nearest entry: small differences of either sign then pull equally strong
+        nearest = (wrapped_phase * self.lut_size + phase_modulus // 2) // phase_modulus
+        lut_index = nearest % self.lut_size
         return self._fixed_int(math.sin((2.0 * math.pi * lut_index) / self.lut_size))
 
     def _lut_lines(self) -> list[str]:
         """Render the Verilog sine lookup table with width-safe case labels."""
-        index_width = max(1, math.ceil(math.log2(self.lut_size)))
+        index_width = self.lut_size.bit_length() - 1
         lines = [
             "    function automatic signed [DATA_WIDTH-1:0] sin_lut;",
             "        input signed [DATA_WIDTH-1:0] phase_value;",
             "        reg signed [DATA_WIDTH-1:0] wrapped_phase;",
+            f"        reg [DATA_WIDTH+{index_width}-1:0] scaled;",
             f"        reg [{index_width - 1}:0] lut_index;",
             "        begin",
             "            wrapped_phase = wrap_phase(phase_value);",
-            "            lut_index = (wrapped_phase * LUT_SIZE) / PHASE_MODULUS;",
+            "            // phase * LUT_SIZE plus half a turn; a whole turn is entry 0 again",
+            f"            scaled = {{wrapped_phase, {index_width}'d0}} + (PHASE_MODULUS >> 1);",
+            "            lut_index = scaled / PHASE_MODULUS;",
             "            case (lut_index)",
         ]
         for idx in range(self.lut_size):

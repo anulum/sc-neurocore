@@ -206,7 +206,6 @@
 "src/sc_neurocore/hdl/aer_priority_queue_reference.py" = { D102 = 4, D202 = 6 }
 "src/sc_neurocore/hdl/resources.py" = { DOC105 = 2, DOC203 = 1 }
 "src/sc_neurocore/hdl_gen/quasirandom_emitter.py" = { DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/hdl_gen/spice_generator.py" = { D100 = 1, D200 = 2 }
 "src/sc_neurocore/hdl_gen/verilog_generator.py" = { DOC105 = 9, DOC301 = 1, DOC501 = 4, DOC503 = 4 }
 "src/sc_neurocore/network/projection.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/network/spike_recording.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC503 = 1 }

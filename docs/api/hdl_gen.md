@@ -146,12 +146,18 @@ independent voltage source (`Vin_r`) and each column ties to a 1 kΩ
 load resistor (`Rload_c`), giving a column voltage
 
 $$
-V_{\text{out},c} = \sum_{r} V_{\text{in},r} \cdot \frac{R_{\text{load}}}
-                                     {R_{r,c} + R_{\text{load}}},
+V_{\text{out},c} = \frac{\sum_{r} V_{\text{in},r} \, G_{r,c}}
+                        {G_{\text{load}} + \sum_{r} G_{r,c}}.
 $$
 
-which is the analogue MAC (multiply-accumulate) that the crossbar
-implements physically.
+The numerator is the analogue MAC (multiply-accumulate) of the crossbar. The
+denominator holds every device of the column, so the voltage is proportional to
+the MAC only as far as their sum stays small beside $G_{\mathrm{load}} = 1$ mS;
+ten devices at 100 µS halve it. The sources are at 0 V until you set them. A
+weight outside 0 to 1 is refused.
+
+*Corrected 2027-01-01:* the formula given here before treated each device as if
+it were alone on its column.
 
 ---
 
