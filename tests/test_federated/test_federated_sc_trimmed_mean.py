@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestTrimmedMean from former test_federated_sc.py
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.federated.federated_sc import (
     trimmed_mean,
 )
@@ -34,9 +35,15 @@ class TestTrimmedMean:
 
     def test_matches_mean_without_trimming(self) -> None:
         """No trimming gives the plain mean."""
-        vecs = [np.array([1.0, 2.0]), np.array([3.0, 4.0]), np.array([5.0, 6.0])]
+        vecs = [np.array([1.0, 2.0]), np.array([3.0, 4.0]), np.array([11.0, 6.0])]
         result = trimmed_mean(vecs, trim_fraction=0.0)
-        np.testing.assert_array_almost_equal(result, np.array([3.0, 4.0]))
+        np.testing.assert_array_almost_equal(result, np.array([5.0, 4.0]))
+
+    @pytest.mark.parametrize("fraction", [-0.1, 0.5, 1.0, float("nan")])
+    def test_a_fraction_that_leaves_nothing_is_refused(self, fraction: float) -> None:
+        """Half of the values at each end are all of them."""
+        with pytest.raises(ValueError, match="trim_fraction must be at least 0 and below 0.5"):
+            trimmed_mean([np.zeros(1)] * 5, trim_fraction=fraction)
 
     def test_over_trimming_falls_back_to_full_mean(self) -> None:
         """Trimming too many falls back to the full mean."""

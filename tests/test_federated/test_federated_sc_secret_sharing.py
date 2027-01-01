@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestSecretSharing from former test_federated_sc.py
@@ -32,15 +32,21 @@ class TestSecretSharing:
         reconstructed = SecretShare.reconstruct(shares)
         assert np.array_equal(bs, reconstructed)
 
-    def test_individual_shares_random(self) -> None:
-        """Splitting runs; the assertion ends in or True and cannot fail."""
-        ss = SecretShare(num_parties=3)
-        rng = np.random.default_rng(42)
-        bs = lfsr_encode(0.7, 0xACE1, 256)
-        shares = ss.split(bs, rng)
-        for share in shares:
-            p = bitstream_probability(share)
-            assert abs(p - 0.7) > 0.01 or True
+    def test_no_share_tells_how_many_ones_the_stream_has(self) -> None:
+        """Each share is half ones, and all but the last do not depend on the stream at all."""
+        sharing = SecretShare(num_parties=3)
+        streams = [lfsr_encode(p, 0xACE1, 4096) for p in (0.05, 0.95)]
+        rare, frequent = (sharing.split(s, np.random.default_rng(42)) for s in streams)
+        for share in (*rare, *frequent):
+            assert bitstream_probability(share) == pytest.approx(0.5, abs=0.04)
+        for one, other in zip(rare[:-1], frequent[:-1], strict=True):
+            np.testing.assert_array_equal(one, other)
+
+    @pytest.mark.parametrize("parties", [1, 0, -2])
+    def test_one_party_is_refused(self, parties: int) -> None:
+        """The only share would be the stream itself."""
+        with pytest.raises(ValueError, match="num_parties must be at least 2"):
+            SecretShare(num_parties=parties)
 
     def test_verify_reconstruction(self) -> None:
         """The shares verify as reconstructing the stream."""

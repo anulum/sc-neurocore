@@ -4096,7 +4096,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/federated_sc.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "157/322",
+          "verbatim_line_share": "155/322",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4105,7 +4105,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/federated/federated_sc.jl",
           "rule": "header",
-          "verbatim_line_share": "140/485",
+          "verbatim_line_share": "139/485",
           "loaders": [],
           "named_by": [],
           "declared": null

@@ -182,13 +182,28 @@ def clip_gradients(gradients: np.ndarray[Any, Any], max_norm: float) -> np.ndarr
 def sparsify_topk(
     gradients: np.ndarray[Any, Any], k: int
 ) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-    """Top-k gradient sparsification.
+    """Keep the ``k`` entries of a gradient with the largest magnitude.
 
-    Returns (sparse_gradients, mask) where only k largest-magnitude
-    entries are non-zero.  Reduces communication cost proportionally.
+    Parameters
+    ----------
+    gradients : np.ndarray[Any, Any]
+        The gradient, one value for each parameter.
+    k : int
+        Number of entries to keep; more than there are keeps all.
+
+    Returns
+    -------
+    Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+        The gradient with zeros in the other places, and a mask with 1 where an entry was kept.
+
+    Raises
+    ------
+    ValueError
+        If ``k`` is negative.
     """
-    k = min(k, len(gradients))
-    indices = np.argsort(np.abs(gradients))[-k:]
+    if k < 0:
+        raise ValueError(f"k must not be negative, got {k}")
+    indices = np.argsort(np.abs(gradients))[max(len(gradients) - k, 0) :]
     mask = np.zeros(len(gradients), dtype=np.uint8)
     mask[indices] = 1
     sparse = np.zeros_like(gradients)
@@ -289,6 +304,11 @@ class SecretShare:
     """
 
     num_parties: int = 3
+
+    def __post_init__(self) -> None:
+        """Refuse a single party, whose one share would be the secret itself."""
+        if self.num_parties < 2:
+            raise ValueError(f"num_parties must be at least 2, got {self.num_parties}")
 
     def split(
         self, bitstream: np.ndarray[Any, Any], rng: np.random.Generator
@@ -1083,11 +1103,29 @@ def stochastic_quantize(
     levels: int,
     rng: np.random.Generator,
 ) -> np.ndarray[Any, Any]:
-    """Stochastic quantisation to reduce communication bits.
+    """Round each gradient at random to one of its two neighbouring levels, unbiased.
 
-    Quantises each gradient to one of ``levels`` levels with
-    unbiased randomised rounding. E[Q(g)] = g.
+    Parameters
+    ----------
+    gradients : np.ndarray[Any, Any]
+        The gradient, one value for each parameter.
+    levels : int
+        Number of levels from the smallest to the largest gradient, both included.
+    rng : np.random.Generator
+        Source of the rounding.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        The levels chosen, in the unit of the gradient. Their expected value is the gradient.
+
+    Raises
+    ------
+    ValueError
+        If there are fewer than two levels.
     """
+    if levels < 2:
+        raise ValueError(f"levels must be at least 2, the two ends of the range, got {levels}")
     g_min, g_max = gradients.min(), gradients.max()
     span = g_max - g_min
     if span < 1e-12:
@@ -1143,10 +1181,21 @@ def krum_select(
     client_vectors: List[np.ndarray[Any, Any]],
     num_byzantine: int = 1,
 ) -> int:
-    """Multi-Krum selection: find the vector closest to most others.
+    """Krum selection (Blanchard et al. 2017): the vector closest to most others.
 
-    Returns the index of the most "central" client update.
-    Tolerates up to ``num_byzantine`` malicious clients.
+    Parameters
+    ----------
+    client_vectors : List[np.ndarray[Any, Any]]
+        One update for each client.
+    num_byzantine : int, default=1
+        Number ``f`` of clients that may be malicious.
+
+    Returns
+    -------
+    int
+        Place of the update whose ``n - f - 2`` nearest others are closest to it. The published
+        guarantee needs ``n >= 2 f + 3`` clients; with fewer one nearest other decides, and a
+        malicious client can win.
     """
     n = len(client_vectors)
     k = n - num_byzantine - 2
@@ -1170,14 +1219,32 @@ def trimmed_mean(
     client_vectors: List[np.ndarray[Any, Any]],
     trim_fraction: float = 0.1,
 ) -> np.ndarray[Any, Any]:
-    """Coordinate-wise trimmed mean aggregation.
+    """Average each coordinate without its smallest and largest values.
 
-    Removes the top and bottom ``trim_fraction`` of values per
-    coordinate before averaging. Robust to Byzantine clients.
+    Parameters
+    ----------
+    client_vectors : List[np.ndarray[Any, Any]]
+        One update for each client.
+    trim_fraction : float, default=0.1
+        Share of the clients left out at each end, rounded down, but one at least. 0 leaves none
+        out and gives the plain mean.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        The mean of what is left. It withstands as many malicious clients as are left out at one
+        end. Where nothing is left, as with two clients, it is the plain mean and withstands none.
+
+    Raises
+    ------
+    ValueError
+        If the fraction is not in ``[0, 0.5)``.
     """
+    if not 0.0 <= trim_fraction < 0.5:
+        raise ValueError(f"trim_fraction must be at least 0 and below 0.5, got {trim_fraction}")
     stacked = np.stack(client_vectors)
     n = stacked.shape[0]
-    trim_count = max(1, int(n * trim_fraction))
+    trim_count = max(1, int(n * trim_fraction)) if trim_fraction > 0 else 0
 
     sorted_vals = np.sort(stacked, axis=0)
     trimmed = sorted_vals[trim_count : n - trim_count, :]

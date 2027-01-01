@@ -35327,6 +35327,8 @@ Additive secret sharing over GF(2) for a bitstream.
 Splits a bitstream into N shares such that XOR of all shares recovers the original. Fewer than
 all shares reveal nothing, if ``rng`` is unpredictable. ``FederatedRound`` does not use it.
 
+- **__post_init__**()
+  - Refuse a single party, whose one share would be the secret itself.
 - **split**(bitstream, rng)
   - Split bitstream into additive GF(2) shares; ``ValueError`` if it holds no bits.
 - **reconstruct**(shares)
@@ -35474,10 +35476,24 @@ Clips the gradient vector so its L2 norm ≤ max_norm.
 This is required for provable (ε,δ)-DP guarantees.
 
 ### Function `sparsify_topk(gradients, k)`
-Top-k gradient sparsification.
+Keep the ``k`` entries of a gradient with the largest magnitude.
 
-Returns (sparse_gradients, mask) where only k largest-magnitude
-entries are non-zero.  Reduces communication cost proportionally.
+Parameters
+----------
+gradients : np.ndarray&#91;Any, Any&#93;
+    The gradient, one value for each parameter.
+k : int
+    Number of entries to keep; more than there are keeps all.
+
+Returns
+-------
+Tuple&#91;np.ndarray&#91;Any, Any&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    The gradient with zeros in the other places, and a mask with 1 where an entry was kept.
+
+Raises
+------
+ValueError
+    If ``k`` is negative.
 
 ### Function `poisson_subsample(clients, sampling_rate, rng)`
 Draw the clients of a round, each with the probability ``sampling_rate``.
@@ -35503,22 +35519,65 @@ of a :class:`FederatedRound` can, because every drawn client sends it bitstreams
 :func:`amplified_epsilon` for its rounds.
 
 ### Function `stochastic_quantize(gradients, levels, rng)`
-Stochastic quantisation to reduce communication bits.
+Round each gradient at random to one of its two neighbouring levels, unbiased.
 
-Quantises each gradient to one of ``levels`` levels with
-unbiased randomised rounding. E&#91;Q(g)&#93; = g.
+Parameters
+----------
+gradients : np.ndarray&#91;Any, Any&#93;
+    The gradient, one value for each parameter.
+levels : int
+    Number of levels from the smallest to the largest gradient, both included.
+rng : np.random.Generator
+    Source of the rounding.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    The levels chosen, in the unit of the gradient. Their expected value is the gradient.
+
+Raises
+------
+ValueError
+    If there are fewer than two levels.
 
 ### Function `krum_select(client_vectors, num_byzantine)`
-Multi-Krum selection: find the vector closest to most others.
+Krum selection (Blanchard et al. 2017): the vector closest to most others.
 
-Returns the index of the most "central" client update.
-Tolerates up to ``num_byzantine`` malicious clients.
+Parameters
+----------
+client_vectors : List&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One update for each client.
+num_byzantine : int, default=1
+    Number ``f`` of clients that may be malicious.
+
+Returns
+-------
+int
+    Place of the update whose ``n - f - 2`` nearest others are closest to it. The published
+    guarantee needs ``n >= 2 f + 3`` clients; with fewer one nearest other decides, and a
+    malicious client can win.
 
 ### Function `trimmed_mean(client_vectors, trim_fraction)`
-Coordinate-wise trimmed mean aggregation.
+Average each coordinate without its smallest and largest values.
 
-Removes the top and bottom ``trim_fraction`` of values per
-coordinate before averaging. Robust to Byzantine clients.
+Parameters
+----------
+client_vectors : List&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One update for each client.
+trim_fraction : float, default=0.1
+    Share of the clients left out at each end, rounded down, but one at least. 0 leaves none
+    out and gives the plain mean.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    The mean of what is left. It withstands as many malicious clients as are left out at one
+    end. Where nothing is left, as with two clients, it is the plain mean and withstands none.
+
+Raises
+------
+ValueError
+    If the fraction is not in ``&#91;0, 0.5)``.
 
 ### Function `fedprox_gradient(gradients, local_weights, global_weights, mu)`
 Add FedProx proximal term for non-IID robustness.
