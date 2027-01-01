@@ -179,8 +179,10 @@ over the gates. The model has no thermal time constant.
 
 ### 4.6 `CrosstalkAnalyzer`
 
-`analyze(channels)` counts for each channel the neighbours closer than three bandwidths and
-returns `adjacent_xt_db + 10·log10(neighbours)` dB; `adjacent_xt_db` is −25 by default. The
+`analyze(channels)` adds for each channel the power that leaks from the neighbours closer
+than three bandwidths. `crosstalk_db` is relative to the channel's own power: with $n$
+neighbours as strong as the channel it is `adjacent_xt_db + 10·log10(n)` dB, and
+`adjacent_xt_db` is −25 by default. `osnr_db` is the same distance seen from the signal. The
 result holds `per_channel`, `worst_xt_db` and `n_channels`. A channel without such a neighbour
 receives no crosstalk: its `crosstalk_db` and `osnr_db` are `None`, and `worst_xt_db` is `None`
 when no channel has a neighbour. No filter shape enters, and the caller compares the value with

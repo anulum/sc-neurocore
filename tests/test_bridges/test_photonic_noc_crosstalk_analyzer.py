@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestCrosstalkAnalyzer from former test_photonic_noc.py
@@ -51,10 +51,20 @@ class TestCrosstalkAnalyzer:
         rows = result["per_channel"]
         assert [row["n_adjacent"] for row in rows] == [1, 2, 1, 0]
         assert rows[0]["crosstalk_db"] == rows[2]["crosstalk_db"] == -30.0
-        assert rows[0]["osnr_db"] == 32.0
+        assert rows[0]["osnr_db"] == 30.0
         assert rows[1]["crosstalk_db"] == pytest.approx(-30.0 + 10.0 * math.log10(2.0))
         assert rows[3]["crosstalk_db"] is None and rows[3]["osnr_db"] is None
         assert result["worst_xt_db"] == rows[1]["crosstalk_db"]
+
+    def test_a_strong_channel_disturbs_a_weak_one(self) -> None:
+        """Ten decibels more power at the neighbour leave ten decibels less above it."""
+        channels = [
+            WDMChannel(channel_id=0, wavelength_nm=1550.0, power_dbm=-5.0),
+            WDMChannel(channel_id=1, wavelength_nm=1550.8, power_dbm=5.0),
+        ]
+        weak, strong = CrosstalkAnalyzer().analyze(channels)["per_channel"]
+        assert (weak["crosstalk_db"], weak["osnr_db"]) == pytest.approx((-15.0, 15.0))
+        assert (strong["crosstalk_db"], strong["osnr_db"]) == pytest.approx((-35.0, 35.0))
 
     @pytest.mark.parametrize("lines", [(), (1550.0,), (1550.0, 1600.0)])
     def test_without_neighbours_there_is_no_worst_crosstalk(self, lines: tuple[float, ...]) -> None:

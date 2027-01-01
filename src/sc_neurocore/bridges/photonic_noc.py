@@ -744,8 +744,9 @@ class CrosstalkAnalyzer:
     def analyze(self, channels: list[WDMChannel]) -> Dict[str, Any]:
         """Analyze crosstalk between WDM channels.
 
-        A neighbour is a channel closer than three bandwidths. Each adds the crosstalk of one
-        neighbouring channel, so ``n`` of them give 10 log10(n) dB more than one.
+        A neighbour is a channel closer than three bandwidths. Each leaks its own power,
+        lowered by the crosstalk of one neighbouring channel, so ``n`` neighbours as strong
+        as the channel give 10 log10(n) dB more than one.
 
         Parameters
         ----------
@@ -755,7 +756,8 @@ class CrosstalkAnalyzer:
         Returns
         -------
         Dict[str, Any]
-            ``per_channel`` (neighbours, crosstalk and power above it of each channel),
+            ``per_channel`` (neighbours, crosstalk relative to the channel's own power and
+            ``osnr_db``, the power of the channel above that crosstalk),
             ``worst_xt_db`` and ``n_channels``. A channel without a neighbour receives no
             crosstalk: its ``crosstalk_db`` and ``osnr_db`` are None, and ``worst_xt_db`` is
             None when no channel has a neighbour.
@@ -764,21 +766,21 @@ class CrosstalkAnalyzer:
         worst_xt: float | None = None
 
         for i, ch in enumerate(channels):
-            n_adj = sum(
-                1
+            neighbours = [
+                10.0 ** ((other.power_dbm - ch.power_dbm) / 10.0)
                 for j, other in enumerate(channels)
                 if i != j and abs(ch.wavelength_nm - other.wavelength_nm) < ch.bandwidth_nm * 3
-            )
-            xt = self._adjacent_xt_db + 10.0 * math.log10(n_adj) if n_adj else None
+            ]
+            xt = self._adjacent_xt_db + 10.0 * math.log10(sum(neighbours)) if neighbours else None
 
             per_channel.append(
                 {
                     "channel_id": ch.channel_id,
                     "signal": ch.signal_name,
                     "wavelength_nm": ch.wavelength_nm,
-                    "n_adjacent": n_adj,
+                    "n_adjacent": len(neighbours),
                     "crosstalk_db": xt,
-                    "osnr_db": None if xt is None else ch.power_dbm - xt,
+                    "osnr_db": None if xt is None else -xt,
                 }
             )
 

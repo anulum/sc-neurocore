@@ -2028,7 +2028,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 23,
+        "operators": 25,
         "basis": "b"
       },
       "stubs": [
@@ -2036,7 +2036,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/photonic_noc.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "209/263",
+          "verbatim_line_share": "206/263",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2045,7 +2045,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/bridges/photonic_noc.jl",
           "rule": "header",
-          "verbatim_line_share": "174/309",
+          "verbatim_line_share": "171/309",
           "loaders": [],
           "named_by": [],
           "declared": null
