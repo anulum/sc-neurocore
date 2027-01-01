@@ -41386,9 +41386,18 @@ They are in the order of their values. Of several equal candidates only the firs
 ### Class `BitstreamCandidate`
 SC bitstream candidate that injects variance for one stream length.
 
+Parameters
+----------
+length : int
+    Bits of the stream.
+lut_cost : float
+    Estimated look-up tables.
+power_cost : float
+    Estimated power in milliwatts.
+
 - **__init__**(length, lut_cost, power_cost)
 - **forward**(x)
-  - Return the candidate output with training-time SC variance noise.
+  - Return what a stream of this length carries of the input.
 
 ### Class `SCMixedOp`
 Continuous relaxation over discrete SC bitstream configurations.

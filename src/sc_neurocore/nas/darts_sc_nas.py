@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware-Aware SC-NAS Engine
@@ -19,7 +19,17 @@ import torch.nn.functional as F
 
 
 class BitstreamCandidate(nn.Module):
-    """SC bitstream candidate that injects variance for one stream length."""
+    """SC bitstream candidate that injects variance for one stream length.
+
+    Parameters
+    ----------
+    length : int
+        Bits of the stream.
+    lut_cost : float
+        Estimated look-up tables.
+    power_cost : float
+        Estimated power in milliwatts.
+    """
 
     def __init__(self, length: int, lut_cost: float, power_cost: float):
         super().__init__()
@@ -28,17 +38,30 @@ class BitstreamCandidate(nn.Module):
         self.power_cost = power_cost
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Return the candidate output with training-time SC variance noise."""
+        """Return what a stream of this length carries of the input.
+
+        A stream carries a probability, so values outside 0 to 1 are clipped in training
+        and in evaluation alike.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Values to encode.
+
+        Returns
+        -------
+        torch.Tensor
+            The clipped values, in training with the noise of a stream of this length.
+        """
         # Simulate the SC variance introduced by limited bitstream length
         # SC variance for independent streams is roughly p*(1-p)/N
         # During training, we inject this as Gaussian noise scaled by the expected variance
+        p = torch.clamp(x, 0.0, 1.0)
         if self.training:
-            # We assume x is normalised in [0, 1] probability space
-            p = torch.clamp(x, 0.0, 1.0)
             variance = (p * (1.0 - p)) / float(self.length)
             noise = torch.randn_like(x) * torch.sqrt(variance)
-            return torch.clamp(x + noise, 0.0, 1.0)
-        return x
+            return torch.clamp(p + noise, 0.0, 1.0)
+        return p
 
 
 class SCMixedOp(nn.Module):
@@ -66,11 +89,28 @@ class SCMixedOp(nn.Module):
             self.ops.append(BitstreamCandidate(length, lut_cost, power_cost))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Return the mixed convolution output under DARTS bitstream weights."""
+        """Return the mixed convolution output under DARTS bitstream weights.
+
+        Training draws the weights of the candidates with Gumbel noise; evaluation uses
+        their expected weights, so that it repeats itself and draws no random numbers.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Input of the convolution.
+
+        Returns
+        -------
+        torch.Tensor
+            Weighted sum of what the candidates carry.
+        """
         # Compute the baseline conv operation (assumes inputs are probabilities)
         conv_out = self.conv(x)
         # Apply Gumbel-Softmax for differentiable, discrete selection during forward
-        weights = F.gumbel_softmax(self.alphas, tau=1.0, hard=False)
+        if self.training:
+            weights = F.gumbel_softmax(self.alphas, tau=1.0, hard=False)
+        else:
+            weights = F.softmax(self.alphas, dim=0)
 
         mixed = torch.zeros_like(conv_out)
         for weight, op in zip(weights, self.ops):

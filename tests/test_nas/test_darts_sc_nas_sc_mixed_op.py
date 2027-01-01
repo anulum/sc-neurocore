@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestSCMixedOp from former test_darts_sc_nas.py
@@ -62,3 +62,14 @@ class TestSCMixedOp(unittest.TestCase):
         x = torch.rand(1, 16, 16, 16)
         out = op(x)
         self.assertEqual(out.shape, (1, 32, 8, 8))
+
+    def test_evaluation_repeats_itself_and_draws_nothing(self) -> None:
+        """Only training draws random weights for the candidates."""
+        op = SCMixedOp(1, 4, 3, 1, 1)
+        x = torch.rand(2, 1, 8, 8)
+        op.eval()
+        before = torch.get_rng_state()
+        self.assertTrue(torch.equal(op(x), op(x)))
+        self.assertTrue(torch.equal(torch.get_rng_state(), before))
+        op.train()
+        self.assertFalse(torch.equal(op(x), op(x)))

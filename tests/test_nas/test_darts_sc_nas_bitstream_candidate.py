@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestBitstreamCandidate from former test_darts_sc_nas.py
@@ -72,3 +72,12 @@ class TestBitstreamCandidate(unittest.TestCase):
         self.assertEqual(op.length, 256)
         self.assertAlmostEqual(op.lut_cost, 42.0)
         self.assertAlmostEqual(op.power_cost, 3.14)
+
+    def test_training_and_evaluation_carry_the_same_range(self) -> None:
+        """A stream cannot carry values outside 0 to 1, in either mode."""
+        op = BitstreamCandidate(4096, 100.0, 1.0)
+        x = torch.tensor([-3.0, 0.5, 4.0])
+        op.eval()
+        self.assertEqual(op(x).tolist(), [0.0, 0.5, 1.0])
+        op.train()
+        self.assertEqual(op(x)[[0, 2]].tolist(), [0.0, 1.0])
