@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Miri and Kani on the core engine -->
@@ -25,6 +25,10 @@ Its first run found one such use in a test. The aliasing test took `buf.as_ptr()
 library read through it. The library's contract allows the output to alias an input; the test
 now derives both pointers from one mutable borrow. `tests/test_tools/test_rust_miri_and_kani.py`
 refuses that pattern in every tracked Rust file.
+
+One test is left out under Miri: `a_stream_longer_than_the_memory_is_answered_and_leaves_the_register`
+asks for more memory than any machine has. Miri ends the program at such a request and never tells the
+program that the memory was refused. The ordinary test run of the crate covers this answer.
 
 Locally:
 

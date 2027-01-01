@@ -784,7 +784,9 @@ mod tests {
         }
     }
 
+    // Miri ends the program when memory is refused, so the library cannot answer there.
     #[test]
+    #[cfg_attr(miri, ignore = "Miri cannot report refused memory to the program")]
     fn a_stream_longer_than_the_memory_is_answered_and_leaves_the_register() {
         let (mut stream, mut count) = (std::ptr::dangling_mut::<u64>(), 9usize);
         // SAFETY: the handle is live until it is destroyed, and both output slots are live.
