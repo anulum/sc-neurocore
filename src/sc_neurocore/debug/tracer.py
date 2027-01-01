@@ -15,10 +15,14 @@ chains through synaptic connections, compare two runs.
 
 from __future__ import annotations
 
+import itertools
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
+
+from sc_neurocore.network import Network, Population
 
 
 @dataclass
@@ -87,15 +91,41 @@ class ExecutionTrace:
         raise ValueError(f"Population '{pop_label}' not found")
 
 
-class SpikeTracer:
-    """Records execution trace during SNN simulation.
+class _StepRecorder:
+    """Keeps what a running network shows of each step."""
 
-    Wraps a Network and intercepts step_all to record spikes,
-    voltages, and currents at every timestep.
+    def __init__(self, n_steps: int, ranges: list[tuple[int, int]]) -> None:
+        n_neurons = ranges[-1][1] if ranges else 0
+        self._ranges = ranges
+        self.spikes = np.zeros((n_steps, n_neurons), dtype=np.int8)
+        self.voltages = np.zeros((n_steps, n_neurons), dtype=np.float64)
+        self.currents = np.zeros((n_steps, n_neurons), dtype=np.float64)
+        self._step = 0
+
+    def observe_currents(self, currents: Mapping[Population, np.ndarray[Any, Any]]) -> None:
+        """Keep the input of one step."""
+        for (start, end), values in zip(self._ranges, currents.values(), strict=True):
+            self.currents[self._step, start:end] = values
+
+    def observe_step(self, spikes: Mapping[Population, np.ndarray[Any, Any]]) -> None:
+        """Keep the spikes of one step and the voltages after it."""
+        for (start, end), (pop, values) in zip(self._ranges, spikes.items(), strict=True):
+            self.spikes[self._step, start:end] = values
+            self.voltages[self._step, start:end] = pop.voltages
+        self._step += 1
+
+
+class SpikeTracer:
+    """Records what every neuron does in a run of a network.
+
+    The network makes the run itself, with its Python backend, and the tracer
+    follows it as an observer. A traced run is therefore the run that
+    :meth:`~sc_neurocore.network.Network.run` makes: it continues earlier runs,
+    fills the monitors, and lets plasticity and other observers work.
 
     Parameters
     ----------
-    network : Any
+    network : Network
         The network whose steps are recorded.
 
     Examples
@@ -114,61 +144,49 @@ class SpikeTracer:
     True
     """
 
-    def __init__(self, network: Any) -> None:
+    def __init__(self, network: Network) -> None:
         self.network = network
 
-    def run(self, duration: float, dt: float = 0.001, seed: int = 42) -> ExecutionTrace:
-        """Run the network and record full execution trace."""
+    def run(
+        self, duration: float, dt: float = 0.001, seed: int = 42, spike_gating: bool = False
+    ) -> ExecutionTrace:
+        """Run the network and record every step.
+
+        Parameters
+        ----------
+        duration : float
+            Length of the run in seconds.
+        dt : float, default=0.001
+            Length of a step in seconds, the same as in earlier runs of the network.
+        seed : int, default=42
+            Seed of NumPy's process-wide generator, for models that draw from it. The
+            network's own generator has the seed of the network.
+        spike_gating : bool, default=False
+            Skip neurons that a step would not change, as in ``Network.run``.
+
+        Returns
+        -------
+        ExecutionTrace
+            Spikes, voltages after the step and input currents, one row for each step
+            of this run.
+        """
         np.random.seed(seed)
-        n_steps = int(round(duration / dt))
-
-        # Map populations to global neuron indices
-        pop_labels = []
-        pop_ranges = []
-        total_neurons = 0
-        for pop in self.network.populations:
-            start = total_neurons
-            total_neurons += pop.n
-            pop_ranges.append((start, start + pop.n))
-            pop_labels.append(pop.label)
-
-        # Allocate trace arrays
-        all_spikes = np.zeros((n_steps, total_neurons), dtype=np.int8)
-        all_voltages = np.zeros((n_steps, total_neurons), dtype=np.float64)
-        all_currents = np.zeros((n_steps, total_neurons), dtype=np.float64)
-
-        # Run simulation step by step
-        pop_to_currents = {id(p): np.zeros(p.n, dtype=np.float64) for p in self.network.populations}
-        last_spikes = {id(p): np.zeros(p.n, dtype=np.int8) for p in self.network.populations}
-
-        for t in range(n_steps):
-            for pid in pop_to_currents:
-                pop_to_currents[pid][:] = 0.0
-
-            self.network._apply_stimuli(pop_to_currents, t, dt)
-            self.network._apply_projections(pop_to_currents, last_spikes)
-
-            for pop, (start, end) in zip(self.network.populations, pop_ranges):
-                pid = id(pop)
-                currents = pop_to_currents[pid]
-                spikes = pop.step_all(currents)
-                last_spikes[pid] = spikes
-
-                all_spikes[t, start:end] = spikes
-                all_voltages[t, start:end] = pop.voltages
-                all_currents[t, start:end] = currents
-
-                # Record to monitors
-                self.network._record(pop, spikes, t, dt)
-
-            self.network._update_plasticity(last_spikes)
-
+        populations = self.network.populations
+        ends = list(itertools.accumulate(pop.n for pop in populations))
+        ranges = list(zip([0, *ends], ends, strict=False))
+        recorder = _StepRecorder(int(round(duration / dt)), ranges)
+        others = self.network.observers
+        self.network.observers = [*others, recorder]
+        try:
+            self.network.run(duration, dt=dt, backend="python", spike_gating=spike_gating)
+        finally:
+            self.network.observers = others
         return ExecutionTrace(
-            n_neurons=total_neurons,
-            n_steps=n_steps,
-            spikes=all_spikes,
-            voltages=all_voltages,
-            currents=all_currents,
-            population_labels=pop_labels,
-            population_ranges=pop_ranges,
+            n_neurons=recorder.spikes.shape[1],
+            n_steps=recorder.spikes.shape[0],
+            spikes=recorder.spikes,
+            voltages=recorder.voltages,
+            currents=recorder.currents,
+            population_labels=[pop.label for pop in populations],
+            population_ranges=ranges,
         )

@@ -303,9 +303,11 @@ without Go, and reported a server ready when the port belonged to another one.
  └──────────────────────────────────────────────────────────────┘
 ```
 
-- **Upstream inputs.** `SpikeTracer` wraps a
-  :class:`sc_neurocore.edge.sc_network.SCNetwork` (see `edge.md`) and
-  intercepts its `step_all`. `sc_scope` reads packed-u32 bitstreams
+- **Upstream inputs.** `SpikeTracer` follows a
+  :class:`sc_neurocore.network.Network` (see `network.md`) as an observer.
+  The network makes the run itself with its Python backend, so a traced run
+  is the run that `Network.run` makes: it continues earlier runs, fills the
+  monitors, and lets plasticity and other observers work. `sc_scope` reads packed-u32 bitstreams
   from a transport backend (simulated here; an FPGA link needs a
   deployment-specific backend).
 - **Downstream consumers.** `LiveAnalyzer` emits per-layer stats
@@ -470,7 +472,7 @@ binary:
 | Symbol                       | Purpose                                                              |
 | ---------------------------- | -------------------------------------------------------------------- |
 | :class:`ExecutionTrace`      | $(T\times N)$ spikes/voltages/currents + population metadata         |
-| :class:`SpikeTracer`         | wraps a network and records a trace over `(duration, dt)`            |
+| :class:`SpikeTracer`         | follows a network and records a trace over `(duration, dt)`          |
 | :class:`DivergencePoint`     | $(t, n, s^A, s^B, V^A, V^B, |V^A - V^B|)$                            |
 | :class:`CausalEvent`         | $(t, n, I, V, \text{spiked})$                                        |
 | :func:`find_divergence`      | first $(t^{\star}, n^{\star})$ where $S^A \neq S^B$                  |

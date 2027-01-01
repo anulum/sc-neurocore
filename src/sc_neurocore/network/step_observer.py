@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — What a network calls after each of its steps
@@ -32,4 +32,19 @@ class StepObserver(Protocol):
         ----------
         spikes : Mapping[Population, np.ndarray[Any, Any]]
             For every population of the network one 0 or 1 per neuron.
+        """
+
+
+@runtime_checkable
+class CurrentObserver(StepObserver, Protocol):
+    """A step observer that also sees what drives the neurons in a step."""
+
+    def observe_currents(self, currents: Mapping[Population, np.ndarray[Any, Any]]) -> None:
+        """Take the input of one step, before the neurons take it.
+
+        Parameters
+        ----------
+        currents : Mapping[Population, np.ndarray[Any, Any]]
+            For every population one value per neuron. The network uses the
+            arrays again in the next step, so an observer keeps copies.
         """

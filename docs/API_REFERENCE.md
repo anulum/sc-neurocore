@@ -29914,14 +29914,16 @@ population_ranges : list&#91;tuple&#91;int, int&#93;&#93;, default=field(default
   - Spike matrix for one population.
 
 ### Class `SpikeTracer`
-Records execution trace during SNN simulation.
+Records what every neuron does in a run of a network.
 
-Wraps a Network and intercepts step_all to record spikes,
-voltages, and currents at every timestep.
+The network makes the run itself, with its Python backend, and the tracer
+follows it as an observer. A traced run is therefore the run that
+:meth:`~sc_neurocore.network.Network.run` makes: it continues earlier runs,
+fills the monitors, and lets plasticity and other observers work.
 
 Parameters
 ----------
-network : Any
+network : Network
     The network whose steps are recorded.
 
 Examples
@@ -29940,8 +29942,8 @@ Two runs of identically seeded networks record the same spikes:
 True
 
 - **__init__**(network)
-- **run**(duration, dt, seed)
-  - Run the network and record full execution trace.
+- **run**(duration, dt, seed, spike_gating)
+  - Run the network and record every step.
 
 ---
 
@@ -43028,6 +43030,12 @@ An object a network calls once per step, such as a learning rule.
 
 - **observe_step**(spikes)
   - Take the spikes of one step.
+
+### Class `CurrentObserver`
+A step observer that also sees what drives the neurons in a step.
+
+- **observe_currents**(currents)
+  - Take the input of one step, before the neurons take it.
 
 ---
 

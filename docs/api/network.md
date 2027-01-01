@@ -110,7 +110,10 @@ positionally. Each is registered into the corresponding internal list by
 An object with the method `observe_step(spikes)` is registered as an observer
 (`network.step_observer.StepObserver`). The Python loop calls it after every
 step with the spikes of each population; the learning rules
-`RewardModulatedLearner` and `HomeostaticPlasticity` work this way.
+`RewardModulatedLearner` and `HomeostaticPlasticity` work this way. An observer
+that also has the method `observe_currents(currents)`
+(`network.step_observer.CurrentObserver`) gets the input of every population
+before the neurons take it; `debug.SpikeTracer` records runs this way.
 
 `fim_lambda` weakens the connections of neurons that are more active than their
 population. In each timestep the strength of a connection, the size of its

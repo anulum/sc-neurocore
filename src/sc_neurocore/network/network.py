@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Network: main simulation orchestrator
@@ -20,7 +20,7 @@ from .population import Population
 from .rust_dispatch import network_divergences, projection_divergences
 from .projection import Projection
 from .monitor import SpikeMonitor, StateMonitor, RateMonitor
-from .step_observer import StepObserver
+from .step_observer import CurrentObserver, StepObserver
 from .stimulus import TimedArray, PoissonInput, StepCurrent
 
 _RUST_ENGINE: Any = None
@@ -537,6 +537,7 @@ class Network:
 
             self._apply_stimuli(pop_to_currents, t, dt)
             self._apply_projections(pop_to_currents, last_spikes)
+            self._show_currents(pop_to_currents)
 
             for pop in self.populations:
                 pid = id(pop)
@@ -579,6 +580,14 @@ class Network:
         for proj in self.projections:
             src_spikes = last_spikes.get(id(proj.source), np.zeros(proj.source.n, dtype=np.int8))
             pop_to_currents[id(proj.target)] += proj.propagate(src_spikes)
+
+    def _show_currents(self, pop_to_currents: dict[int, np.ndarray[Any, Any]]) -> None:
+        """Hand the input of a step to the observers that want it."""
+        for observer in self.observers:
+            if isinstance(observer, CurrentObserver):
+                observer.observe_currents(
+                    {pop: pop_to_currents[id(pop)] for pop in self.populations}
+                )
 
     def _record(self, pop: Population, spikes: np.ndarray[Any, Any], t: int, dt: float) -> None:
         """Feed spikes/states to all monitors attached to this population."""
