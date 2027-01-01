@@ -12732,10 +12732,11 @@ max_channels : int, default=96
   - Assign a WDM channel to each signal.
 
 ### Class `PowerBudgetAnalyzer`
-Optical power budget of every path.
+Optical power budget of every signal.
 
-Computes end-to-end power budget for each path in the photonic
-circuit, flagging paths that exceed the detector sensitivity.
+Follows each signal from its source through the splitters that divide the light
+among the targets of the source, the waveguide and the gate at its target, and
+flags the signals that arrive below the detector sensitivity.
 
 - **analyze**(design, laser_power_dbm, detector_sensitivity_dbm)
   - Run power budget analysis.

@@ -74,9 +74,8 @@ telecom band):
 | `_LASER_POWER_DBM` | `0.0 dBm` | on-chip source |
 
 They are not a specific process design kit: a real tape-out needs the
-foundry's values. The compiler uses the waveguide, crossing and MZI losses and
-the two power levels; `_C_VACUUM`, `_SI_REFRACTIVE_INDEX` and
-`_SPLITTER_LOSS_DB` enter no result.
+foundry's values. The compiler uses the losses and the two power levels;
+`_C_VACUUM` and `_SI_REFRACTIVE_INDEX` enter no result.
 
 ---
 
@@ -104,8 +103,8 @@ The compile pipeline:
 
 1. Route waveguides via `WaveguideRouter.route(adjacency)`.
 2. Compile MZI gates via `MZICompiler` — one auto-generated MZI
-   per output node based on adjacency density (`MUL` if ≥2 inputs
-   else `NOT`), or an explicit list via `gate_specs`.
+   (`MUL`) for every node that a weight reaches from another node, or an
+   explicit list via `gate_specs`.
 3. Assign WDM channels via `WDMAssigner.assign(labels)`.
 4. Estimate area as `(grid * pitch_um) ** 2` where
    `grid = ceil(sqrt(N))`.
@@ -160,10 +159,13 @@ about 44 channels, so choose the cap for your band. `max_channels=0` removes it.
 ### 4.4 `PowerBudgetAnalyzer`
 
 `analyze(design, laser_power_dbm=0.0, detector_sensitivity_dbm=-20.0)` adds, for each
-waveguide, its own loss and the insertion loss of every gate that reads its source or
-drives its target. The result holds:
+signal, the loss of dividing the light at its source, of its waveguide and of the gate
+that reads it at its target. Weights in both directions between two nodes are two signals
+on one waveguide. A node with $k$ targets divides its light in $\lceil \log_2 k \rceil$
+stages of Y-junctions, and each stage costs 3.01 dB for the division and 0.3 dB for the
+junction. The result holds:
 
-- `paths` — for each waveguide the losses, `received_power_dbm`, `margin_db` and `passed`
+- `paths` — for each signal the losses, `received_power_dbm`, `margin_db` and `passed`
 - `worst_margin_db`, `n_failed`, `n_paths` and the two power levels
 
 It computes no optical signal-to-noise ratio.
@@ -196,7 +198,7 @@ Point measurements with one random undirected graph each at p = 0.1 (Intel i5-11
 | 50 | 1.9 ms | 1.0 ms | 124 | 50 | 4.00 |
 | 96 | 5.7 ms | 7.4 ms | 449 | 96 | 6.25 |
 
-`compile` visits every pair of nodes; `analyze` visits every gate for every waveguide.
+`compile` visits every pair of nodes; `analyze` visits every gate and every waveguide once.
 
 ---
 

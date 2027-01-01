@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Photonic Network-on-Chip Bridge
@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict
@@ -462,11 +463,33 @@ class WDMAssigner:
 
 
 class PowerBudgetAnalyzer:
-    """Optical power budget of every path.
+    """Optical power budget of every signal.
 
-    Computes end-to-end power budget for each path in the photonic
-    circuit, flagging paths that exceed the detector sensitivity.
+    Follows each signal from its source through the splitters that divide the light
+    among the targets of the source, the waveguide and the gate at its target, and
+    flags the signals that arrive below the detector sensitivity.
     """
+
+    @staticmethod
+    def _signals(
+        design: PhotonicCircuitDesign,
+    ) -> list[tuple[int, int, WaveguideSegment, float]]:
+        """Return source, target, waveguide and gate loss of every signal.
+
+        A waveguide carries a signal in each direction in which a gate reads one end
+        and drives the other, and from its source to its target when no gate does.
+        """
+        gate_loss: Dict[tuple[int, int], float] = {}
+        for gate in design.mzi_gates:
+            for port in set(gate.input_ports):
+                ends = (port, gate.output_port)
+                gate_loss[ends] = gate_loss.get(ends, 0.0) + gate.insertion_loss_db
+        signals: list[tuple[int, int, WaveguideSegment, float]] = []
+        for wg in design.waveguides:
+            forth, back = (wg.source, wg.target), (wg.target, wg.source)
+            carried = [ends for ends in (forth, back) if ends in gate_loss] or [forth]
+            signals.extend((*ends, wg, gate_loss.get(ends, 0.0)) for ends in carried)
+        return signals
 
     def analyze(
         self,
@@ -481,55 +504,48 @@ class PowerBudgetAnalyzer:
         design : PhotonicCircuitDesign
             Waveguides and gates of the circuit.
         laser_power_dbm : float, default=_LASER_POWER_DBM
-            Power at the start of every path.
+            Power that every node sends.
         detector_sensitivity_dbm : float, default=_DETECTOR_SENSITIVITY_DBM
             Least power that a detector needs.
 
         Returns
         -------
         Dict[str, Any]
-            ``paths`` (losses, received power, margin and verdict of each waveguide),
+            ``paths`` (losses, received power, margin and verdict of each signal),
             ``worst_margin_db``, ``n_failed``, ``n_paths`` and the two power levels.
-        """
-        paths: list[Dict[str, Any]] = []
-        worst_margin = float("inf")
-        n_failed = 0
 
-        for wg in design.waveguides:
-            # Accumulate losses along path
-            mzi_loss = sum(
-                m.insertion_loss_db
-                for m in design.mzi_gates
-                if wg.source in m.input_ports or wg.target == m.output_port
-            )
-            total_loss = wg.loss_db + mzi_loss
+        Notes
+        -----
+        A node with ``k`` targets divides its light in a tree of ``ceil(log2(k))``
+        stages of Y-junctions. Each stage halves the power and has a loss of its own.
+        """
+        signals = self._signals(design)
+        targets = Counter(source for source, _, _, _ in signals)
+        per_stage = 10.0 * math.log10(2.0) + _SPLITTER_LOSS_DB
+        paths: list[Dict[str, Any]] = []
+        for source, target, wg, mzi_loss in signals:
+            splitter_loss = math.ceil(math.log2(targets[source])) * per_stage
+            total_loss = splitter_loss + wg.loss_db + mzi_loss
             received_power = laser_power_dbm - total_loss
             margin = received_power - detector_sensitivity_dbm
-            failed = margin < 0
-
-            if margin < worst_margin:
-                worst_margin = margin
-
-            if failed:
-                n_failed += 1
-
             paths.append(
                 {
-                    "source": wg.source,
-                    "target": wg.target,
+                    "source": source,
+                    "target": target,
+                    "splitter_loss_db": splitter_loss,
                     "waveguide_loss_db": wg.loss_db,
                     "mzi_loss_db": mzi_loss,
                     "total_loss_db": total_loss,
                     "received_power_dbm": received_power,
                     "margin_db": margin,
-                    "passed": not failed,
+                    "passed": margin >= 0,
                 }
             )
 
         return {
             "paths": paths,
-            "worst_margin_db": worst_margin if paths else 0.0,
-            "n_failed": n_failed,
+            "worst_margin_db": min((path["margin_db"] for path in paths), default=0.0),
+            "n_failed": sum(not path["passed"] for path in paths),
             "n_paths": len(paths),
             "laser_power_dbm": laser_power_dbm,
             "detector_sensitivity_dbm": detector_sensitivity_dbm,
@@ -606,8 +622,7 @@ class SCToPhotonic:
             for j in range(n):
                 inputs = [i for i in range(n) if abs(adjacency[i, j]) > 1e-12 and i != j]
                 if inputs:
-                    op = "MUL" if len(inputs) >= 2 else "NOT"
-                    mzi_gates.append(self._mzi.compile_gate(op, inputs, j, f"mzi_{labels[j]}"))
+                    mzi_gates.append(self._mzi.compile_gate("MUL", inputs, j, f"mzi_{labels[j]}"))
 
         # Assign WDM channels
         wdm_channels = self._wdm.assign(labels)
