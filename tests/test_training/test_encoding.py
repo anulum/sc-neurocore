@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike encoder tests
@@ -112,6 +112,35 @@ def test_large_integers_and_booleans_are_compared_exactly() -> None:
 
     assert delta_encode(large, threshold=0.5).tolist() == [0, 1, 0]
     assert delta_encode(torch.tensor([False, True, True, False])).tolist() == [0, 1, 0, 1]
+
+
+@pytest.mark.parametrize(
+    "threshold", [0.1, 1.0, 2.0**24, 2.0**63, math.nextafter(2.0**64, 0.0), 2.0**64]
+)
+def test_integer_transitions_use_the_exact_distance(threshold: float) -> None:
+    """Compare both directions at the sign boundary and the full width with Python integers."""
+    types = [torch.int32, torch.int64]
+    if hasattr(torch, "uint64"):
+        types.append(torch.uint64)
+    for dtype in types:
+        limits = torch.iinfo(dtype)
+        levels = [limits.min, 0, 2**24, 2**24 + 1, limits.max - 1, limits.max]
+        pairs = [(a, b) for a in levels for b in levels]
+        samples = torch.tensor(pairs, dtype=dtype).T
+        spikes = delta_encode(samples, threshold)
+        assert spikes.shape == samples.shape
+        assert spikes.dtype == torch.float32
+        assert spikes[0].tolist() == [0.0] * len(pairs)
+        assert spikes[1].tolist() == [float(abs(a - b) > threshold) for a, b in pairs]
+
+
+def test_integer_events_keep_empty_and_single_step_batches() -> None:
+    """A missing predecessor cannot produce a spike."""
+    for count in (0, 1):
+        signal = torch.ones((count, 3, 2), dtype=torch.int64)
+        spikes = delta_encode(signal)
+        assert spikes.shape == signal.shape
+        assert not spikes.any()
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])

@@ -1,4 +1,12 @@
-<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — Training and spike encoding
+-->
 
 # Training API Reference
 
@@ -677,8 +685,10 @@ spikes = latency_encode(x, n_timesteps=25, tau=5.0)
 ### delta_encode
 
 Spike on temporal change. For event-based or streaming data where
-change matters more than absolute value. Unsigned integer data such as
-camera frames is compared without wrap-around; the first step never spikes.
+change matters more than absolute value. Integer and Boolean samples
+produce a spike only when their absolute difference exceeds the threshold.
+A transition between the extremes of a 64-bit word retains its full
+distance in either direction. The first step never spikes.
 
 ```python
 from sc_neurocore.training import delta_encode

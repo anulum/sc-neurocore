@@ -85,13 +85,37 @@ def _finite_values(x: torch.Tensor, n_timesteps: int) -> torch.Tensor:
     return x.to(torch.promote_types(x.dtype, torch.float32))
 
 
+def _integer_spikes(x: torch.Tensor, threshold: float) -> torch.Tensor:
+    """Compare the higher sample with a saturated sum to keep the full integer distance."""
+    highest = torch.iinfo(torch.int64).max
+    limit = math.floor(threshold)
+    if limit >= 2 * highest + 1:
+        return torch.zeros_like(x, dtype=torch.float32)
+
+    signal = x.long()
+    if x.dtype == getattr(torch, "uint64", None):
+        # Flipping the sign bit maps unsigned order onto signed order without changing gaps.
+        signal = signal.bitwise_xor(torch.iinfo(torch.int64).min)
+    lower = torch.minimum(signal[:-1], signal[1:])
+    upper = torch.maximum(signal[:-1], signal[1:])
+    # A distance may need 64 magnitude bits. Add its threshold in at most two signed parts.
+    if limit > highest:
+        lower = lower.clamp_max(0) + highest
+        limit -= highest
+    cutoff = lower.clamp_max(highest - limit) + limit
+    first = torch.zeros_like(signal[:1], dtype=torch.float32)
+    return torch.cat((first, (upper > cutoff).float()))
+
+
 def delta_encode(x: torch.Tensor, threshold: float = 0.1) -> torch.Tensor:
     """Spike where a signal changes by more than a threshold from one step to the next.
 
     Parameters
     ----------
     x : torch.Tensor
-        Finite signal, shape ``(T, *batch)``. Integers and booleans are compared exactly.
+        Finite signal, shape ``(T, *batch)``. Integer and Boolean samples
+        are compared exactly even when their distance exceeds the
+        largest signed 64-bit value.
     threshold : float, default=0.1
         Change that must be exceeded, in either direction; finite and not negative.
 
@@ -109,5 +133,6 @@ def delta_encode(x: torch.Tensor, threshold: float = 0.1) -> torch.Tensor:
         raise ValueError(f"threshold must be finite and not negative, got {threshold}")
     if not torch.isfinite(x).all():
         raise ValueError("x must hold finite values only")
-    signal = x if x.is_floating_point() else x.long()
-    return (torch.diff(signal, dim=0, prepend=signal[:1]).abs() > threshold).float()
+    if not x.is_floating_point():
+        return _integer_spikes(x, threshold)
+    return (torch.diff(x, dim=0, prepend=x[:1]).abs() > threshold).float()

@@ -86601,7 +86601,9 @@ Spike where a signal changes by more than a threshold from one step to the next.
 Parameters
 ----------
 x : torch.Tensor
-    Finite signal, shape ``(T, *batch)``. Integers and booleans are compared exactly.
+    Finite signal, shape ``(T, *batch)``. Integer and Boolean samples
+    are compared exactly even when their distance exceeds the
+    largest signed 64-bit value.
 threshold : float, default=0.1
     Change that must be exceeded, in either direction; finite and not negative.
 
