@@ -89347,21 +89347,30 @@ Example::
         VectorizedSCLayer(n_inputs=50, n_neurons=128, length=256),
         VectorizedSCLayer(n_inputs=128, n_neurons=10, length=256),
     &#93;
-    print(estimate_memory(layers))
-    # {'weights_bytes': 56320, 'packed_bytes': 112640, ...}
+    print(estimate_memory(layers, unit="KB"))
+    # {'weights_bytes': 61440, 'packed_bytes': 245760, 'neuron_state_bytes': 1242,
+    #  'total_bytes': 308442, 'total_human': '301.21 KB'}
 
 Parameters
 ----------
 layers : list&#91;Any&#93;
-    SC layer objects with ``.weights`` and ``.length`` attributes.
+    Layers of the package; one without weights, such as an inhibition, counts nothing.
 unit : str, default="MB"
-    "B", "KB", or "MB".
+    "B", "KB", "MB" or "GB", each 1024 times the one before.
 
 Returns
 -------
 dict&#91;str, Any&#93;
-    Breakdown: weights_bytes, packed_bytes, neuron_state_bytes,
-    total_bytes, total_human.
+    ``weights_bytes`` of the matrices, of a sparse one with its indices; ``packed_bytes``
+    for a bitstream of the layer's ``length`` at each connection, in words of 64 bits;
+    ``neuron_state_bytes`` for a voltage and a spike flag of each neuron, nothing for a
+    convolution, whose output has the size of its image; and their sum as ``total_bytes``
+    and as text in ``total_human``.
+
+Raises
+------
+ValueError
+    If the unit is another one.
 
 ---
 

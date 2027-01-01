@@ -14,6 +14,19 @@ from typing import Any
 
 import numpy as np
 
+from .model_bridge import layer_weights
+
+_UNITS = {"B": 1, "KB": 1024, "MB": 1024**2, "GB": 1024**3}
+
+
+def _weight_arrays(layer: Any) -> list[Any]:
+    """Return the weight matrices of a layer, those of an input and a feedback path apart."""
+    weights = layer_weights(layer)
+    if weights is not None:
+        return [weights]
+    names = ("weight_values", "kernels", "W_in", "W_rec")
+    return [np.asarray(getattr(layer, name)) for name in names if hasattr(layer, name)]
+
 
 def estimate_memory(layers: list[Any], unit: str = "MB") -> dict[str, Any]:
     """Estimate memory usage of a list of SC layers.
@@ -27,50 +40,51 @@ def estimate_memory(layers: list[Any], unit: str = "MB") -> dict[str, Any]:
             VectorizedSCLayer(n_inputs=50, n_neurons=128, length=256),
             VectorizedSCLayer(n_inputs=128, n_neurons=10, length=256),
         ]
-        print(estimate_memory(layers))
-        # {'weights_bytes': 56320, 'packed_bytes': 112640, ...}
+        print(estimate_memory(layers, unit="KB"))
+        # {'weights_bytes': 61440, 'packed_bytes': 245760, 'neuron_state_bytes': 1242,
+        #  'total_bytes': 308442, 'total_human': '301.21 KB'}
 
     Parameters
     ----------
     layers : list[Any]
-        SC layer objects with ``.weights`` and ``.length`` attributes.
+        Layers of the package; one without weights, such as an inhibition, counts nothing.
     unit : str, default="MB"
-        "B", "KB", or "MB".
+        "B", "KB", "MB" or "GB", each 1024 times the one before.
 
     Returns
     -------
     dict[str, Any]
-        Breakdown: weights_bytes, packed_bytes, neuron_state_bytes,
-        total_bytes, total_human.
-    """
-    divisors = {"B": 1, "KB": 1024, "MB": 1024**2}
-    div = divisors.get(unit, 1)
+        ``weights_bytes`` of the matrices, of a sparse one with its indices; ``packed_bytes``
+        for a bitstream of the layer's ``length`` at each connection, in words of 64 bits;
+        ``neuron_state_bytes`` for a voltage and a spike flag of each neuron, nothing for a
+        convolution, whose output has the size of its image; and their sum as ``total_bytes``
+        and as text in ``total_human``.
 
+    Raises
+    ------
+    ValueError
+        If the unit is another one.
+    """
+    if unit not in _UNITS:
+        raise ValueError(f"unit must be one of {', '.join(_UNITS)}, not {unit!r}")
     weights_bytes = 0
     packed_bytes = 0
     neuron_state_bytes = 0
-
     for layer in layers:
-        w = getattr(layer, "weights", None)
-        if w is not None:
-            weights_bytes += w.nbytes
-
-        L = getattr(layer, "length", 256)
-        if w is not None:
-            n_out, n_in = w.shape
-            # Packed bitstreams: each weight is L bits packed into uint64 words
-            words_per_weight = int(np.ceil(L / 64))
-            packed_bytes += n_out * n_in * words_per_weight * 8
-
-            # Neuron state: voltage (float64) + spike flag per neuron
-            neuron_state_bytes += n_out * 9  # 8 bytes float + 1 byte flag
-
+        arrays = _weight_arrays(layer)
+        words = -(-getattr(layer, "length", 256) // 64)
+        for array in arrays:
+            sparse = hasattr(array, "indptr")
+            parts = (array.data, array.indices, array.indptr) if sparse else (array,)
+            weights_bytes += sum(part.nbytes for part in parts)
+            packed_bytes += (array.nnz if sparse else array.size) * words * 8
+        if arrays and not hasattr(layer, "kernels"):
+            neuron_state_bytes += layer.n_neurons * 9  # 8 bytes float + 1 byte flag
     total = weights_bytes + packed_bytes + neuron_state_bytes
-
     return {
         "weights_bytes": weights_bytes,
         "packed_bytes": packed_bytes,
         "neuron_state_bytes": neuron_state_bytes,
         "total_bytes": total,
-        "total_human": f"{total / div:.2f} {unit}",
+        "total_human": f"{total / _UNITS[unit]:.2f} {unit}",
     }
