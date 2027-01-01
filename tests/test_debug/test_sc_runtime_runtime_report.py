@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestRuntimeReport from former test_sc_runtime.py
@@ -49,7 +49,7 @@ class TestRuntimeReport:
         from sc_neurocore.control.sc_runtime import AdaptationEvent
 
         report = RuntimeReport(total_observations=100)
-        for _ in range(10):
+        for observation in range(91, 101):
             report.adaptations.append(
                 AdaptationEvent(
                     timestamp_ns=0,
@@ -57,10 +57,12 @@ class TestRuntimeReport:
                     old_config={},
                     new_config={},
                     metric_value=0.0,
+                    observation=observation,
                 )
             )
-        # last_n=5 windows the rate over the five most recent adaptations.
+        # The last ten observations adapted, none before them.
         assert report.adaptation_rate(last_n=5) == pytest.approx(1.0)
+        assert report.adaptation_rate(last_n=20) == pytest.approx(0.5)
 
     def test_summary_includes_ecc_mode(self) -> None:
         """The summary names the error-correction mode."""

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Closed-Loop Adaptive Controller
@@ -47,7 +47,21 @@ class AdaptationEvent:
 
 @dataclass
 class AdaptiveLoopConfig:
-    """Configuration for the adaptive controller."""
+    """Configuration for the adaptive controller.
+
+    Attributes
+    ----------
+    drift_threshold : float, default=0.3
+        Smoothed correlation above which the controller optimises again.
+    reoptimize_cooldown_s : float, default=1.0
+        Seconds between two optimisations.
+    sa_max_iter : int, default=500
+        Iterations of the simulated annealing.
+    sa_seed : int, default=42
+        Seed of the simulated annealing.
+    enable_logging : bool, default=True
+        Whether ``adaptation_log`` keeps every event; the rate and the summary count them all.
+    """
 
     drift_threshold: float = 0.3
     reoptimize_cooldown_s: float = 1.0
@@ -90,8 +104,9 @@ class AdaptiveController:
         self.current_report: Optional[OptimizerReport] = None
         self.current_config: Optional[RuntimeConfig] = None
         self.adaptation_log: List[AdaptationEvent] = []
-        self._last_reopt_time: float = 0.0
+        self._last_reopt_time = float("-inf")
         self._step_count = 0
+        self._adaptations = 0
 
     def step(
         self,
@@ -128,7 +143,7 @@ class AdaptiveController:
         )
         elapsed_ms = (time.perf_counter() - t0) * 1000
 
-        config_changed = report is not None
+        old_config = self.current_config
         new_accuracy = report.mean_accuracy if report else old_accuracy
 
         if report:
@@ -144,21 +159,23 @@ class AdaptiveController:
             old_accuracy=old_accuracy,
             new_accuracy=new_accuracy,
             elapsed_ms=elapsed_ms,
-            config_changed=config_changed,
+            config_changed=self.current_config != old_config,
         )
-        self.adaptation_log.append(event)
+        self._adaptations += 1
+        if self.config.enable_logging:
+            self.adaptation_log.append(event)
         self._last_reopt_time = now
         return event
 
     @property
     def adaptation_rate(self) -> float:
         """Fraction of steps that triggered re-optimisation; 0 before the first step."""
-        return len(self.adaptation_log) / max(self._step_count, 1)
+        return self._adaptations / max(self._step_count, 1)
 
     def summary(self) -> str:
         """Describe the adaptations made, the present accuracy and the monitor's state."""
         lines = [
-            f"AdaptiveController: {len(self.adaptation_log)} adaptations",
+            f"AdaptiveController: {self._adaptations} adaptations",
             f"  Current accuracy: {self.current_report.mean_accuracy:.4f}"
             if self.current_report
             else "  No optimisation yet",

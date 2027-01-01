@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestAdaptiveLoop from former test_cross_module.py
@@ -146,3 +146,39 @@ class TestAdaptiveLoop:
         assert not any(event.config_changed for event in events)
         assert ctrl.current_config is before
         assert ctrl.current_report is None
+
+    def test_a_second_search_that_finds_the_same_changes_nothing(self) -> None:
+        """The log is optional, the counters are not, and an equal result is no change."""
+        from sc_neurocore.core.types import HardwareBudget, LayerSpec
+        from sc_neurocore.control.adaptive_loop import AdaptiveController, AdaptiveLoopConfig
+
+        ctrl = AdaptiveController(
+            HardwareBudget(max_luts=500_000, max_power_mw=5000.0),
+            [LayerSpec(layer_id="L0", neurons=10, mac_count=10)],
+            AdaptiveLoopConfig(
+                drift_threshold=0.05,
+                reoptimize_cooldown_s=0.0,
+                sa_max_iter=20,
+                enable_logging=False,
+            ),
+        )
+        pattern = np.random.default_rng(42).integers(0, 2, size=256)
+        events = [ctrl.step(pattern, pattern) for _ in range(2)]
+        assert [event is not None and event.config_changed for event in events] == [True, False]
+        assert ctrl.adaptation_log == []
+        assert ctrl.adaptation_rate == 1.0
+        assert "2 adaptations" in ctrl.summary()
+
+    def test_the_first_drift_waits_for_no_cooldown(self) -> None:
+        """A cooldown longer than the computer runs counts from the first search."""
+        from sc_neurocore.core.types import HardwareBudget, LayerSpec
+        from sc_neurocore.control.adaptive_loop import AdaptiveController, AdaptiveLoopConfig
+
+        ctrl = AdaptiveController(
+            HardwareBudget(max_luts=500_000, max_power_mw=5000.0),
+            [LayerSpec(layer_id="L0", neurons=10, mac_count=10)],
+            AdaptiveLoopConfig(drift_threshold=0.05, reoptimize_cooldown_s=1e12, sa_max_iter=5),
+        )
+        pattern = np.random.default_rng(42).integers(0, 2, size=256)
+        assert ctrl.step(pattern, pattern) is not None
+        assert ctrl.step(pattern, pattern) is None

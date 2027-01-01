@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestSCRuntimeEngine from former test_sc_runtime.py
@@ -185,3 +185,23 @@ class TestSCRuntimeEngine:
         engine = SCRuntimeEngine()
         r = engine.observe(np.zeros(100, dtype=np.uint8))
         assert r["activity_zone"] == "idle"
+
+    def test_parity_reports_a_changed_bit(self) -> None:
+        """Parity finds a wrong bit in a group and cannot correct it."""
+        engine = SCRuntimeEngine(RuntimeConfig(ecc_enabled=True, ecc_mode=ECCMode.PARITY))
+        protected = engine.protect(np.tile([1, 0, 1, 1, 0, 0, 1, 0], 3).astype(np.uint8))
+        engine.recover(protected)
+        assert engine.report.uncorrectable_errors == 0
+        protected[[2, 17]] ^= 1  # a data bit of the first group, the parity of the second
+        engine.recover(protected)
+        assert engine.report.uncorrectable_errors == 2
+
+    def test_the_rate_of_the_last_observations_falls_when_the_engine_rests(self) -> None:
+        """Identical streams change the configuration at first and then no longer."""
+        engine = SCRuntimeEngine()
+        stream = np.random.default_rng(0).integers(0, 2, size=256)
+        for _ in range(40):
+            engine.observe(stream, stream)
+        assert engine.report.num_adaptations == 7  # four lengths, three random sources
+        assert engine.report.adaptation_rate() == engine.report.adaptation_rate(99) == 7 / 40
+        assert engine.report.adaptation_rate(last_n=5) == 0.0

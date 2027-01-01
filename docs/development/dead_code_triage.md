@@ -69,7 +69,8 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `chiplet/hierarchical_boundary.py` | `BoundarySyncConfig.decorrelation_buffer_bits`, `sync_interval_timesteps` | Open |
 | `energy_accounting/` | `HardwareCostModel.memory_write_pj` | Repaired |
 | `energy_accounting/` | `DutyCycleConfig.bitstream_length_scale`, `pruning_fraction` | Open |
-| `debug/sc_scope.py`, `control/adaptive_loop.py` | `TransportConfig.baud_rate`, `dma_base_addr`, `dma_length`, `timeout_ms`; `AdaptiveLoopConfig.enable_logging` | Open |
+| `debug/sc_scope.py` | `TransportConfig.baud_rate`, `dma_base_addr`, `dma_length`, `timeout_ms` | Open |
+| `control/` | `AdaptiveLoopConfig.enable_logging`; `RuntimeConfig.ecc_overhead_bits` | Repaired |
 | `analog_bridge/`, `spintronic/` | `AnalogSubstrateProfile.tau_mem_range`, `tau_syn_range`; `SpintronicDeviceConfig.retention_years` | Open |
 | `evo_substrate/`, `continual/` | `SafetyBounds.max_replications_per_gen`; `Organism.lifespan_steps`; `PlasticityConfig.homeostatic_target` | Open |
 | `distillation/` | `SelfDistiller.T_student` | Repaired |
@@ -79,10 +80,8 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 
 ### Values computed and not used
 
-Local values such as `total_fj` in `fusion/sensor_fusion.py`, `overall_parity` in `control/sc_runtime.py`, `total_rows`
-in `memristor/memristor_mapper.py`, `bq1` in `quantum/hybrid_pipeline.py` and `max_index` in
-`formal/property_compiler.py` change no result. The parity of the error-correcting decoder was checked in particular: it
-is computed a second time over the whole code word, and that figure decides.
+Local values such as `total_fj` in `fusion/sensor_fusion.py`, `total_rows` in `memristor/memristor_mapper.py`, `bq1` in
+`quantum/hybrid_pipeline.py` and `max_index` in `formal/property_compiler.py` change no result.
 
 ### Functions nothing calls
 

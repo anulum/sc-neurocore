@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Runtime Dynamic SC Adaptation Engine
@@ -57,6 +57,10 @@ class ECCMode(Enum):
     SECDED = "secded_8_4"
 
 
+#: Data bits of one group and its bits with the check bits.
+_CODE_GROUPS = {ECCMode.PARITY: (8, 9), ECCMode.HAMMING: (4, 7), ECCMode.SECDED: (4, 8)}
+
+
 class ActivityZone(Enum):
     """Range of the share of ones in a bitstream."""
 
@@ -83,7 +87,21 @@ def classify_activity(density: float) -> ActivityZone:
 
 @dataclass
 class RuntimeConfig:
-    """Current runtime configuration for a bitstream engine."""
+    """Current runtime configuration for a bitstream engine.
+
+    Attributes
+    ----------
+    bitstream_length : int, default=256
+        Data bits of a stream.
+    decorrelator : DecorrelatorType, default=DecorrelatorType.LFSR
+        Random source of the streams.
+    ecc_enabled : bool, default=False
+        Whether stored streams carry check bits.
+    ecc_mode : ECCMode, default=ECCMode.HAMMING
+        Code of the check bits.
+    ecc_overhead_bits : int, default=0
+        Further bits that the storage adds to a protected stream, such as an address.
+    """
 
     bitstream_length: int = 256
     decorrelator: DecorrelatorType = DecorrelatorType.LFSR
@@ -93,18 +111,14 @@ class RuntimeConfig:
 
     @property
     def effective_length(self) -> int:
-        """Length in bits with the check bits of the enabled code."""
-        if self.ecc_enabled:
-            if self.ecc_mode == ECCMode.SECDED:
-                n_chunks = self.bitstream_length // 4
-                return self.bitstream_length + n_chunks * 4  # 4 parity bits per 4 data
-            elif self.ecc_mode == ECCMode.HAMMING:
-                n_chunks = self.bitstream_length // 4
-                return self.bitstream_length + n_chunks * 3
-            elif self.ecc_mode == ECCMode.PARITY:
-                n_chunks = self.bitstream_length // 8
-                return self.bitstream_length + max(1, n_chunks)
-        return self.bitstream_length
+        """Length in bits with the check bits of the enabled code.
+
+        The codes work on whole groups of bits, so the last group is filled up with zeros.
+        """
+        if not self.ecc_enabled or self.ecc_mode not in _CODE_GROUPS:
+            return self.bitstream_length
+        data, code = _CODE_GROUPS[self.ecc_mode]
+        return -(-self.bitstream_length // data) * code + self.ecc_overhead_bits
 
     def copy(self) -> RuntimeConfig:
         """Return a configuration with the same values, to be changed on its own."""
@@ -119,13 +133,30 @@ class RuntimeConfig:
 
 @dataclass
 class AdaptationEvent:
-    """Log entry for a runtime adaptation."""
+    """Log entry for a runtime adaptation.
+
+    Attributes
+    ----------
+    timestamp_ns : int
+        Reading of ``time.perf_counter_ns``.
+    trigger : str
+        Rule of the policy that changed the configuration.
+    old_config : Dict[str, Any]
+        Length, decorrelator and code before.
+    new_config : Dict[str, Any]
+        The same after.
+    metric_value : float
+        Smoothed correlation at that moment.
+    observation : int, default=0
+        Number of the observation that led to it, counted from 1.
+    """
 
     timestamp_ns: int
     trigger: str
     old_config: Dict[str, Any]
     new_config: Dict[str, Any]
     metric_value: float
+    observation: int = 0
 
 
 class ActivityMonitor:
@@ -309,7 +340,6 @@ class SECDEC_ECC:
         Returns (data_4bit, uncorrectable).
         uncorrectable is True when a 2-bit error is detected.
         """
-        overall_parity = (encoded_8bit >> 7) & 1
         hamming_7 = encoded_8bit & 0x7F
 
         # Compute syndrome
@@ -383,7 +413,27 @@ class SECDEC_ECC:
 
 
 class AdaptationPolicy:
-    """Rules for runtime bitstream adaptation."""
+    """Rules for runtime bitstream adaptation.
+
+    Correlated streams are made longer up to the limit, and independent ones shorter again.
+    When the correlation stays above the drift threshold of the monitor and the stream has
+    its full length, the random source changes.
+
+    Parameters
+    ----------
+    scc_high : float, default=0.15
+        Correlation above which a stream doubles its length.
+    scc_low : float, default=0.05
+        Correlation below which it halves its length.
+    min_length : int, default=256
+        Shortest stream.
+    max_length : int, default=4096
+        Longest stream.
+    ecc_trigger_length : int, default=2048
+        Streams longer than this carry check bits.
+    enable_decorrelator_cascade : bool, default=True
+        Whether drift goes through all random sources; otherwise only from LFSR to Sobol.
+    """
 
     def __init__(
         self,
@@ -406,12 +456,25 @@ class AdaptationPolicy:
         config: RuntimeConfig,
         metrics: Dict[str, float],
     ) -> Tuple[RuntimeConfig, Optional[str]]:
-        """Evaluate metrics and return (new_config, trigger_reason_or_None)."""
+        """Choose the next configuration.
+
+        Parameters
+        ----------
+        config : RuntimeConfig
+            The present configuration. It is not changed.
+        metrics : Dict[str, float]
+            ``ema_scc`` and ``drift_detected`` of :meth:`ActivityMonitor.observe`.
+
+        Returns
+        -------
+        Tuple[RuntimeConfig, Optional[str]]
+            The configuration and the rule that changed it, or ``None`` when it stays.
+        """
         new = config.copy()
         scc = abs(metrics.get("ema_scc", 0.0))
         drift = metrics.get("drift_detected", False)
 
-        if scc > self.scc_high:
+        if scc > self.scc_high and config.bitstream_length < self.max_length:
             new.bitstream_length = min(self.max_length, config.bitstream_length * 2)
             if new.bitstream_length > self.ecc_trigger_length:
                 new.ecc_enabled = True
@@ -419,7 +482,8 @@ class AdaptationPolicy:
 
         if scc < self.scc_low and config.bitstream_length > self.min_length:
             new.bitstream_length = max(self.min_length, config.bitstream_length // 2)
-            new.ecc_enabled = False
+            if new.bitstream_length <= self.ecc_trigger_length:
+                new.ecc_enabled = False
             return new, "low_scc"
 
         if drift and self.enable_cascade:
@@ -461,13 +525,24 @@ class RuntimeReport:
         return len(self.adaptations)
 
     def adaptation_rate(self, last_n: int = 0) -> float:
-        """Adaptations per observation (optionally over last_n events)."""
+        """Return the share of the observations that changed the configuration.
+
+        Parameters
+        ----------
+        last_n : int, default=0
+            Number of the latest observations to look at; all of them for 0.
+
+        Returns
+        -------
+        float
+            Adaptations per observation, 0 before the first observation.
+        """
         if self.total_observations == 0:
             return 0.0
-        if last_n <= 0:
+        if last_n <= 0 or last_n >= self.total_observations:
             return self.num_adaptations / self.total_observations
-        recent = [e for e in self.adaptations[-last_n:]] if last_n else self.adaptations
-        return len(recent) / max(1, min(last_n, self.total_observations))
+        first = self.total_observations - last_n
+        return sum(event.observation > first for event in self.adaptations) / last_n
 
     def summary(self) -> str:
         """Return the counts, the last configuration and the uncorrectable errors as text."""
@@ -533,6 +608,7 @@ class SCRuntimeEngine:
                     "ecc_mode": new_config.ecc_mode.value,
                 },
                 metric_value=metrics.get("ema_scc", 0.0),
+                observation=self.report.total_observations,
             )
             self.report.adaptations.append(event)
             self.config = new_config
@@ -571,7 +647,19 @@ class SCRuntimeEngine:
         return bitstream
 
     def recover(self, encoded: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Decode ECC-protected bitstream if enabled."""
+        """Decode a protected bitstream and count the errors that stay in it.
+
+        Parameters
+        ----------
+        encoded : np.ndarray[Any, Any]
+            What :meth:`protect` returned, perhaps with changed bits.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            The data, filled up with zeros to whole groups of the code. Groups that the code
+            finds wrong and cannot correct raise ``report.uncorrectable_errors``.
+        """
         if not self.config.ecc_enabled:
             return encoded
         if self.config.ecc_mode == ECCMode.SECDED:
@@ -584,6 +672,7 @@ class SCRuntimeEngine:
             decoded_bits: list[int] = []
             for i in range(0, len(encoded) - 8, 9):
                 decoded_bits.extend(int(v) for v in encoded[i : i + 8])
+                self.report.uncorrectable_errors += int(np.sum(encoded[i : i + 9]) % 2)
             return np.array(decoded_bits, dtype=np.uint8)
         return encoded
 

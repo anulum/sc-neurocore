@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestAdaptationPolicy from former test_sc_runtime.py
@@ -112,3 +112,23 @@ print(json.dumps({"decorrelator": new.decorrelator.name, "trigger": trigger}))
 """
         answer = run_in_installation(source, script)
         assert answer == {"decorrelator": "SOBOL", "trigger": None}
+
+    def test_a_full_length_that_does_not_help_changes_the_random_source(self) -> None:
+        """Correlated streams of the greatest length go through the cascade and then rest."""
+        policy = AdaptationPolicy(max_length=512)
+        config, triggers = RuntimeConfig(bitstream_length=256), []
+        for _ in range(6):
+            config, trigger = policy.decide(config, {"ema_scc": 0.9, "drift_detected": True})
+            triggers.append(trigger)
+        assert triggers == ["high_scc", *["decorrelator_cascade"] * 3, None, None]
+        assert (config.bitstream_length, config.decorrelator) == (512, DecorrelatorType.HYBRID)
+
+    def test_a_stream_that_is_still_long_keeps_its_check_bits(self) -> None:
+        """Error correction ends at the length that started it."""
+        policy = AdaptationPolicy(ecc_trigger_length=1024)
+        config = RuntimeConfig(bitstream_length=4096, ecc_enabled=True)
+        seen = []
+        for _ in range(2):
+            config, _ = policy.decide(config, {"ema_scc": 0.0})
+            seen.append((config.bitstream_length, config.ecc_enabled))
+        assert seen == [(2048, True), (1024, False)]

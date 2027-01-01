@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestRuntimeConfig from former test_sc_runtime.py
@@ -10,10 +10,14 @@
 
 from __future__ import annotations
 
+import numpy as np
+import pytest
+
 from sc_neurocore.control.sc_runtime import (
     DecorrelatorType,
     ECCMode,
     RuntimeConfig,
+    SCRuntimeEngine,
 )
 
 
@@ -59,3 +63,19 @@ class TestRuntimeConfig:
         c = RuntimeConfig(ecc_mode=ECCMode.SECDED)
         d = c.copy()
         assert d.ecc_mode == ECCMode.SECDED
+
+    @pytest.mark.parametrize("mode", [ECCMode.HAMMING, ECCMode.SECDED, ECCMode.PARITY])
+    @pytest.mark.parametrize("length", [1, 8, 10, 15])
+    def test_effective_length_is_the_length_of_a_protected_stream(
+        self, mode: ECCMode, length: int
+    ) -> None:
+        """A last group that is not full is stored in full."""
+        config = RuntimeConfig(bitstream_length=length, ecc_enabled=True, ecc_mode=mode)
+        protected = SCRuntimeEngine(config).protect(np.ones(length, dtype=np.uint8))
+        assert config.effective_length == len(protected)
+
+    def test_further_bits_of_the_storage_count_with_a_code(self) -> None:
+        """Bits that the storage adds belong to a protected stream only."""
+        protected = RuntimeConfig(bitstream_length=8, ecc_enabled=True, ecc_overhead_bits=5)
+        assert protected.effective_length == 14 + 5
+        assert RuntimeConfig(bitstream_length=8, ecc_overhead_bits=5).effective_length == 8

@@ -25752,6 +25752,19 @@ Record of a single adaptation cycle.
 ### Class `AdaptiveLoopConfig`
 Configuration for the adaptive controller.
 
+Attributes
+----------
+drift_threshold : float, default=0.3
+    Smoothed correlation above which the controller optimises again.
+reoptimize_cooldown_s : float, default=1.0
+    Seconds between two optimisations.
+sa_max_iter : int, default=500
+    Iterations of the simulated annealing.
+sa_seed : int, default=42
+    Seed of the simulated annealing.
+enable_logging : bool, default=True
+    Whether ``adaptation_log`` keeps every event; the rate and the summary count them all.
+
 
 ### Class `AdaptiveController`
 Closed-loop: Runtime drift → Optimizer SA → New config.
@@ -25885,6 +25898,19 @@ Range of the share of ones in a bitstream.
 ### Class `RuntimeConfig`
 Current runtime configuration for a bitstream engine.
 
+Attributes
+----------
+bitstream_length : int, default=256
+    Data bits of a stream.
+decorrelator : DecorrelatorType, default=DecorrelatorType.LFSR
+    Random source of the streams.
+ecc_enabled : bool, default=False
+    Whether stored streams carry check bits.
+ecc_mode : ECCMode, default=ECCMode.HAMMING
+    Code of the check bits.
+ecc_overhead_bits : int, default=0
+    Further bits that the storage adds to a protected stream, such as an address.
+
 - **effective_length**()
   - Length in bits with the check bits of the enabled code.
 - **copy**()
@@ -25892,6 +25918,21 @@ Current runtime configuration for a bitstream engine.
 
 ### Class `AdaptationEvent`
 Log entry for a runtime adaptation.
+
+Attributes
+----------
+timestamp_ns : int
+    Reading of ``time.perf_counter_ns``.
+trigger : str
+    Rule of the policy that changed the configuration.
+old_config : Dict&#91;str, Any&#93;
+    Length, decorrelator and code before.
+new_config : Dict&#91;str, Any&#93;
+    The same after.
+metric_value : float
+    Smoothed correlation at that moment.
+observation : int, default=0
+    Number of the observation that led to it, counted from 1.
 
 
 ### Class `ActivityMonitor`
@@ -25943,9 +25984,28 @@ detection.  Corrects all 1-bit errors, detects all 2-bit errors.
 ### Class `AdaptationPolicy`
 Rules for runtime bitstream adaptation.
 
+Correlated streams are made longer up to the limit, and independent ones shorter again.
+When the correlation stays above the drift threshold of the monitor and the stream has
+its full length, the random source changes.
+
+Parameters
+----------
+scc_high : float, default=0.15
+    Correlation above which a stream doubles its length.
+scc_low : float, default=0.05
+    Correlation below which it halves its length.
+min_length : int, default=256
+    Shortest stream.
+max_length : int, default=4096
+    Longest stream.
+ecc_trigger_length : int, default=2048
+    Streams longer than this carry check bits.
+enable_decorrelator_cascade : bool, default=True
+    Whether drift goes through all random sources; otherwise only from LFSR to Sobol.
+
 - **__init__**(scc_high, scc_low, min_length, max_length, ecc_trigger_length, enable_decorrelator_cascade)
 - **decide**(config, metrics)
-  - Evaluate metrics and return (new_config, trigger_reason_or_None).
+  - Choose the next configuration.
 
 ### Class `RuntimeReport`
 Summary report from a runtime session.
@@ -25953,7 +26013,7 @@ Summary report from a runtime session.
 - **num_adaptations**()
   - Number of the changes of the configuration.
 - **adaptation_rate**(last_n)
-  - Adaptations per observation (optionally over last_n events).
+  - Return the share of the observations that changed the configuration.
 - **summary**()
   - Return the counts, the last configuration and the uncorrectable errors as text.
 
@@ -25966,7 +26026,7 @@ Main runtime adapter: monitors + adapts + applies ECC.
 - **protect**(bitstream)
   - Apply ECC protection if enabled in current config.
 - **recover**(encoded)
-  - Decode ECC-protected bitstream if enabled.
+  - Decode a protected bitstream and count the errors that stay in it.
 - **protect_batch**(bitstreams)
   - Apply ECC to a batch of bitstreams.
 - **recover_batch**(encoded_list)
