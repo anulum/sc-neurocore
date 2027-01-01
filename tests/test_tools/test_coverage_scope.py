@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — The validation document states the scope the coverage gate really has
@@ -30,6 +30,7 @@ from tools.coverage_scope import (
     repository_files,
     source_files,
 )
+from tools.header_year import present_year
 from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -98,6 +99,52 @@ def test_the_tool_writes_the_block_and_then_finds_it_current(tmp_path: Path) -> 
     assert main(["--repo", str(root), "--check"]) == 0
     (root / "src/pkg/heavy/more.py").write_text("w = 1\n", encoding="utf-8")
     assert main(["--repo", str(root), "--check"]) == 1
+
+
+def test_a_written_block_dates_the_document(tmp_path: Path) -> None:
+    """The document names the year of its last change, and a run without a change keeps the year.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Root of the small package.
+    """
+    root = _tree(tmp_path)
+    document = root / "VALIDATION.md"
+    owner = "<!-- © Code 2020–{} Miroslav Šotek. All rights reserved. -->\n\n"
+    document.write_text(owner.format(2026) + document.read_text(encoding="utf-8"), encoding="utf-8")
+    assert main(["--repo", str(root)]) == 0
+    assert document.read_text(encoding="utf-8").startswith(owner.format(present_year()))
+    earlier = document.read_text(encoding="utf-8").replace(
+        owner.format(present_year()), owner.format(2026)
+    )
+    document.write_text(earlier, encoding="utf-8")
+    assert main(["--repo", str(root)]) == 0
+    assert document.read_text(encoding="utf-8") == earlier
+
+
+@pytest.mark.parametrize("command", [["-m", "tools.coverage_scope"], ["tools/coverage_scope.py"]])
+def test_the_tool_runs_as_a_module_and_as_a_script(tmp_path: Path, command: list[str]) -> None:
+    """Both forms that the pages and the hook name write the block.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Root of the small package.
+    command : list[str]
+        Arguments that start the tool.
+    """
+    root = _tree(tmp_path)
+    for option, expected in (["--check"], 1), ([], 0), (["--check"], 0):
+        completed = subprocess.run(
+            [sys.executable, *command, "--repo", str(root), *option],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=time_limit(120),
+        )
+        assert completed.returncode == expected, completed.stderr
 
 
 def test_checkout_prefix_counts_a_pinned_repository_source(tmp_path: Path) -> None:

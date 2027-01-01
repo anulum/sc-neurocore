@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Coverage scope: what the coverage gate measures and what it omits
@@ -31,6 +31,10 @@ import sys
 from coverage.files import GlobMatcher
 
 import tomllib
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.header_year import write_edited
 
 #: The checkout prefix as coverage's configuration variable; unset, coverage reads it as ``*``.
 #: ``tools/coverage_exclusion_ratchet.py`` admits no other variable in an omission rule.
@@ -298,7 +302,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             return 1
         return 0
-    path.write_text(updated, encoding="utf-8")
+    write_edited(path, updated)
     return 0
 
 

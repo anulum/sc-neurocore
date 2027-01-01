@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — capability manifest generator
@@ -40,7 +40,7 @@ import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tools.header_year import settled_text, write_settled
+from tools.header_year import settled_text, write_edited, write_settled
 
 
 CAPABILITY_MANIFEST_SCHEMA_VERSION = "capability-manifest.v2"
@@ -420,8 +420,9 @@ def refresh_readme_block(
     snapshot: str,
     *,
     config: CapabilityManifestConfig,
+    now: datetime | None = None,
 ) -> Path:
-    """Refresh the README block bounded by configured markers."""
+    """Refresh the README block bounded by configured markers; a change at ``now`` dates the page."""
     readme_path = repo / config.readme_path
     text = readme_path.read_text(encoding="utf-8")
     start = config.readme_marker_start
@@ -431,7 +432,7 @@ def refresh_readme_block(
     before, rest = text.split(start, maxsplit=1)
     _old, after = rest.split(end, maxsplit=1)
     replacement = f"{start}\n{snapshot.rstrip()}\n{end}"
-    readme_path.write_text(before + replacement + after, encoding="utf-8")
+    write_edited(readme_path, before + replacement + after, now)
     return readme_path
 
 
@@ -522,9 +523,10 @@ def refresh_outputs(
             repo,
             markdown_path.read_text(encoding="utf-8"),
             config=config,
+            now=now,
         )
         for page, rebound in stale_document_counts(repo, manifest):
-            page.write_text(rebound, encoding="utf-8")
+            write_edited(page, rebound, now)
     return json_path, markdown_path, readme_path
 
 

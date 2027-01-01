@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — End year of the ownership headers
@@ -14,7 +14,7 @@ touches keeps the year it has, so a header may end in any year from 2026 to the 
 A generator therefore cannot take the year from the clock alone. Its check would call an
 unchanged file stale on the first of January. :func:`settled_text` keeps the year of the file on
 disk while the rest of the text is the same, and gives the present year to a text that is new or
-different.
+different. :func:`write_edited` does the same for a page of which a generator writes only a part.
 
 The SPDX tag is joined at run time so that REUSE does not read this module's own source as
 declaring a copyright.
@@ -169,12 +169,42 @@ def write_settled(path: Path, generated: str, now: datetime | None = None) -> bo
     return True
 
 
+def write_edited(path: Path, text: str, now: datetime | None = None) -> bool:
+    """Write a page of which a generator changed a part, with the right end year.
+
+    Parameters
+    ----------
+    path : Path
+        The page, which exists.
+    text : str
+        The whole page with the changed part.
+    now : datetime | None, default=None
+        The moment of writing; the clock is read without it.
+
+    Returns
+    -------
+    bool
+        Whether the page changed. An unchanged page is not written and keeps its year.
+
+    Notes
+    -----
+    Only the lines above the first empty one are dated. Further down a page may repeat the header
+    of another file, which has a year of its own.
+    """
+    if path.read_text(encoding="utf-8") == text:
+        return False
+    header, gap, rest = text.partition("\n\n")
+    path.write_text(dated_text(header, present_year(now)) + gap + rest, encoding="utf-8")
+    return True
+
+
 __all__ = [
     "FIRST_END_YEAR",
     "dated_text",
     "end_years",
     "present_year",
     "settled_text",
+    "write_edited",
     "write_settled",
     "year_problem",
 ]

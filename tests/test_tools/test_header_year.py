@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — End year of the ownership headers at the turn of the year
@@ -23,6 +23,7 @@ from tools.header_year import (
     end_years,
     present_year,
     settled_text,
+    write_edited,
     write_settled,
     year_problem,
 )
@@ -111,6 +112,19 @@ def test_a_changed_file_gets_the_year_of_the_change(tmp_path: Path) -> None:
     assert write_settled(path, _header(2026) + "count 2\n", NEW_YEAR)
     assert path.read_text(encoding="utf-8") == _header(2027) + "count 2\n"
     assert not write_settled(path, _header(2026) + "count 2\n", NEW_YEAR)
+
+
+def test_an_edited_page_is_dated_in_its_own_header_only(tmp_path: Path) -> None:
+    """A page that quotes the header of another file keeps the year of the quotation."""
+    path = tmp_path / "page.md"
+    page = _header(2026) + "\ncount 1\n\n" + _header(2026)
+    path.write_text(page, encoding="utf-8")
+    assert not write_edited(path, page, NEW_YEAR)
+    assert path.read_text(encoding="utf-8") == page
+    assert write_edited(path, page.replace("count 1", "count 2"), NEW_YEAR)
+    expected = _header(2027) + "\ncount 2\n\n" + _header(2026)
+    assert path.read_text(encoding="utf-8") == expected
+    assert not write_edited(path, expected, NEW_YEAR)
 
 
 def test_a_new_file_gets_the_present_year(tmp_path: Path) -> None:

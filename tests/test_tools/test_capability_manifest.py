@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Capability manifest contracts
@@ -181,9 +181,8 @@ def test_readme_snapshot_matches_generated_markdown() -> None:
 
     block = readme.split(start, maxsplit=1)[1].split(end, maxsplit=1)[0].strip()
 
-    assert (
-        block == tool.render_markdown_snapshot(tool.build_capability_manifest(_repo_root())).strip()
-    )
+    snapshot = _repo_root() / tool.DEFAULT_MARKDOWN_OUTPUT
+    assert block == snapshot.read_text(encoding="utf-8").strip()
 
 
 def test_markdown_snapshot_is_readme_safe() -> None:
@@ -232,6 +231,33 @@ def test_the_inventory_keeps_its_year_until_a_count_changes() -> None:
         assert markdown_path.read_text(encoding="utf-8").strip() in readme_path.read_text(
             encoding="utf-8"
         )
+        tool.assert_outputs_current(repo, config=config, now=january)
+
+
+def test_a_page_is_dated_when_its_counts_change() -> None:
+    """The README and a page with a bound count name the year in which a count changed."""
+    tool = _load_tool()
+    header = (
+        "<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->\n"
+        "<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->\n\n"
+    )
+    december = datetime(2026, 12, 31, 23, 59, 59, tzinfo=UTC)
+    january = datetime(2027, 1, 1, tzinfo=UTC)
+    with _tempdir() as repo:
+        pages = (repo / "README.md", _with_bound_page(repo, "test_files"))
+        for page in pages:
+            page.write_text(header + page.read_text(encoding="utf-8"), encoding="utf-8")
+        config = tool.load_config(repo)
+        tool.refresh_outputs(repo, config=config, now=december)
+        held = [page.read_bytes() for page in pages]
+        tool.refresh_outputs(repo, config=config, now=january)
+        assert [page.read_bytes() for page in pages] == held
+
+        (repo / "tests/test_added.py").write_text("", encoding="utf-8")
+        tool.refresh_outputs(repo, config=config, now=january)
+        for page in pages:
+            text = page.read_text(encoding="utf-8")
+            assert text.startswith(dated_text(header, 2027))
         tool.assert_outputs_current(repo, config=config, now=january)
 
 
