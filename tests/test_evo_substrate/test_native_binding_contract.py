@@ -13,6 +13,7 @@ from __future__ import annotations
 import ctypes
 import importlib.util
 import json
+import math
 from pathlib import Path
 import sys
 from types import ModuleType
@@ -161,6 +162,9 @@ class NativeEvolution(unittest.TestCase):
         bits, dest = mask.ctypes.data_as(flags), child.ctypes.data_as(doubles)
         self.assertEqual(distance(a, b, left.size), core.py_genomic_distance(left, right))
         self.assertEqual(distance(None, None, 0), 0.0)
+        shifted = ctypes.cast(left.ctypes.data + 1, doubles)
+        for first, second in [(None, b), (a, None), (shifted, b), (a, shifted)]:
+            self.assertTrue(math.isnan(distance(first, second, left.size)))
         self.assertEqual(cross(a, b, bits, dest, 0), 0)
         np.testing.assert_array_equal(child, [0.0, 0.0])
         self.assertEqual(cross(None, b, bits, dest, child.size), 1)
