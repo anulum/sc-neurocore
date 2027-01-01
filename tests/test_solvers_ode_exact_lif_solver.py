@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# Copyright (c) Concepts 1996-2027 Miroslav Sotek. All rights reserved.
+# Copyright (c) Code 2020-2027 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestExactLIFSolver from former test_solvers_ode.py
@@ -28,6 +28,11 @@ from sc_neurocore.solvers import (
     ExactCurrentLIFSession,
     ExactLIFExecutionPacket,
     ExactLIFSolver,
+)
+from tests.studio_linked_installation import (
+    changed_installation,
+    linked_installation,
+    run_in_installation,
 )
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -181,13 +186,25 @@ class TestExactCurrentLIFProfile:
         with pytest.raises(FrozenInstanceError):
             cast(Any, profile).tau_ms = 1.0
 
-    def test_profile_rejects_bound_source_drift(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A changed model source digest is rejected."""
-        profile = ExactCurrentLIFProfile()
-        monkeypatch.setattr(lif_profile_module, "MODEL_SOURCE_SHA256", "0" * 64)
-
-        with pytest.raises(ValueError, match="model source digest mismatch"):
-            profile.verify_source_binding()
+    def test_profile_rejects_bound_source_drift(self, tmp_path: Path) -> None:
+        """An installation whose model source has one line more is rejected."""
+        model, profile = "solvers/exact_lif.py", "solvers/exact_lif_profile.py"
+        source = linked_installation(tmp_path, real_files=[model, profile])
+        with (source / "sc_neurocore" / model).open("a", encoding="utf-8") as changed:
+            changed.write("# a line that no profile was measured with\n")
+        answer = run_in_installation(
+            source,
+            """
+import json
+from sc_neurocore.solvers import ExactCurrentLIFProfile
+try:
+    answer = {"bound": ExactCurrentLIFProfile().verify_source_binding()}
+except ValueError as error:
+    answer = {"refused": str(error)}
+print(json.dumps(answer))
+""",
+        )
+        assert answer["refused"].startswith("model source digest mismatch: expected ")
 
     @pytest.mark.parametrize(
         ("mutation", "match"),
@@ -594,56 +611,69 @@ class TestExactCurrentLIFProfile:
         with pytest.raises(ValueError, match="summed current"):
             CurrentDriveTick(1.0, (1.0,))
 
-    def test_execute_rejects_non_positive_crossing_atomically(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A non-positive crossing time is rejected without changing state."""
+    def test_execute_rejects_non_positive_crossing_atomically(self) -> None:
+        """A current so large that the crossing time rounds to zero changes no state."""
         session = ExactCurrentLIFSession(ExactCurrentLIFProfile(), producer_commit=self._COMMIT)
         before = session.state
-        monkeypatch.setattr(ExactLIFSolver, "next_spike_time", lambda *_: 0.0)
 
         with pytest.raises(FloatingPointError, match="non-positive"):
-            session.execute([CurrentDriveTick(1.0, (30.0,))])
+            session.execute([CurrentDriveTick(1.0, (1e20,))])
 
         assert session.state == before
 
-    def test_execute_rejects_non_finite_crossing_atomically(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A non-finite crossing time is rejected without changing state."""
+    def test_execute_rejects_non_finite_crossing_atomically(self, tmp_path: Path) -> None:
+        """A non-finite crossing time changes no state.
+
+        The solver takes logarithms apart before a difference can overflow, so no current leads
+        to such a time. The installation of this case has a solver that answers with one.
+        """
+        source = changed_installation(
+            tmp_path,
+            "solvers/exact_lif.py",
+            "ExactLIFSolver.next_spike_time = lambda self, v0, current: float('nan')\n",
+        )
+        answer = run_in_installation(
+            source,
+            """
+import json, sys
+from sc_neurocore.solvers import CurrentDriveTick, ExactCurrentLIFProfile, ExactCurrentLIFSession
+session = ExactCurrentLIFSession(ExactCurrentLIFProfile(), producer_commit=sys.argv[1])
+before = session.state
+try:
+    session.execute([CurrentDriveTick(1.0, (30.0,))])
+    told = "executed"
+except FloatingPointError as error:
+    told = str(error)
+print(json.dumps({"told": told, "unchanged": session.state == before}))
+""",
+            self._COMMIT,
+        )
+        assert answer == {"told": "non-finite threshold-crossing interval", "unchanged": True}
+
+    def test_execute_rejects_non_finite_evolution_atomically(self) -> None:
+        """A voltage and a drive at the two ends of the number range change no state.
+
+        Their difference is larger than any number, and the membrane does not reach the threshold
+        within the tick, so the evolved voltage is not finite.
+        """
         session = ExactCurrentLIFSession(ExactCurrentLIFProfile(), producer_commit=self._COMMIT)
+        state = json.loads(session.serialize_state())
+        state["state"]["voltage"] = -1.7e308
+        session.restore_state(json.dumps(state))
         before = session.state
-        monkeypatch.setattr(ExactLIFSolver, "next_spike_time", lambda *_: float("nan"))
-
-        with pytest.raises(FloatingPointError, match="non-finite"):
-            session.execute([CurrentDriveTick(1.0, (30.0,))])
-
-        assert session.state == before
-
-    def test_execute_rejects_non_finite_evolution_atomically(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A non-finite evolved voltage is rejected without changing state."""
-        session = ExactCurrentLIFSession(ExactCurrentLIFProfile(), producer_commit=self._COMMIT)
-        before = session.state
-        monkeypatch.setattr(ExactLIFSolver, "next_spike_time", lambda *_: None)
-        monkeypatch.setattr(ExactLIFSolver, "evolve_to_time", lambda *_: float("inf"))
 
         with pytest.raises(FloatingPointError, match="non-finite voltage"):
-            session.execute([CurrentDriveTick(1.0, (1.0,))])
+            session.execute([CurrentDriveTick(1.0, (1.7e308,))])
 
         assert session.state == before
 
-    def test_execute_rejects_crossing_without_clock_progress_atomically(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A crossing that does not advance the clock is rejected without change."""
+    def test_execute_rejects_crossing_without_clock_progress_atomically(self) -> None:
+        """A crossing that a clock far in the future cannot resolve is rejected without change."""
         session = ExactCurrentLIFSession(ExactCurrentLIFProfile(), producer_commit=self._COMMIT)
         state = json.loads(session.serialize_state())
         state["state"]["time_ms"] = 1e20
         session.restore_state(json.dumps(state))
         before = session.state
-        monkeypatch.setattr(ExactLIFSolver, "next_spike_time", lambda *_: 1.0)
 
         with pytest.raises(FloatingPointError, match="no finite progress"):
             session.execute([CurrentDriveTick(1e6, (30.0,))])

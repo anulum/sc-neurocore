@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7446
+expected_file_count = 7448
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -27423,6 +27423,14 @@ rationale = "Changes the world at a chosen moment of a real call and replaces no
 [[file]]
 path = "tests/ending_process.py"
 rationale = "Ends a real process between two steps of somebody who reads about it."
+
+[[file]]
+path = "tests/test_model_mainen_sejnowski_ms_atomicity.py"
+rationale = "Holds the two-compartment neuron to its recorded steps and to refusals that change nothing."
+
+[[file]]
+path = "tests/test_model_sc_adaptive_threshold_map_neuron.py"
+rationale = "Holds the adaptive threshold map neuron to its domain, also when a value changes after the check."
 
 [[file]]
 path = "src/sc_neurocore/network/population_transfer.py"
