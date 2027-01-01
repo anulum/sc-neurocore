@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Focused RTL module-header and parameterised-width parsing tests
@@ -176,8 +176,8 @@ class TestRTLModuleParsing:
         assert ports["S_AXI_BRESP"].width == 2
 
         bench = UVMGenerator().generate(rtl)
-        assert "@(posedge vif.S_AXI_ACLK);" in bench.driver_sv
-        assert "@(posedge vif.S_AXI_ACLK);" in bench.monitor_sv
+        assert "@(posedge vif.S_AXI_ACLK iff vif.S_AXI_ARESETN);" in bench.driver_sv
+        assert "@(posedge vif.S_AXI_ACLK iff vif.S_AXI_ARESETN);" in bench.monitor_sv
         assert ".C_S_AXI_DATA_WIDTH(32), .C_S_AXI_ADDR_WIDTH(8)" in bench.top_sv
         links = UVMGenerator().generate_formal_links(rtl)
         assert links
@@ -253,7 +253,7 @@ class TestRTLModuleParsing:
         )
         bench = UVMGenerator(scoreboard=sb).generate(router)
         assert "rand logic [4:0] fanout_count [0:127];" in bench.transaction_sv
-        assert "txn.fanout_count = '{default: '0};" in bench.sequence_sv
+        assert "txn.fanout_count = '{default: {5{level}}};" in bench.sequence_sv
         assert "c_fanout_count_density" not in bench.transaction_sv
 
     def test_wide_localparam_and_unpacked_output_ports_emit_valid_sv_bounds(self) -> None:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — The generated proof job of the UVM bundle, run with SymbiYosys
@@ -130,17 +130,17 @@ def test_a_module_without_a_property_gets_no_job(tmp_path: Path, source: str) ->
     assert "_bind" not in (bundle / f"{name}.f").read_text(encoding="utf-8")
 
 
-def test_the_simulator_list_names_the_module_and_every_source(tmp_path: Path) -> None:
-    """The Makefile starts the simulator with this list, which the bundle did not hold before."""
+def test_the_simulator_list_names_the_module_and_the_files_with_modules(tmp_path: Path) -> None:
+    """The Makefile starts the simulator with this list; the top file includes the classes."""
     name, bundle = _write(tmp_path, COUNTER)
     listed = [
         line
         for line in (bundle / f"{name}.f").read_text(encoding="utf-8").splitlines()
-        if not line.startswith("//")
+        if not line.startswith(("//", "+incdir+"))
     ]
     assert f"FLIST  = {name}.f" in (bundle / "Makefile").read_text(encoding="utf-8")
     assert all((bundle / entry).is_file() for entry in listed)
-    assert sorted(listed) == sorted([f"../{name}.v", *(path.name for path in bundle.glob("*.sv"))])
+    assert listed == [f"../{name}.v", f"tb_{name}_top.sv", f"{name}_bind.sv"]
 
 
 @pytest.mark.parametrize(("source", "values"), [(LIF, ("0", "1")), (COUNTER, ("1", "0"))])
@@ -151,4 +151,4 @@ def test_the_testbench_starts_in_reset_and_leaves_it(source: str, values: tuple[
     top = UVMGenerator().generate(rtl).top_sv
     reset = rtl.reset_port.name
     assert f"logic {reset} = {values[0]};" in top
-    assert f"{reset} = {values[0]};\n        #20;\n        {reset} = {values[1]};" in top
+    assert f"repeat (3) @(negedge clk);\n        {reset} = {values[1]};" in top

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6186
+    "test_files": 6190
   },
   "documentation": {
     "public_pages": [
@@ -9424,6 +9424,7 @@
       "tests/test_utils_rng_contracts.py",
       "tests/test_uvm_gen/test_uvm_gen_architecture.py",
       "tests/test_uvm_gen/test_uvm_gen_assertion_bind.py",
+      "tests/test_uvm_gen/test_uvm_gen_bundle.py",
       "tests/test_uvm_gen/test_uvm_gen_configuration.py",
       "tests/test_uvm_gen/test_uvm_gen_coverage_target.py",
       "tests/test_uvm_gen/test_uvm_gen_formal_links.py",
@@ -9436,6 +9437,9 @@
       "tests/test_uvm_gen/test_uvm_gen_regression_list.py",
       "tests/test_uvm_gen/test_uvm_gen_rtl_module_parsing.py",
       "tests/test_uvm_gen/test_uvm_gen_scc_coverage.py",
+      "tests/test_uvm_gen/test_uvm_gen_scoreboard_comparison.py",
+      "tests/test_uvm_gen/test_uvm_gen_simulation.py",
+      "tests/test_uvm_gen/test_uvm_gen_stimulus_limits.py",
       "tests/test_uvm_gen/test_uvm_gen_toggle_coverage.py",
       "tests/test_uvm_gen/test_uvm_gen_uvm_generator.py",
       "tests/test_uvm_gen/uvm_gen_support.py",

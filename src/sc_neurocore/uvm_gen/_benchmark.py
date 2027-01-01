@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Generated UVM benchmark artifact contract
@@ -63,8 +63,10 @@ class UVMBenchmark:
             artifacts["Makefile"] = self.makefile
         if self.filelist:
             # What the simulator reads through the Makefile; the module itself lies one folder up.
-            sources = [SPDX_HEADER, f"../{self.module_name}.v"]
-            sources += [name for name in self.filelist if name.endswith(".sv")]
+            # The top file includes the files of the classes.
+            sources = [SPDX_HEADER, "+incdir+.", f"../{self.module_name}.v"]
+            tops = (f"tb_{self.module_name}_top.sv", f"{self.module_name}_bind.sv")
+            sources += [name for name in tops if name in self.filelist]
             artifacts[f"{self.module_name}.f"] = "\n".join(sources) + "\n"
         if self.regression_list:
             artifacts["regression.list"] = self.regression_list

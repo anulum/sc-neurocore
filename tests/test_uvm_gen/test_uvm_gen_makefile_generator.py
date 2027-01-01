@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sc_neurocore.uvm_gen.uvm_gen import (
     SIM_TARGETS,
     UVMGenerator,
@@ -44,7 +46,26 @@ class TestMakefileGenerator:
         assert "regression:" in bench.makefile
 
     def test_sim_targets_defined(self) -> None:
-        """VCS, Questa and Xcelium are known simulators."""
+        """VCS, Questa, Xcelium and Verilator are known simulators."""
         assert "vcs" in SIM_TARGETS
         assert "questa" in SIM_TARGETS
         assert "xcelium" in SIM_TARGETS
+        assert "verilator" in SIM_TARGETS
+
+    @pytest.mark.parametrize("name", list(SIM_TARGETS))
+    def test_the_makefile_starts_the_chosen_simulator(self, name: str) -> None:
+        """Compilation, run and coverage are the commands of that simulator."""
+        makefile = UVMGenerator(simulator=name).generate(lif_module()).makefile
+        target = SIM_TARGETS[name]
+        assert f"({name})" in makefile.splitlines()[0]
+        compiled = target.compile_cmd.format(flist="sc_lif_neuron.f", module="sc_lif_neuron")
+        assert f"compile:\n\t{compiled}\n" in makefile
+        assert "TESTNAME=$(TEST)" in makefile and "TESTNAME=$$test" in makefile
+        assert f"coverage:\n\t{target.coverage_cmd}\n" in makefile
+        # Make would read $UVM_HOME as the variable U and the text VM_HOME
+        assert "$UVM_HOME" not in makefile
+
+    def test_an_unknown_simulator_is_refused(self) -> None:
+        """The refusal lists the known ones; the Makefile of another one is not written instead."""
+        with pytest.raises(ValueError, match="vcs, questa, xcelium, verilator, got 'icarus'"):
+            UVMGenerator(simulator="icarus")

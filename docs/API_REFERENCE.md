@@ -89334,16 +89334,82 @@ Complete generated UVM testbench.
 ## Module `uvm_gen._config`
 
 ### Class `StimulusConfig`
-Configuration for randomised SC bitstream stimulus.
+What the sequences of a generated bench send to the module under test.
 
+Attributes
+----------
+num_transactions : int, default=1000
+    Random transactions of one run.
+bitstream_density_range : Tuple&#91;float, float&#93;, default=(0.1, 0.9)
+    Smallest and largest share of ones in a random word.
+lfsr_seed_range : Tuple&#91;int, int&#93;, default=(1, 65535)
+    Smallest and largest start value of the 16-bit shift register that fills the inputs of
+    the LFSR sequence. Zero is no start value, because the register would stay at zero.
+enable_corner_cases : bool, default=True
+    Whether there is a test that sets every input bit to 0 and then to 1.
+max_consecutive_ones : int, default=32
+    Longest run of ones in a random word.
+max_consecutive_zeros : int, default=32
+    Longest run of zeros in a random word.
+
+- **__post_init__**()
+  - Check a new configuration as :meth:`check` does.
+- **check**()
+  - Refuse values from which no sequence can be made.
 
 ### Class `CoverageSpec`
-Functional coverage specification.
+Which values a run of a generated bench has to reach.
 
+Attributes
+----------
+bitstream_density_bins : int, default=10
+    Bins for the number of ones in an input word.
+spike_rate_bins : int, default=5
+    Bins for the number of ones in an output word.
+scc_bins : int, default=8
+    Bins for the ones that the first two input words have at the same place.
+cross_coverage : bool, default=True
+    Whether every input word is crossed with every output.
+toggle_coverage : bool, default=True
+    Whether an input word must be all zeros, all ones and in four ranges between.
+target_percent : float, default=95.0
+    Coverage below which the run warns.
+formal_property_map : Dict&#91;str, str&#93;, default=field(default_factory=dict)
+    Must stay empty. The properties of the outputs follow from the ports of the module, so
+    a map of other ones would have no effect.
+
+- **__post_init__**()
+  - Check a new specification as :meth:`check` does.
+- **check**()
+  - Refuse a map of properties, which the generator does not read.
 
 ### Class `ScoreboardConfig`
-Scoreboard configuration for golden model comparison.
+What the scoreboard of a generated bench counts and compares.
 
+Attributes
+----------
+tolerance_bits : int, default=0
+    Bits in which an output word may differ from its reference.
+check_popcount : bool, default=True
+    Whether the number of ones in each output word is reported.
+check_probability : bool, default=True
+    Whether the share of ones over the whole run is reported for each unsigned output
+    word. A signed word is a number and no bitstream.
+check_spike_timing : bool, default=True
+    Whether the ones at each output of one bit, and at each output named as a spike, are
+    reported with their time and counted.
+check_golden_comparison : bool, default=False
+    Whether each output word is compared with its reference.
+golden_model_type : str, default="bit_true"
+    Kind of the reference. The only kind is a bit-true expression.
+golden_expressions : Dict&#91;str, str&#93;, default=field(default_factory=dict)
+    SystemVerilog expression for each output word, in which ``txn`` holds the inputs at
+    the same clock edge. An output that appears a clock edge later does not agree with it.
+
+- **__post_init__**()
+  - Check a new configuration as :meth:`check` does.
+- **check**()
+  - Refuse a comparison that the generator cannot write.
 
 ### Class `FormalLink`
 Link between UVM assertions and SymbiYosys formal proofs.
@@ -89360,7 +89426,23 @@ Simulation tool target for Makefile generation.
 ### Class `UVMGenerator`
 Generates complete UVM verification IP from an RTL module spec.
 
-- **__init__**(stimulus, coverage, scoreboard)
+Parameters
+----------
+stimulus : Optional&#91;StimulusConfig&#93;, default=None
+    What the sequences send; the defaults of the class when omitted.
+coverage : Optional&#91;CoverageSpec&#93;, default=None
+    What the run has to reach; the defaults of the class when omitted.
+scoreboard : Optional&#91;ScoreboardConfig&#93;, default=None
+    What is counted and compared; the defaults of the class when omitted.
+simulator : str, default="vcs"
+    Simulator that the Makefile starts, a name in ``SIM_TARGETS``.
+
+Raises
+------
+ValueError
+    There is no such simulator.
+
+- **__init__**(stimulus, coverage, scoreboard, simulator)
 - **generate**(rtl)
   - Generate the complete UVM testbench for an RTL module.
 - **generate_multi**(modules)

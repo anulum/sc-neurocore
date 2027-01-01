@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — UVM generator modular-architecture contracts
@@ -33,6 +33,7 @@ _MODULE_PATHS = {
     "_generator": _REPO_ROOT / "src/sc_neurocore/uvm_gen/_generator.py",
     "_harness_emitters": _REPO_ROOT / "src/sc_neurocore/uvm_gen/_harness_emitters.py",
     "_rtl": _REPO_ROOT / "src/sc_neurocore/uvm_gen/_rtl.py",
+    "_stimulus_emitters": _REPO_ROOT / "src/sc_neurocore/uvm_gen/_stimulus_emitters.py",
     "uvm_gen": _REPO_ROOT / "src/sc_neurocore/uvm_gen/uvm_gen.py",
 }
 _EXPECTED_DEPENDENCIES = {
@@ -46,9 +47,11 @@ _EXPECTED_DEPENDENCIES = {
         "_config",
         "_harness_emitters",
         "_rtl",
+        "_stimulus_emitters",
     },
-    "_harness_emitters": {"_config", "_rtl"},
+    "_harness_emitters": {"_component_emitters", "_config", "_rtl"},
     "_rtl": set(),
+    "_stimulus_emitters": {"_config", "_rtl"},
     "uvm_gen": {"_benchmark", "_config", "_generator", "_rtl"},
 }
 _EXPECTED_CLASS_OWNERS = {
@@ -107,7 +110,8 @@ _EXPECTED_SIGNATURES = {
     "'str' = '', makefile: 'str' = '', regression_list: 'str' = '', filelist: "
     "'List[str]' = <factory>) -> None",
     "UVMGenerator": "(stimulus: 'Optional[StimulusConfig]' = None, coverage: "
-    "'Optional[CoverageSpec]' = None, scoreboard: 'Optional[ScoreboardConfig]' = None)",
+    "'Optional[CoverageSpec]' = None, scoreboard: 'Optional[ScoreboardConfig]' = None, "
+    "simulator: 'str' = 'vcs')",
 }
 # ``PortDirection`` and ``PortType`` are ``enum.Enum`` subclasses. ``inspect``
 # reports the CPython enum-metaclass call signature for them, and that string
@@ -145,12 +149,12 @@ endmodule
 """,
 }
 _EXPECTED_PAYLOAD_DIGESTS = {
-    "dense:configured": "d3e626cb0e83a7ea043e5f0d142ae56a8f61694a5989268602dc5d89dc87a4c8",
-    "dense:default": "9f88a01c0b833ec9f4620163d77a0d6d08a5cc0781f9de57b81e08246f86d8c9",
-    "empty_data:configured": "d393dfb2314c45a5c84f87f31445e35de1b15db03a946e51a29b5090a84f5f56",
-    "empty_data:default": "298c601309f8c07c985c99fb04b43208f823f73a2d4c26770dd4bc264a813628",
-    "lif:configured": "d060271e70aaa4067f834290f4d177983e806cf45463742f889963806e02f944",
-    "lif:default": "efa4f327a890f5b3c453db6c355ab6918616d834c6f2405ae254d6746d643d5a",
+    "dense:configured": "9211bb67a81b67ff5915b12c8874616ddfb53e0b9be8e1405706f3ba6b289a33",
+    "dense:default": "80375f9761c757839ce8e8177dc2bc153bdc0e7e4540ebd355224443a395df0d",
+    "empty_data:configured": "c18c4a3b5a0a3fe7e74e82084222f2ff0b4b3f7396ff49753c7921cd98a1dc18",
+    "empty_data:default": "5619deed1f56786f1ea3612e725f9b7a91aeca3cb8f201e694f317679dd829fa",
+    "lif:configured": "36f10f7a0df3f2aaf4899dcb34dd65b06d70a455ebec594a7cc552d55e663d22",
+    "lif:default": "7297032c5ea6903248b27bf5bb62dc81f4791d1e5e55139958cc2438e989d197",
 }
 
 
@@ -279,8 +283,8 @@ def test_uvm_facades_preserve_exports_signatures_and_pickle_identity() -> None:
     assert uvm_gen.SIM_TARGETS is historical_facade.SIM_TARGETS
 
 
-def test_uvm_generated_payloads_remain_parent_byte_exact() -> None:
-    """Representative generated bundles match their pinned deterministic SHA-256 digests."""
+def test_uvm_generated_payloads_are_the_recorded_ones() -> None:
+    """A change of a generated text shows here, so that it is made on purpose."""
     actual: dict[str, str] = {}
     for source_name, source in _SOURCE_CASES.items():
         actual[f"{source_name}:default"] = _payload_digest(uvm_gen.UVMGenerator(), source)
@@ -343,7 +347,7 @@ def test_scalar_and_zero_width_metadata_retain_width_specific_fallbacks() -> Non
     benchmark = uvm_gen.UVMGenerator().generate(rtl)
 
     assert "c_enable_density" not in benchmark.transaction_sv
-    assert "txn.enable = '0" not in benchmark.sequence_sv
+    assert "txn.enable = next_bit();" in benchmark.sequence_sv
     assert "enable_activity" not in benchmark.coverage_sv
     assert "empty_out_toggle" not in benchmark.coverage_sv
     assert "empty_out_bounded" not in benchmark.bind_sv

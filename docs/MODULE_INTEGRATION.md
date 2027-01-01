@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — Where the larger modules live and what to start with
@@ -61,7 +61,7 @@ Writes the scripts of an ASIC flow for Yosys and OpenROAD.
 
 ### uvm_gen
 
-Writes a UVM test bench for an RTL module. No simulator of a vendor has run the generated bench yet.
+Writes a UVM test bench for an RTL module. Verilator has compiled and run such benches; no simulator of a vendor has yet.
 
 - **Source:** `src/sc_neurocore/uvm_gen/`
 - **Tests:** `tests/test_uvm_gen/`

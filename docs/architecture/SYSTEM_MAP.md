@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — System architecture map -->
@@ -376,8 +376,9 @@ spatial, ensembles — research prototypes not yet wired into the `Network` core
 
 `asic_flow` · `chiplet` · `uvm_gen` · `verification` · `formal` · `safety_cert`
 → ASIC flow, chiplet, formal proofs, UVM, and safety-evidence organisation.
-**MAINTAINED** (asic_flow, chiplet, formal; safety_cert as a library-only,
-non-certifying evidence surface) / DRAFT (uvm_gen, verification).
+**MAINTAINED** (asic_flow, chiplet, formal; uvm_gen, tried with Verilator and with no
+simulator of a vendor; safety_cert as a library-only, non-certifying evidence
+surface) / DRAFT (verification).
 
 ### I. Acceleration & polyglot — *Core*
 

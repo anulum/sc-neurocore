@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7429
+expected_file_count = 7434
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -4630,11 +4630,15 @@ rationale = "Public UVM benchmark generation orchestrator behind the stable faca
 
 [[file]]
 path = "src/sc_neurocore/uvm_gen/_component_emitters.py"
-rationale = "Deterministic UVM transaction, sequence, component, and environment emitters."
+rationale = "Deterministic UVM driver, monitor, scoreboard, coverage, and environment emitters."
 
 [[file]]
 path = "src/sc_neurocore/uvm_gen/_harness_emitters.py"
 rationale = "Deterministic top-level, formal, simulator, and regression harness emitters."
+
+[[file]]
+path = "src/sc_neurocore/uvm_gen/_stimulus_emitters.py"
+rationale = "Deterministic UVM transaction and sequence emitters with the limits of the stimulus."
 
 [[file]]
 path = "src/sc_neurocore/uvm_gen/__init__.py"
@@ -14531,6 +14535,22 @@ rationale = "Exercise the UVM testbench generator: multi dut."
 [[file]]
 path = "tests/test_uvm_gen/test_uvm_gen_regression_list.py"
 rationale = "Exercise the UVM testbench generator: regression list."
+
+[[file]]
+path = "tests/test_uvm_gen/test_uvm_gen_bundle.py"
+rationale = "Follow the names of a generated test bench from its Makefile to its files and classes."
+
+[[file]]
+path = "tests/test_uvm_gen/test_uvm_gen_scoreboard_comparison.py"
+rationale = "Hold each setting of the generated scoreboard and coverage against the text it changes."
+
+[[file]]
+path = "tests/test_uvm_gen/test_uvm_gen_simulation.py"
+rationale = "Compile a generated test bench with Verilator and run each of its tests."
+
+[[file]]
+path = "tests/test_uvm_gen/test_uvm_gen_stimulus_limits.py"
+rationale = "Hold the limits in the generated stimulus against every possible word."
 
 [[file]]
 path = "tests/test_uvm_gen/test_uvm_gen_scc_coverage.py"

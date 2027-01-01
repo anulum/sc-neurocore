@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — UVM benchmark generation orchestration
@@ -20,13 +20,12 @@ from sc_neurocore.uvm_gen._component_emitters import (
     _emit_env,
     _emit_monitor,
     _emit_scoreboard,
-    _emit_sequence,
-    _emit_transaction,
 )
 from sc_neurocore.uvm_gen._config import (
     CoverageSpec,
     FormalLink,
     ScoreboardConfig,
+    SIM_TARGETS,
     StimulusConfig,
 )
 from sc_neurocore.uvm_gen._harness_emitters import (
@@ -39,23 +38,66 @@ from sc_neurocore.uvm_gen._harness_emitters import (
     _generate_formal_links,
 )
 from sc_neurocore.uvm_gen._rtl import RTLModule
+from sc_neurocore.uvm_gen._stimulus_emitters import _emit_sequence, _emit_transaction
 
 
 class UVMGenerator:
-    """Generates complete UVM verification IP from an RTL module spec."""
+    """Generates complete UVM verification IP from an RTL module spec.
+
+    Parameters
+    ----------
+    stimulus : Optional[StimulusConfig], default=None
+        What the sequences send; the defaults of the class when omitted.
+    coverage : Optional[CoverageSpec], default=None
+        What the run has to reach; the defaults of the class when omitted.
+    scoreboard : Optional[ScoreboardConfig], default=None
+        What is counted and compared; the defaults of the class when omitted.
+    simulator : str, default="vcs"
+        Simulator that the Makefile starts, a name in ``SIM_TARGETS``.
+
+    Raises
+    ------
+    ValueError
+        There is no such simulator.
+    """
 
     def __init__(
         self,
         stimulus: Optional[StimulusConfig] = None,
         coverage: Optional[CoverageSpec] = None,
         scoreboard: Optional[ScoreboardConfig] = None,
+        simulator: str = "vcs",
     ):
+        if simulator not in SIM_TARGETS:
+            raise ValueError(
+                f"simulator must be one of {', '.join(SIM_TARGETS)}, got {simulator!r}"
+            )
         self.stimulus = stimulus or StimulusConfig()
         self.coverage = coverage or CoverageSpec()
         self.scoreboard = scoreboard or ScoreboardConfig()
+        self.simulator = simulator
 
     def generate(self, rtl: RTLModule) -> UVMBenchmark:
-        """Generate the complete UVM testbench for an RTL module."""
+        """Generate the complete UVM testbench for an RTL module.
+
+        Parameters
+        ----------
+        rtl : RTLModule
+            Module under test.
+
+        Returns
+        -------
+        UVMBenchmark
+            Text of every file.
+
+        Raises
+        ------
+        ValueError
+            A configuration holds a value without a meaning, an input word cannot meet the
+            density range and the longest runs, or an output to compare has no reference.
+        """
+        for settings in (self.stimulus, self.coverage, self.scoreboard):
+            settings.check()
         return UVMBenchmark(
             module_name=rtl.name,
             transaction_sv=self._emit_transaction(rtl),
@@ -103,7 +145,7 @@ class UVMGenerator:
         return _emit_env(rtl)
 
     def _emit_top(self, rtl: RTLModule) -> str:
-        return _emit_top(rtl)
+        return _emit_top(rtl, self.stimulus)
 
     def _emit_sby(self, rtl: RTLModule) -> str:
         return _emit_sby(rtl)
@@ -114,11 +156,11 @@ class UVMGenerator:
     def _emit_bind(self, rtl: RTLModule) -> str:
         return _emit_bind(rtl)
 
-    def _emit_makefile(self, rtl: RTLModule, sim: str = "vcs") -> str:
-        return _emit_makefile(rtl, sim)
+    def _emit_makefile(self, rtl: RTLModule) -> str:
+        return _emit_makefile(rtl, self.stimulus, self.simulator)
 
     def _emit_regression_list(self, rtl: RTLModule) -> str:
-        return _emit_regression_list(rtl)
+        return _emit_regression_list(rtl, self.stimulus)
 
     def generate_formal_links(self, rtl: RTLModule) -> List[FormalLink]:
         """Generate formal-to-dynamic links for existing SymbiYosys modules."""
