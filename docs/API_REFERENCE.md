@@ -88324,15 +88324,16 @@ Spike-Driven Self-Attention (SSA).
 Replaces Q*K^T softmax with spike-based masking:
   Attention = SpikeFn(Q_linear(S)) * SpikeFn(K_linear(S))^T * V_linear(S)
 
-All operations reduce to AND gates on binary spikes —
-zero multiplications, pure SC-compatible logic.
+Each head attends with its own part of the projections. The attention
+itself reduces to AND gates on binary spikes; the linear projections
+before and after it multiply.
 
 Attributes
 ----------
 embed_dim : int
     Embedding dimension.
 num_heads : int, default=1
-    Number of attention heads.
+    Number of attention heads, a divisor of ``embed_dim``.
 T : int, default=8
     Number of simulation timesteps.
 threshold : float, default=1.0

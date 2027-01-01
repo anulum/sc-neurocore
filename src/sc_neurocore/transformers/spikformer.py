@@ -33,15 +33,16 @@ class SpikeDrivenAttention:
     Replaces Q*K^T softmax with spike-based masking:
       Attention = SpikeFn(Q_linear(S)) * SpikeFn(K_linear(S))^T * V_linear(S)
 
-    All operations reduce to AND gates on binary spikes —
-    zero multiplications, pure SC-compatible logic.
+    Each head attends with its own part of the projections. The attention
+    itself reduces to AND gates on binary spikes; the linear projections
+    before and after it multiply.
 
     Attributes
     ----------
     embed_dim : int
         Embedding dimension.
     num_heads : int, default=1
-        Number of attention heads.
+        Number of attention heads, a divisor of ``embed_dim``.
     T : int, default=8
         Number of simulation timesteps.
     threshold : float, default=1.0
@@ -55,6 +56,12 @@ class SpikeDrivenAttention:
 
     def __post_init__(self) -> None:
         """Derive the head dimension and initialise the projection weights."""
+        if self.embed_dim < 1 or self.num_heads < 1 or self.embed_dim % self.num_heads:
+            raise ValueError(
+                f"num_heads must divide embed_dim, got {self.num_heads} and {self.embed_dim}"
+            )
+        if self.T < 1:
+            raise ValueError(f"T must be positive, got {self.T}")
         self.head_dim = self.embed_dim // self.num_heads
         rng = np.random.RandomState(42)
         # Linear projections (Q, K, V)
@@ -92,13 +99,15 @@ class SpikeDrivenAttention:
             x = x[np.newaxis]
 
         seq_len = x.shape[0]
-        # Linear projections
-        Q_proj = x @ self.W_q
-        K_proj = x @ self.W_k
-        V_proj = x @ self.W_v
+        # Linear projections, each head its own part: (heads, seq, head_dim)
+        parts = (seq_len, self.num_heads, self.head_dim)
+        Q_proj, K_proj, V_proj = (
+            (x @ weights).reshape(parts).transpose(1, 0, 2)
+            for weights in (self.W_q, self.W_k, self.W_v)
+        )
 
         # Accumulate over T timesteps with spike-driven attention
-        output_acc = np.zeros_like(x)
+        output_acc = np.zeros_like(V_proj)
         v_q = np.zeros_like(Q_proj)
         v_k = np.zeros_like(K_proj)
 
@@ -112,14 +121,16 @@ class SpikeDrivenAttention:
 
             # SSA: spike AND instead of softmax
             # attn_weights[i,j] = Q_spikes[i] AND K_spikes[j] (dot product of binary)
-            attn = Q_spikes @ K_spikes.T  # (seq, seq) — counts of matching spikes
+            # (heads, seq, seq) — counts of matching spikes
+            attn = Q_spikes @ K_spikes.transpose(0, 2, 1)
             scale = max(np.sqrt(self.head_dim), 1.0)
             attn = attn / scale
 
             # Weighted sum of V
             output_acc += attn @ V_proj
 
-        output: np.ndarray[Any, Any] = (output_acc / self.T) @ self.W_out
+        joined = output_acc.transpose(1, 0, 2).reshape(seq_len, self.embed_dim)
+        output: np.ndarray[Any, Any] = (joined / self.T) @ self.W_out
 
         if squeeze:
             output = output[0]

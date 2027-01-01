@@ -3,8 +3,9 @@
 Transformers dominate sequence modelling, but their quadratic attention
 mechanism is expensive on hardware. Spiking transformers replace
 float-point matrix multiplications with binary spike operations —
-AND gates instead of multipliers. SC-NeuroCore provides native
-implementations that compile directly to FPGA.
+AND gates instead of multipliers. SC-NeuroCore provides NumPy
+implementations to study them. Their weights are random; the package
+neither trains them nor turns them into circuits yet.
 
 ## Background
 
@@ -106,14 +107,15 @@ for t in range(200):
 The SSM evolves a hidden state h:
 
 ```text
-h[t] = A @ h[t-1] + B @ x[t]     # linear state update
+h[t] = A * h[t-1] + B @ x[t]       # linear state update, A is a diagonal
 y[t] = C @ h[t]                    # linear readout
-spike[t] = y[t] > threshold        # spike output gate
+v[t] = v[t-1] + y[t]               # membrane of the output neuron
+spike[t] = v[t] >= threshold       # a spike takes the threshold off v[t]
 ```
 
-Where A is the state transition matrix (learnable, initialised as
-HiPPO for long-range memory), B is the input projection, and C is the
-readout. The spike gate makes the output event-driven.
+Where A holds one decay for each state, `exp(-dt * |a|)` with a random `a`,
+B is the input projection, and C is the readout. All three are fixed random
+values here, not trained ones. The spike gate makes the output event-driven.
 
 **Memory advantage:** Standard attention stores an n×n matrix. SSM
 stores only the d_state-dimensional hidden state — O(1) regardless of
@@ -121,9 +123,9 @@ sequence length.
 
 ## CPG Positional Encoding
 
-Standard sinusoidal positional encoding is static. Central Pattern
-Generator (CPG) encoding uses coupled oscillators with phase
-relationships — biologically inspired and naturally spike-compatible:
+Central Pattern Generator (CPG) encoding gives each dimension an oscillator
+with its own frequency and phase. The oscillators are independent of each
+other, and their values between 0 and 1 serve as spike probabilities:
 
 ```python
 from sc_neurocore.transformers import CPGPositionalEncoding
@@ -140,10 +142,8 @@ print(f"Continuous: mean={pos_enc.mean():.3f}, std={pos_enc.std():.3f}")
 print(f"Spike rate: {pos_spikes.mean():.3f}")
 ```
 
-CPG encoding has two advantages over sinusoidal:
-
-1. **Phase relationships** encode relative position (not just absolute)
-2. **Spike-compatible** — directly usable in spiking attention without conversion
+The values are probabilities already, so spiking attention can use the
+encoding without a conversion.
 
 ## Why SC + Spiking Transformers Are a Natural Match
 
@@ -159,51 +159,9 @@ SSA uses AND operations between binary spike vectors for attention:
 attention_weight[i,j] = spike_Q[i] AND spike_K[j]
 ```
 
-These are the same operation. SC-NeuroCore's FPGA pipeline compiles
-SSA attention directly to AND-gate arrays — matching the mathematical
-structure of stochastic computing with the architectural structure of
-spiking transformers.
-
-On an iCE40 UP5K, a 4-head SSA attention layer for 32 tokens × 64 dims
-requires ~200 LUTs (AND gates + routing). The equivalent float32
-softmax attention would require ~4000 LUTs (multipliers + exp + div).
-That's a **20× resource reduction** from the spike-driven approach.
-
-## Integration with Training
-
-Train a spiking transformer using surrogate gradients:
-
-```python
-# In the Studio Training Monitor, select:
-# - Architecture: SpikeDrivenAttention-based model
-# - Surrogate: atan_surrogate (best for binary attention gates)
-# - Learn threshold: True (attention sparsity adapts during training)
-```
-
-Or from Python:
-
-```python
-from sc_neurocore.training import atan_surrogate
-
-# The attention threshold is learnable — training optimises
-# the sparsity of the attention pattern
-ssa = SpikeDrivenAttention(
-    embed_dim=64, num_heads=4, T=8,
-    threshold=1.0,  # initial, will be optimised
-)
-```
-
-## Compile to FPGA
-
-```bash
-# From the Studio:
-# 1. Design SSA layer in ODE mode
-# 2. Click IR → SV → FPGA
-# 3. View resource utilisation
-
-# Or from CLI:
-sc-neurocore deploy model.nir --target ice40
-```
+These are the same operation, so a circuit for this attention will consist
+of AND gates and counters. SC-NeuroCore does not generate one yet, and its
+size has not been measured.
 
 ## References
 

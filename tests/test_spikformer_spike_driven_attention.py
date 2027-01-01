@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestSpikeDrivenAttention from former test_spikformer.py
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.transformers.spikformer import (
     SpikeDrivenAttention,
 )
@@ -70,3 +71,41 @@ class TestSpikeDrivenAttention:
         out = ssa.forward(x)
         # Very low threshold should produce non-zero output from spike activity
         assert out.shape == (4, 8)
+
+    def test_every_head_attends_with_its_own_part(self) -> None:
+        """Four heads are four small attentions side by side, before the output projection."""
+        rng = np.random.default_rng(4)
+        x = rng.random((6, 16)) * 4.0
+        whole = SpikeDrivenAttention(embed_dim=16, num_heads=4, T=8)
+        whole.W_out = np.eye(16)
+        outputs = []
+        for head in range(4):
+            part = SpikeDrivenAttention(embed_dim=16, T=8)
+            columns = slice(4 * head, 4 * head + 4)
+            for name in ("W_q", "W_k", "W_v"):
+                weights = np.zeros((16, 16))
+                weights[:, columns] = getattr(whole, name)[:, columns]
+                setattr(part, name, weights)
+            part.W_out = np.eye(16)
+            # One head divides by the root of 16 dimensions, each of four by the root of 4.
+            outputs.append(2.0 * part.forward(x)[:, columns])
+        result = whole.forward(x)
+        np.testing.assert_allclose(result, np.hstack(outputs), rtol=1e-12)
+        assert not np.allclose(result, 0.0)
+        one_head = SpikeDrivenAttention(embed_dim=16, num_heads=1, T=8)
+        one_head.W_out = np.eye(16)
+        assert not np.allclose(result, one_head.forward(x))
+
+    def test_spikes_of_an_integer_type_are_accepted(self) -> None:
+        """Binary input gives the same as the same numbers in floating point."""
+        spikes = np.random.default_rng(2).integers(0, 2, (5, 8), dtype=np.int8)
+        attention = SpikeDrivenAttention(embed_dim=8, num_heads=2)
+        np.testing.assert_array_equal(
+            attention.forward(spikes), attention.forward(spikes.astype(np.float64))
+        )
+
+    @pytest.mark.parametrize(("heads", "steps"), [(3, 8), (0, 8), (2, 0)])
+    def test_heads_that_do_not_fit_are_refused(self, heads: int, steps: int) -> None:
+        """A head needs a whole number of dimensions, and a run at least one timestep."""
+        with pytest.raises(ValueError, match="num_heads must divide|T must be positive"):
+            SpikeDrivenAttention(embed_dim=16, num_heads=heads, T=steps)

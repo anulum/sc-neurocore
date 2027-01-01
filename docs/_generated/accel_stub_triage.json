@@ -10749,7 +10749,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 30,
+        "operators": 28,
         "basis": "a"
       },
       "stubs": [
@@ -10757,7 +10757,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/spikformer.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "15/48",
+          "verbatim_line_share": "14/48",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -10766,7 +10766,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/transformers/spikformer.jl",
           "rule": "header",
-          "verbatim_line_share": "17/81",
+          "verbatim_line_share": "15/81",
           "loaders": [],
           "named_by": [],
           "declared": null
