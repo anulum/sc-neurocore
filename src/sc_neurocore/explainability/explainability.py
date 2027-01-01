@@ -27,6 +27,7 @@ unlinked nodes beside it.
 from __future__ import annotations
 
 import hashlib
+import json
 import time
 from dataclasses import dataclass, field
 from enum import Enum
@@ -74,31 +75,29 @@ class LFSRReplay:
     Parameters
     ----------
     seed : int
-        Non-zero seed. The register keeps its low 16 bits, so a seed that is a
-        non-zero multiple of 65536 starts a register of 0, which never leaves
-        0.
+        The seed; its low 16 bits start the register and must not be zero.
 
     Attributes
     ----------
     initial_seed : int
-        The seed as given, not reduced to 16 bits.
+        The low 16 bits of the seed.
     reg : int
         The current 16-bit register value.
 
     Raises
     ------
     ValueError
-        If ``seed`` is 0.
+        If the low 16 bits of ``seed`` are 0, a state that the register never leaves.
     """
 
     initial_seed: int
     reg: int
 
     def __init__(self, seed: int) -> None:
-        if seed == 0:
-            raise ValueError("LFSR seed must be non-zero")
-        self.initial_seed = seed
-        self.reg = seed & 0xFFFF
+        self.initial_seed = seed & 0xFFFF
+        if self.initial_seed == 0:
+            raise ValueError("LFSR seed must be non-zero in its low 16 bits")
+        self.reg = self.initial_seed
 
     def step(self) -> int:
         """Advance one step, return new register value."""
@@ -133,12 +132,7 @@ class LFSRReplay:
         return bits
 
     def reset(self) -> None:
-        """Reset to initial seed for replay.
-
-        The register is set to ``initial_seed`` without the 16-bit reduction
-        the constructor applies, so for a seed above 65535 the register after
-        a reset differs from the one after construction.
-        """
+        """Reset to initial seed for replay."""
         self.reg = self.initial_seed
 
 
@@ -214,6 +208,8 @@ class DecisionNode:
         Layer of the neuron.
     contributing_neurons : List[str], default=field(default_factory=list)
         Names of the inputs given with the decision.
+    lfsr_seed : int, default=0
+        State of the generator at the first bit, 0 when not given.
     """
 
     neuron_id: str
@@ -230,6 +226,7 @@ class DecisionNode:
     threshold_q16: int = 0
     layer_id: str = ""
     contributing_neurons: List[str] = field(default_factory=list)
+    lfsr_seed: int = 0
 
     @property
     def is_leaf(self) -> bool:
@@ -275,6 +272,7 @@ class SpikeDecisionTree:
         layer_id: str = "",
         contributing_neurons: Optional[List[str]] = None,
         threshold_q16: int = 0,
+        lfsr_seed: int = 0,
     ) -> DecisionNode:
         """Record a spike decision from bitstream observation.
 
@@ -298,6 +296,8 @@ class SpikeDecisionTree:
             Names of the inputs.
         threshold_q16 : int, default=0
             Q16 threshold the bitstream was encoded with.
+        lfsr_seed : int, default=0
+            State of the generator at the first bit.
 
         Returns
         -------
@@ -328,6 +328,7 @@ class SpikeDecisionTree:
             layer_id=layer_id,
             contributing_neurons=contributing_neurons or [],
             threshold_q16=threshold_q16,
+            lfsr_seed=lfsr_seed,
         )
 
         if parent is not None:
@@ -523,14 +524,15 @@ class ProvenanceTrace:
     def chain_hash(self) -> str:
         """Hash of the entire provenance chain for tamper detection.
 
-        The SHA-256, as 64 hexadecimal characters, of every step's data hash
-        and stage in order. Descriptions enter only through the data hash of
-        a step without data; metadata and timestamps do not enter.
+        The SHA-256, as 64 hexadecimal characters, of every step's stage,
+        description, data hash and metadata in order. The times do not enter,
+        so a replay of the same decisions has the same hash.
         """
         h = hashlib.sha256()
         for step in self._steps:
-            h.update(step.data_hash.encode())
-            h.update(step.stage.encode())
+            fields = [step.stage, step.description, step.data_hash, step.metadata]
+            text = json.dumps(fields, sort_keys=True, default=str, allow_nan=False)
+            h.update(text.encode() + b"\n")
         return h.hexdigest()
 
     def to_list(self) -> List[Dict[str, Any]]:
@@ -628,8 +630,8 @@ class VerifiabilityReport:
     num_steps : int
         Steps of the provenance trace.
     all_hashes_valid : bool
-        The replay comparison's result, the same value as ``replay_matches``;
-        no hash is checked.
+        Whether the hash, popcount and decision of every node still follow
+        from its bits.
     decision_tree_depth : int
         Depth of the decision tree.
     total_spikes : int
@@ -637,7 +639,7 @@ class VerifiabilityReport:
     replay_seed : int
         The engine's seed.
     replay_matches : bool
-        Whether every replayed bitstream matched its stored one.
+        Whether the replay of every decision gave the same bits.
     regulatory : Optional[RegulatoryMetadata], default=None
         Traceability fields, as supplied.
     formal_properties : List[FormalPropertyLink], default=field(default_factory=list)
@@ -1235,7 +1237,7 @@ class ExplainabilityEngine:
         self.temporal = TemporalWindow()
         self.multi_layer = MultiLayerTrace()
         self.symbolic = SymbolicPath()
-        self._replayed_bitstreams: Dict[str, np.ndarray[Any, Any]] = {}
+        self._decisions: List[Tuple[DecisionNode, np.ndarray[Any, Any]]] = []
 
     def explain_spike(
         self,
@@ -1247,14 +1249,15 @@ class ExplainabilityEngine:
         timestep: int = 0,
         layer_id: str = "",
         contributing_neurons: Optional[List[str]] = None,
+        seed: Optional[int] = None,
+        observed: Optional[np.ndarray[Any, Any]] = None,
     ) -> DecisionNode:
         """Explain one spike decision via deterministic replay.
 
-        Replays the LFSR from the engine's seed, generates the bitstream, and
-        records the decision in the tree and trace. Every call starts from
-        the seed, so two neurons with the same Q16 threshold and length get
-        the same bitstream. The bitstream is stored under the neuron's name,
-        replacing one stored before.
+        Generates the bitstream from the state that the generator had, and
+        records the decision in the tree and trace. With the bits that the
+        network or the device gave, the decision is explained from them, and
+        :meth:`verify` tells whether the replay gives the same bits.
 
         Parameters
         ----------
@@ -1274,35 +1277,51 @@ class ExplainabilityEngine:
             Layer of the neuron.
         contributing_neurons : Optional[List[str]], default=None
             Names of the inputs.
+        seed : Optional[int], default=None
+            State of this neuron's generator at the first bit. ``None`` takes the engine's
+            seed, which is right for a generator that is reset before every bitstream.
+        observed : Optional[np.ndarray[Any, Any]], default=None
+            The bits of the decision, zeros and ones. ``None`` takes the replayed ones.
 
         Returns
         -------
         DecisionNode
             The recorded decision.
 
+        Raises
+        ------
+        ValueError
+            If ``observed`` does not hold ``bitstream_length`` zeros and ones. Nothing is
+            recorded then.
+
         Notes
         -----
-        A called function raises ``ValueError`` if a parameter is outside its range; nothing is
-        recorded then.
+        A called function raises ``ValueError`` if another parameter is outside its range;
+        nothing is recorded then either.
         """
         _validate_replay_parameters(
             threshold_q16=threshold_q16,
             bitstream_length=bitstream_length,
             spike_threshold_count=spike_threshold_count,
         )
+        replay = LFSRReplay(self.seed if seed is None else seed)
+        if observed is None:
+            bitstream = replay.encode(threshold_q16, bitstream_length)
+        else:
+            bitstream = np.array(observed, dtype=np.uint8)
+            if bitstream.shape != (bitstream_length,) or not np.array_equal(
+                bitstream, np.asarray(observed).astype(bool)
+            ):
+                raise ValueError(f"observed must hold {bitstream_length} zeros and ones")
 
         self.provenance.add_step(
             "input",
             f"Neuron {neuron_id}: threshold_q16={threshold_q16}, length={bitstream_length}",
         )
-
-        replay = LFSRReplay(self.seed)
-        bitstream = replay.encode(threshold_q16, bitstream_length)
-        self._replayed_bitstreams[neuron_id] = bitstream
-
+        source = "LFSR encode" if observed is None else "Observed, LFSR"
         self.provenance.add_step(
             "encoding",
-            f"LFSR encode seed={self.seed:#06x}, threshold={threshold_q16}",
+            f"{source} seed={replay.initial_seed:#06x}, threshold={threshold_q16}",
             data=bitstream,
         )
 
@@ -1315,7 +1334,9 @@ class ExplainabilityEngine:
             layer_id=layer_id,
             contributing_neurons=contributing_neurons,
             threshold_q16=threshold_q16,
+            lfsr_seed=replay.initial_seed,
         )
+        self._decisions.append((node, bitstream))
 
         self.temporal.add(node)
         self.multi_layer.add(node)
@@ -1347,12 +1368,8 @@ class ExplainabilityEngine:
     ) -> VerifiabilityReport:
         """Generate a verifiability report with full replay check.
 
-        Marks the provenance trace complete, then replays every stored
-        bitstream from the seed with the Q16 threshold and length of the
-        first node recorded under that neuron's name and compares the common
-        prefix. A neuron explained twice with other parameters is reported as
-        a mismatch only when the two bitstreams differ in their common
-        prefix; a changed length alone, or a nearby threshold, still matches.
+        Marks the provenance trace complete and replays every decision from
+        the seed, threshold and length of its node.
 
         Parameters
         ----------
@@ -1364,35 +1381,32 @@ class ExplainabilityEngine:
         Returns
         -------
         VerifiabilityReport
-            The chain hash, step count, tree depth, spike count, seed and the
-            replay result, given as both ``replay_matches`` and
-            ``all_hashes_valid``.
+            The chain hash, step count, tree depth, spike count, the engine's
+            seed, whether the replays gave the same bits (``replay_matches``)
+            and whether the nodes still agree with them (``all_hashes_valid``).
         """
         self.provenance.finalize()
 
-        all_match = True
-        for nid, stored_bs in self._replayed_bitstreams.items():
-            fresh = LFSRReplay(self.seed)
-            node = self.tree.get_node(nid)
-            if node is not None:
-                re_bs = fresh.encode(
-                    threshold=node.threshold_q16,
-                    length=node.bitstream_length,
-                )
-                if not np.array_equal(
-                    stored_bs[: min(len(stored_bs), len(re_bs))],
-                    re_bs[: min(len(stored_bs), len(re_bs))],
-                ):
-                    all_match = False
+        replay_matches = True
+        nodes_agree = True
+        for node, bits in self._decisions:
+            replayed = LFSRReplay(node.lfsr_seed).encode(node.threshold_q16, node.bitstream_length)
+            replay_matches &= np.array_equal(bits, replayed)
+            again = SpikeDecisionTree().add_decision(node.neuron_id, bits, node.threshold)
+            nodes_agree &= (again.bitstream_hash, again.popcount, again.decision) == (
+                node.bitstream_hash,
+                node.popcount,
+                node.decision,
+            )
 
         return VerifiabilityReport(
             chain_hash=self.provenance.chain_hash,
             num_steps=self.provenance.num_steps,
-            all_hashes_valid=all_match,
+            all_hashes_valid=nodes_agree,
             decision_tree_depth=self.tree.depth,
             total_spikes=self.tree.num_spikes,
             replay_seed=self.seed,
-            replay_matches=all_match,
+            replay_matches=replay_matches,
             regulatory=regulatory,
             formal_properties=formal_properties or [],
         )

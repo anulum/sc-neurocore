@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7420
+expected_file_count = 7421
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1527,6 +1527,10 @@ rationale = "State when a map stores a time step in each target."
 [[file]]
 path = "tests/test_experiments_demo_programs.py"
 rationale = "Behaviour of the pattern demonstrations started as programs"
+
+[[file]]
+path = "tests/test_explainability/test_explainability_validation.py"
+rationale = "Tests of the checks of a replayed decision."
 
 [[file]]
 path = "tests/test_fisher_posner_contracts.py"

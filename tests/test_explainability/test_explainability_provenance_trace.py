@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestProvenanceTrace from former test_explainability.py
@@ -72,3 +72,18 @@ class TestProvenanceTrace:
         data = np.array([1, 0, 1], dtype=np.uint8)
         step = trace.add_step("encode", "bits", data=data)
         assert len(step.data_hash) == 16
+
+    def test_every_recorded_field_enters_the_chain_hash(self) -> None:
+        """A change of the text, the metadata or the border between fields is seen."""
+        data = np.arange(4)
+        hashes = set()
+        for stage, text, metadata in [
+            ("decision", "spike", {"popcount": 3}),
+            ("decision", "no spike", {"popcount": 3}),
+            ("decision", "spike", {"popcount": 4}),
+            ("decisions", "pike", {"popcount": 3}),
+        ]:
+            trace = ProvenanceTrace()
+            trace.add_step(stage, text, data=data, metadata=metadata)
+            hashes.add(trace.chain_hash)
+        assert len(hashes) == 4

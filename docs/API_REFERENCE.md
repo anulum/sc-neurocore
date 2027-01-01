@@ -34164,21 +34164,19 @@ verification and replay-based auditing.
 Parameters
 ----------
 seed : int
-    Non-zero seed. The register keeps its low 16 bits, so a seed that is a
-    non-zero multiple of 65536 starts a register of 0, which never leaves
-    0.
+    The seed; its low 16 bits start the register and must not be zero.
 
 Attributes
 ----------
 initial_seed : int
-    The seed as given, not reduced to 16 bits.
+    The low 16 bits of the seed.
 reg : int
     The current 16-bit register value.
 
 Raises
 ------
 ValueError
-    If ``seed`` is 0.
+    If the low 16 bits of ``seed`` are 0, a state that the register never leaves.
 
 - **__init__**(seed)
 - **step**()
@@ -34244,6 +34242,8 @@ layer_id : str, default=""
     Layer of the neuron.
 contributing_neurons : List&#91;str&#93;, default=field(default_factory=list)
     Names of the inputs given with the decision.
+lfsr_seed : int, default=0
+    State of the generator at the first bit, 0 when not given.
 
 - **is_leaf**()
   - Whether the node has no children.
@@ -34264,7 +34264,7 @@ root : Optional&#91;DecisionNode&#93;
     The first node recorded without a parent.
 
 - **__init__**()
-- **add_decision**(neuron_id, bitstream, threshold, scc, parent, timestep, layer_id, contributing_neurons, threshold_q16)
+- **add_decision**(neuron_id, bitstream, threshold, scc, parent, timestep, layer_id, contributing_neurons, threshold_q16, lfsr_seed)
   - Record a spike decision from bitstream observation.
 - **depth**()
   - Number of levels below and including the root; 0 without a root.
@@ -34377,8 +34377,8 @@ chain_hash : str
 num_steps : int
     Steps of the provenance trace.
 all_hashes_valid : bool
-    The replay comparison's result, the same value as ``replay_matches``;
-    no hash is checked.
+    Whether the hash, popcount and decision of every node still follow
+    from its bits.
 decision_tree_depth : int
     Depth of the decision tree.
 total_spikes : int
@@ -34386,7 +34386,7 @@ total_spikes : int
 replay_seed : int
     The engine's seed.
 replay_matches : bool
-    Whether every replayed bitstream matched its stored one.
+    Whether the replay of every decision gave the same bits.
 regulatory : Optional&#91;RegulatoryMetadata&#93;, default=None
     Traceability fields, as supplied.
 formal_properties : List&#91;FormalPropertyLink&#93;, default=field(default_factory=list)
@@ -34570,7 +34570,7 @@ Notes
 :class:`LFSRReplay` raises ``ValueError`` if ``seed`` is 0.
 
 - **__init__**(seed)
-- **explain_spike**(neuron_id, threshold_q16, bitstream_length, spike_threshold_count, scc, timestep, layer_id, contributing_neurons)
+- **explain_spike**(neuron_id, threshold_q16, bitstream_length, spike_threshold_count, scc, timestep, layer_id, contributing_neurons, seed, observed)
   - Explain one spike decision via deterministic replay.
 - **verify**(regulatory, formal_properties)
   - Generate a verifiability report with full replay check.

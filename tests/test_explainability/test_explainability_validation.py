@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Explainability Validation Tests
@@ -10,14 +10,12 @@
 
 from __future__ import annotations
 
-from typing import cast
-
 import numpy as np
-import numpy.typing as npt
 import pytest
 
 from sc_neurocore.explainability.explainability import (
     ExplainabilityEngine,
+    LFSRReplay,
     MultiLayerTrace,
     SpikeDecisionTree,
 )
@@ -48,22 +46,56 @@ def test_empty_multi_layer_rate_is_zero() -> None:
     assert trace.spike_rate_at_layer("missing") == 0.0
 
 
-def test_verify_reports_mismatched_replay_evidence() -> None:
-    """Public verification fails closed when stored replay evidence is tampered."""
+def test_verify_reports_bits_that_the_replay_does_not_give() -> None:
+    """One wrong bit of the device is found; the decision still follows from its bits."""
     engine = ExplainabilityEngine(seed=0xACE1)
-    node = engine.explain_spike(
-        "n0", threshold_q16=32768, bitstream_length=32, spike_threshold_count=16
-    )
-    stored = cast(npt.NDArray[np.uint8], engine._replayed_bitstreams[node.neuron_id])
-    tampered = stored.copy()
-    tampered[0] = np.uint8(1 - int(tampered[0]))
-
-    engine._replayed_bitstreams[node.neuron_id] = tampered
-
+    observed = engine.replay_bitstream(32768, 32)
+    engine.explain_spike("n0", 32768, 32, 16, observed=observed)
+    assert engine.verify().replay_matches is True
+    observed[0] ^= 1
+    node = engine.explain_spike("n0", 32768, 32, 16, timestep=1, observed=observed)
+    assert node.popcount == observed.sum()
     report = engine.verify()
+    assert (report.replay_matches, report.all_hashes_valid) == (False, True)
 
-    assert report.replay_matches is False
-    assert report.all_hashes_valid is False
+
+def test_verify_reports_a_changed_node() -> None:
+    """A decision that was altered afterwards no longer follows from its bits."""
+    engine = ExplainabilityEngine()
+    node = engine.explain_spike("n0", 32768, 32, 16)
+    node.popcount += 1
+    report = engine.verify()
+    assert (report.replay_matches, report.all_hashes_valid) == (True, False)
+
+
+def test_a_neuron_is_replayed_at_every_timestep() -> None:
+    """Other thresholds, lengths and states of the generator belong to their own decision."""
+    engine = ExplainabilityEngine(seed=0xACE1)
+    generator = LFSRReplay(0x1234)
+    for timestep, (threshold, length) in enumerate([(1000, 64), (60000, 64), (30000, 40)]):
+        state = generator.reg
+        node = engine.explain_spike(
+            "n0",
+            threshold,
+            length,
+            20,
+            timestep=timestep,
+            seed=state,
+            observed=generator.encode(threshold, length),
+        )
+        assert node.lfsr_seed == state
+    report = engine.verify()
+    assert (report.replay_matches, report.all_hashes_valid) == (True, True)
+    assert report.num_steps == 9
+
+
+@pytest.mark.parametrize("bits", [[0, 1], [0, 2, 1], [0.5, 0, 1], [[0, 1, 1]]])
+def test_observed_bits_are_checked_before_the_trace(bits: list[object]) -> None:
+    """Another length or another number than zero and one is refused, and nothing is recorded."""
+    engine = ExplainabilityEngine()
+    with pytest.raises(ValueError, match="observed must hold 3 zeros and ones"):
+        engine.explain_spike("n0", 32768, 3, 1, observed=np.array(bits))
+    assert (engine.provenance.num_steps, engine.tree.num_nodes) == (0, 0)
 
 
 def test_explain_spike_rejects_non_positive_bitstream_length_before_trace() -> None:

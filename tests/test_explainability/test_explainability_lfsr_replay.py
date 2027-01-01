@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestLFSRReplay from former test_explainability.py
@@ -68,3 +68,13 @@ class TestLFSRReplay:
         lfsr2 = LFSRReplay(0xACE1)
         vals2 = [lfsr2.step() for _ in range(10)]
         assert vals == vals2
+
+    def test_a_long_seed_is_its_low_sixteen_bits(self) -> None:
+        """Start and reset use the same bits; a register of zero is refused."""
+        lfsr = LFSRReplay(0x3ACE1)
+        first = lfsr.encode(32768, 64)
+        lfsr.reset()
+        np.testing.assert_array_equal(lfsr.encode(32768, 64), first)
+        np.testing.assert_array_equal(LFSRReplay(0xACE1).encode(32768, 64), first)
+        with pytest.raises(ValueError, match="non-zero in its low 16 bits"):
+            LFSRReplay(0x10000)
