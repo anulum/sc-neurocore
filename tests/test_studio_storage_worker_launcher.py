@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — direct-spawn worker launcher
@@ -18,6 +18,7 @@ refusal and success belong to the disposable three-identity proof.
 from __future__ import annotations
 
 import contextlib
+import io
 import json
 import os
 import signal
@@ -52,6 +53,7 @@ from sc_neurocore.studio.platform.storage_worker_grant import (
     ExpectedWorker,
     WorkerGrantEndpoint,
 )
+from tests.ending_process import process_ending_after
 from tests.studio_storage_launcher_support import (
     GEN_A,
     GEN_B,
@@ -374,26 +376,14 @@ def test_what_a_hanging_interpreter_started_does_not_outlive_the_refusal(base: P
     assert not outlived, survivor
 
 
-def test_a_process_that_ends_while_its_stat_is_read_counts_as_gone(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_process_that_ends_while_its_stat_is_read_counts_as_gone() -> None:
     """A process reaped between opening and reading its stat file is gone, not an error.
 
     Linux answers that read with ESRCH, which Python raises as ProcessLookupError;
     the hosted 3.13 run met it once while the killed session was being reaped.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the read of the stat file with the kernel's answer for a reaped process.
     """
-
-    def reaped(path: Path, *args: object, **kwargs: object) -> str:
-        """Report the process as already gone."""
-        raise ProcessLookupError(3, "No such process")
-
-    monkeypatch.setattr(Path, "read_text", reaped)
-    assert _gone(1)
+    with process_ending_after(io.open) as process:
+        assert _gone(process)
 
 
 def test_error_output_that_is_not_utf8_is_refused_in_words(base: Path) -> None:
@@ -525,15 +515,12 @@ def test_compute_identity_scan_reports_live_processes_of_that_identity() -> None
         child.wait(timeout=time_limit(300))
 
 
-def test_the_identity_scan_skips_a_process_that_exits_while_it_is_listed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_identity_scan_skips_a_process_that_exits_while_it_is_listed() -> None:
     """A listed process that is gone when it is inspected is skipped, not an error."""
-    gone = Path("/proc/4194304999")
-    assert not gone.exists()
-    listed = [gone, Path("/proc/self"), Path(f"/proc/{os.getpid()}")]
-    monkeypatch.setattr(Path, "iterdir", lambda self: iter(listed))
-    assert compute_identity_processes(os.getuid()) == (os.getpid(),)
+    with process_ending_after(Path.iterdir) as process:
+        found = compute_identity_processes(os.getuid())
+    assert os.getpid() in found
+    assert process not in found
 
 
 def test_non_api_peer_and_malformed_frames_get_no_reply(base: Path) -> None:

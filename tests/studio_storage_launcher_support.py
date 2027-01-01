@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — worker launcher test support
@@ -193,7 +193,7 @@ def configuration(base: Path, **changes: object) -> dict[str, object]:
     return body
 
 
-def _end_with_starter(parent: int) -> None:
+def end_with_starter(parent: int) -> None:
     """In a new child: be killed when the starting thread ends; exit if it already has.
 
     Parameters
@@ -248,7 +248,7 @@ def start(base: Path, **changes: object) -> Launcher:
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        preexec_fn=functools.partial(_end_with_starter, os.getpid()),
+        preexec_fn=functools.partial(end_with_starter, os.getpid()),
     )
     assert process.stdout is not None
     ready = process.stdout.readline()

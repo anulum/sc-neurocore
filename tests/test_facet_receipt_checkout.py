@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Recorder refusals for incomplete source checkouts
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -24,6 +25,7 @@ import pytest
 
 from sc_neurocore.neurons.facet_receipts import credit_problems, load_receipt
 from sc_neurocore.neurons.readiness import current_digest, derive_subjects, verify_receipt
+from tests.ending_process import process_ending_after
 from tests.facet_receipt_budget_support import command_budget, poll_interval
 from tools.facet_receipt import REPO_ROOT, run_command
 
@@ -461,21 +463,12 @@ def test_cli_refuses_subject_membership_changes_during_a_real_validator(
     )
 
 
-def test_a_child_that_vanishes_during_the_read_counts_as_gone(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """``ESRCH`` from reading a child's or a listing's ``/proc`` entry means it ended."""
-
-    def vanished_bytes(self: Path) -> bytes:
-        raise ProcessLookupError(3, "No such process")
-
-    def vanished_text(self: Path, encoding: str | None = None) -> str:
-        raise ProcessLookupError(3, "No such process")
-
-    monkeypatch.setattr(Path, "read_bytes", vanished_bytes)
-    monkeypatch.setattr(Path, "read_text", vanished_text)
-    assert _command_line(str(os.getpid())) is None
-    assert _children(Path(f"/proc/{os.getpid()}/task/{os.getpid()}/children")) == []
+def test_a_child_that_vanishes_during_the_read_counts_as_gone() -> None:
+    """A child that ends between the open and the read of its entry has no vector and no children."""
+    with process_ending_after(io.open) as child:
+        assert _command_line(str(child)) is None
+    with process_ending_after(io.open) as child:
+        assert _children(Path(f"/proc/{child}/task/{child}/children")) == []
 
 
 def test_a_live_child_listing_and_command_line_are_read() -> None:

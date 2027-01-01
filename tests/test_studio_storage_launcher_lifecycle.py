@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — the launcher service stops when asked and never outlives its test
@@ -16,20 +16,19 @@ sockets fit the Unix path limit under any temporary folder.
 
 from __future__ import annotations
 
+import io
 import os
 import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import textwrap
 import time
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from tests import studio_storage_launcher_support as support
+from tests.ending_process import process_ending_after
 from tests.studio_storage_launcher_support import (
     BASE_NAME,
     LONGEST_SOCKET_SUFFIX,
@@ -75,16 +74,32 @@ def _gone(pid: int, seconds: float) -> bool:
     return False
 
 
-def test_a_process_that_vanishes_during_the_read_counts_as_gone(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """``ESRCH`` from reading ``/proc/<pid>/stat`` means the process ended, not a test error."""
+def test_a_process_that_vanishes_during_the_read_counts_as_gone() -> None:
+    """A process that ends between the open and the read of its entry ended, and is no error."""
+    with process_ending_after(io.open) as process:
+        assert _gone(process, time_limit(60.0))
 
-    def vanished(self: Path, encoding: str | None = None) -> str:
-        raise ProcessLookupError(3, "No such process")
 
-    monkeypatch.setattr(Path, "read_text", vanished)
-    assert _gone(os.getpid(), 1.0)
+def _in_a_child(script: str, **environment: str) -> subprocess.CompletedProcess[str]:
+    """Run a script that imports the launcher support in a process of its own."""
+    paths = os.pathsep.join([str(_ROOT), str(_ROOT / "src")])
+    return subprocess.run(
+        [sys.executable, "-B", "-c", textwrap.dedent(script)],
+        cwd=_ROOT,
+        env={**os.environ, **environment, "PYTHONPATH": paths},
+        capture_output=True,
+        text=True,
+        timeout=time_limit(600),
+        check=False,
+    )
+
+
+_MAKE_A_BASE = """
+    from tests.studio_storage_launcher_support import launcher_base, short_root
+    print(short_root())
+    with launcher_base() as base:
+        print(base)
+"""
 
 
 def test_the_service_stops_on_sigterm_although_its_starter_blocked_it() -> None:
@@ -156,29 +171,24 @@ def test_a_started_launcher_ends_when_its_starter_dies() -> None:
         starter.stdout.close()
 
 
-def test_the_base_lies_under_the_temporary_folder_when_it_is_short(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_base_lies_under_the_temporary_folder_when_it_is_short() -> None:
     """A short temporary folder is used as it is.
 
     The short folder is the one this run already has, not a folder made below it,
     so the test holds when that folder is exactly as long as the room.
     """
     short = short_root()
-    monkeypatch.setattr(tempfile, "tempdir", str(short))
     # A runtime folder that also fits, and differs from the temporary folder: only
     # a short_root that tries the temporary folder first returns ``short``. "/" is
     # never written to: the base is made in ``short``, or the assertion fails first.
-    monkeypatch.setenv("XDG_RUNTIME_DIR", "/")
-    assert short_root() == short
-    with launcher_base() as base:
-        assert base.parent == short
-        assert len(os.fsencode(str(base) + LONGEST_SOCKET_SUFFIX)) < UNIX_SOCKET_PATH_LIMIT
+    made = _in_a_child(_MAKE_A_BASE, TMPDIR=str(short), XDG_RUNTIME_DIR="/")
+    assert made.returncode == 0, made.stderr
+    root, base = made.stdout.splitlines()
+    assert Path(root) == Path(base).parent == short
+    assert len(os.fsencode(base + LONGEST_SOCKET_SUFFIX)) < UNIX_SOCKET_PATH_LIMIT
 
 
-def test_a_long_temporary_folder_gives_way_to_the_runtime_folder(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_a_long_temporary_folder_gives_way_to_the_runtime_folder(tmp_path: Path) -> None:
     """Under a temporary folder too long for the sockets, the user's runtime folder is used.
 
     The runtime folder is the short folder this run already has, not a folder made
@@ -187,25 +197,21 @@ def test_a_long_temporary_folder_gives_way_to_the_runtime_folder(
     runtime = short_root()
     long_folder = tmp_path / ("x" * 60)
     long_folder.mkdir()
-    monkeypatch.setattr(tempfile, "tempdir", str(long_folder))
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(runtime))
-    assert short_root() == runtime
-    with launcher_base() as base:
-        assert base.parent == runtime
-        assert len(os.fsencode(str(base) + LONGEST_SOCKET_SUFFIX)) < UNIX_SOCKET_PATH_LIMIT
+    made = _in_a_child(_MAKE_A_BASE, TMPDIR=str(long_folder), XDG_RUNTIME_DIR=str(runtime))
+    assert made.returncode == 0, made.stderr
+    root, base = made.stdout.splitlines()
+    assert Path(root) == Path(base).parent == runtime
+    assert len(os.fsencode(base + LONGEST_SOCKET_SUFFIX)) < UNIX_SOCKET_PATH_LIMIT
 
 
-def test_no_short_folder_is_refused_with_the_length_that_fits(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_no_short_folder_is_refused_with_the_length_that_fits(tmp_path: Path) -> None:
     """Without a folder short enough, the run is told how short TMPDIR must be."""
     long_folder = tmp_path / ("x" * 60)
     long_folder.mkdir()
-    monkeypatch.setattr(tempfile, "tempdir", str(long_folder))
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(long_folder))
+    refused = _in_a_child(_MAKE_A_BASE, TMPDIR=str(long_folder), XDG_RUNTIME_DIR=str(long_folder))
     room = UNIX_SOCKET_PATH_LIMIT - 1 - len(BASE_NAME) - len(LONGEST_SOCKET_SUFFIX)
-    with pytest.raises(AssertionError, match=f"no temporary folder of at most {room} bytes"):
-        short_root()
+    assert refused.returncode == 1
+    assert f"AssertionError: no temporary folder of at most {room} bytes" in refused.stderr
 
 
 def test_the_longest_socket_path_is_the_grant_endpoint_of_a_generation() -> None:
@@ -214,48 +220,82 @@ def test_the_longest_socket_path_is_the_grant_endpoint_of_a_generation() -> None
     assert len(BASE_NAME) == len("/scl") + 8
 
 
-def _exit_code(call: Callable[[], None], monkeypatch: pytest.MonkeyPatch) -> int | None:
-    """Run a child-side step with ``os._exit`` raising, and return the code it exits with."""
-
-    def raise_exit(code: int) -> None:
-        raise SystemExit(code)
-
-    monkeypatch.setattr(os, "_exit", raise_exit)
-    try:
-        call()
-    except SystemExit as stopped:
-        return int(stopped.code) if isinstance(stopped.code, int) else -1
-    return None
-
-
-def test_the_child_asks_to_be_killed_with_its_starter(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_child_asks_to_be_killed_with_its_starter() -> None:
     """The child requests SIGKILL on the starter's end and continues while the starter lives."""
-    calls: list[tuple[int, int]] = []
+    child = _in_a_child(
+        """
+        import ctypes, os
+        from tests.studio_storage_launcher_support import end_with_starter
+        end_with_starter(os.getppid())
+        asked = ctypes.c_int()
+        PR_GET_PDEATHSIG = 2
+        assert ctypes.CDLL(None).prctl(PR_GET_PDEATHSIG, ctypes.byref(asked)) == 0
+        print(asked.value)
+        """
+    )
+    assert child.returncode == 0, child.stderr
+    assert int(child.stdout) == signal.SIGKILL
 
-    def prctl(option: int, value: int) -> int:
-        calls.append((option, value))
-        return 0
 
-    monkeypatch.setattr(support, "_PRCTL", prctl)
-    assert _exit_code(lambda: support._end_with_starter(os.getppid()), monkeypatch) is None
-    assert calls == [(1, int(signal.SIGKILL))]
-
-
-def test_a_child_whose_starter_already_ended_exits(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_child_whose_starter_already_ended_exits() -> None:
     """A starter gone before the request leaves nobody to stop the child, so it exits."""
-    monkeypatch.setattr(support, "_PRCTL", lambda option, value: 0)
-    assert _exit_code(lambda: support._end_with_starter(os.getppid() + 1), monkeypatch) == 70
+    child = _in_a_child(
+        """
+        import os
+        from tests.studio_storage_launcher_support import end_with_starter
+        end_with_starter(os.getppid() + 1)
+        print("went on")
+        """
+    )
+    assert (child.returncode, child.stdout) == (70, ""), child.stderr
 
 
-def test_a_child_that_cannot_ask_to_end_with_its_starter_exits(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A refused request is not ignored: the child exits instead of running unguarded."""
-    monkeypatch.setattr(support, "_PRCTL", lambda option, value: -1)
-    assert _exit_code(lambda: support._end_with_starter(os.getppid()), monkeypatch) == 70
+def test_a_child_that_cannot_ask_to_end_with_its_starter_exits() -> None:
+    """A refused request is not ignored: the child exits instead of running unguarded.
+
+    The child first gives up the right to make this request: it loads a filter with which the
+    system answers every later ``prctl`` with ``EPERM``.
+    """
+    child = _in_a_child(
+        """
+        import ctypes, os, platform, struct
+        from tests.studio_storage_launcher_support import end_with_starter
+
+        number = {"x86_64": 157, "aarch64": 167}[platform.machine()]
+        steps = [
+            (0x20, 0, 0, 0),  # read the number of the system call
+            (0x15, 0, 1, number),  # another one than prctl goes past the next step
+            (0x06, 0, 0, 0x00050000 | 1),  # answer with EPERM
+            (0x06, 0, 0, 0x7FFF0000),  # let it through
+        ]
+        program = ctypes.create_string_buffer(b"".join(struct.pack("HBBI", *step) for step in steps))
+
+        class Filter(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ushort), ("steps", ctypes.c_void_p)]
+
+        loaded = Filter(len(steps), ctypes.addressof(program))
+        prctl = ctypes.CDLL(None, use_errno=True).prctl
+        prctl.argtypes = [ctypes.c_int, *[ctypes.c_ulong] * 4]
+        PR_SET_SECCOMP, PR_SET_NO_NEW_PRIVS, FILTER = 22, 38, 2
+        assert prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0
+        assert prctl(PR_SET_SECCOMP, FILTER, ctypes.addressof(loaded), 0, 0) == 0
+        print("the filter is loaded", flush=True)
+        end_with_starter(os.getppid())
+        print("went on")
+        """
+    )
+    assert (child.returncode, child.stdout) == (70, "the filter is loaded\n"), child.stderr
 
 
-def test_without_prctl_the_child_continues(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_without_prctl_the_child_continues() -> None:
     """Off Linux there is no request to make; the stop on SIGTERM remains."""
-    monkeypatch.setattr(support, "_PRCTL", None)
-    assert _exit_code(lambda: support._end_with_starter(1), monkeypatch) is None
+    child = _in_a_child(
+        """
+        import importlib, sys
+        from tests import studio_storage_launcher_support as support
+        sys.platform = "a system without prctl"
+        importlib.reload(support).end_with_starter(1)
+        print("went on")
+        """
+    )
+    assert (child.returncode, child.stdout) == (0, "went on\n"), child.stderr
