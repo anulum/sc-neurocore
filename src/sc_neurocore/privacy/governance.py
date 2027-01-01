@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
@@ -15,6 +15,8 @@ privacy-feature activation/audit requirements.
 
 from __future__ import annotations
 
+import hashlib
+import re
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, Tuple
 
@@ -61,7 +63,7 @@ def _require_fields(payload: Dict[str, Any], section: str, required: tuple[str, 
 
 def _ensure_positive_days(value: int, name: str) -> int:
     """Validate a duration field."""
-    if not isinstance(value, int):
+    if not isinstance(value, int) or isinstance(value, bool):
         raise ValueError(f"{name} must be an int")
     if value <= 0:
         raise ValueError(f"{name} must be positive")
@@ -93,6 +95,16 @@ def _to_str_tuple(values: Any, name: str) -> Tuple[str, ...]:
     return tuple(normalized)
 
 
+def _ensure_digest(value: Any, algorithm: str) -> str:
+    """Return a hash that has the form of its algorithm, or any text for an unknown one."""
+    digest = _ensure_non_empty_str(value, "artifact_hash")
+    name = algorithm.lower().replace("-", "")
+    size = hashlib.new(name).digest_size if name in hashlib.algorithms_guaranteed else 0
+    if size and re.fullmatch(f"[0-9a-fA-F]{{{2 * size}}}", digest) is None:
+        raise ValueError(f"artifact_hash must have {2 * size} hexadecimal digits for {algorithm}")
+    return digest
+
+
 @dataclass(frozen=True)
 class ConsentBoundary:
     """Participant-level legal basis and telemetry permissions."""
@@ -120,7 +132,8 @@ class ConsentBoundary:
             "allow_telemetry",
             _ensure_bool(self.allow_telemetry, "allow_telemetry"),
         )
-        if not isinstance(self.issued_at_unix, int) or self.issued_at_unix <= 0:
+        issued = self.issued_at_unix
+        if not isinstance(issued, int) or isinstance(issued, bool) or issued <= 0:
             raise ValueError("issued_at_unix must be a positive int")
         object.__setattr__(
             self, "allowed_purposes", _to_str_tuple(self.allowed_purposes, "allowed_purposes")
@@ -287,7 +300,9 @@ class TelemetryPolicy:
         object.__setattr__(self, "sink", _ensure_non_empty_str(self.sink, "sink"))
         if self.enabled and self.sampling_interval_ms is None:
             raise ValueError("sampling_interval_ms must be set when telemetry is enabled")
-        if not isinstance(self.sampling_interval_ms, int):
+        if not isinstance(self.sampling_interval_ms, int) or isinstance(
+            self.sampling_interval_ms, bool
+        ):
             raise ValueError("sampling_interval_ms must be an int")
         if self.sampling_interval_ms <= 0:
             raise ValueError("sampling_interval_ms must be positive")
@@ -334,7 +349,7 @@ class ProvenanceRecord:
             self, "hash_algorithm", _ensure_non_empty_str(self.hash_algorithm, "hash_algorithm")
         )
         object.__setattr__(
-            self, "artifact_hash", _ensure_non_empty_str(self.artifact_hash, "artifact_hash")
+            self, "artifact_hash", _ensure_digest(self.artifact_hash, self.hash_algorithm)
         )
         object.__setattr__(
             self,
@@ -512,25 +527,23 @@ class GovernanceContract:
 
     def __post_init__(self) -> None:
         """Enforce cross-section privacy governance invariants."""
-        if self.features.enable_telemetry_logging:
-            if not self.telemetry.enabled:
-                raise ValueError("telemetry_logging requires telemetry enabled")
+        if self.features.enable_telemetry_logging and not self.telemetry.enabled:
+            raise ValueError("telemetry_logging requires telemetry enabled")
+        if self.telemetry.enabled:
+            # Without the logging feature the sink still receives what is sampled.
+            name = "telemetry_logging" if self.features.enable_telemetry_logging else "telemetry"
             if not self.redaction_policy.enabled:
-                raise ValueError("telemetry_logging requires redaction")
+                raise ValueError(f"{name} requires redaction")
             if not self.consent_boundary.allow_telemetry:
-                raise ValueError("telemetry_logging requires telemetry consent")
-
-        if self.features.enable_differential_privacy and (
-            "differential_privacy" not in self.features.audit_flags
-        ):
-            raise ValueError("differential_privacy requires audit flag 'differential_privacy'")
-        if self.features.enable_federated_learning and (
-            "federated_learning" not in self.features.audit_flags
-        ):
-            raise ValueError("federated_learning requires audit flag 'federated_learning'")
-
-        if self.features.enable_telemetry_logging and "telemetry" not in self.features.audit_flags:
-            raise ValueError("telemetry_logging requires audit flag 'telemetry'")
+                raise ValueError(f"{name} requires telemetry consent")
+        for feature, flag in _FEATURE_AUDIT_FLAG.items():
+            if not getattr(self.features, feature):
+                continue
+            name = feature.removeprefix("enable_")
+            if flag not in self.features.audit_flags:
+                raise ValueError(f"{name} requires audit flag '{flag}'")
+            if not self.features.audit_enabled:
+                raise ValueError(f"{name} requires audit_enabled")
 
     @property
     def audit_required_features(self) -> Tuple[str, ...]:

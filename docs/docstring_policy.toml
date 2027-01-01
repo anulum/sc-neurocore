@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7423
+expected_file_count = 7424
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1667,6 +1667,10 @@ rationale = "Tests of the heat solver against closed solutions."
 [[file]]
 path = "tests/test_predictive_spike_codec_python_route.py"
 rationale = "The predictive codec computed in Python, chosen through its public backend."
+
+[[file]]
+path = "tests/test_privacy_governance_consistency.py"
+rationale = "New test file: contradictions between the sections of a privacy contract."
 
 [[file]]
 path = "tests/test_process_end_watch.py"

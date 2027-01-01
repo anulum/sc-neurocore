@@ -53,10 +53,10 @@ model artefacts leave a controlled environment.
 | `RetentionPolicy` | Raw-stream, model-artefact and audit-log retention windows bounded by one maximum horizon. |
 | `RedactionPolicy` | Field-level redaction activation, protected fields, and replacement marker. |
 | `TelemetryPolicy` | Telemetry enablement, sink name, and sampling interval. |
-| `ProvenanceRecord` | Artefact URI, hash algorithm, hash value, artefact type, and source system. |
+| `ProvenanceRecord` | Artefact URI, hash algorithm, hash value, artefact type, and source system. The value must have the length of its algorithm in hexadecimal digits. |
 | `IntegratorResponsibility` | Integrator contact, operational responsibilities, and release approval requirement. |
 | `PrivacyFeatureFlags` | Differential-privacy, federated-learning, telemetry logging, and audit-flag activation. |
-| `GovernanceContract` | Cross-section contract that fails closed when telemetry lacks consent/redaction or sensitive features lack audit flags. |
+| `GovernanceContract` | Cross-section contract that fails closed when enabled telemetry lacks consent or redaction, with or without the logging feature, or when an enabled feature lacks its audit flag or the audit is off. |
 
 ```python
 from sc_neurocore.privacy import GovernanceContract
