@@ -37453,9 +37453,10 @@ Emit a research-stage AER wrapper around the clocked HDL dense path.
 Each ``Dense`` layer of the compute pipeline binds ``sc_dense_layer_core`` for a 1-D
 ``weights`` or one ``weight_fp`` (one shared current, so one signal; seed parameters
 refused) or ``sc_dense_matrix_layer`` for a 2-D ``weights`` matrix (per-row weights,
-seeds and current range). The final spike vector is wrapped in a 4-phase AER-style
-request/acknowledge interface. It is not a quasi-delay-insensitive asynchronous network
-replacement.
+seeds and current range). A 4-phase request/acknowledge interface sends the index of every
+neuron whose spike bit rises, the lowest index first when several rise together. A bit that
+stays at one is no new event, and a neuron whose bit rises again before its event was sent
+has one event for both. It is not a quasi-delay-insensitive asynchronous network replacement.
 
 Parameters
 ----------

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for research-stage async AER HDL emission
@@ -269,10 +269,9 @@ module tb;
                 third_addr
             );
         end
-        // Two spikes with the same lowest address as the last event still
-        // form a new vector. Send the lowest index once, then stay quiet.
+        // Neuron 3 goes on spiking, so only neuron 4 has a new event.
         present(8'h18);
-        if (event_count != 4 || fourth_addr != 3)
+        if (event_count != 4 || fourth_addr != 4)
             $fatal(1, "multi-bit event count=%0d address=%0d", event_count, fourth_addr);
         $display("AER_REPLAY_PASS");
         $finish(0);
@@ -365,3 +364,66 @@ def test_async_aer_emitter_rejects_layer_width_mismatch() -> None:
     bad_out.add_layer("Dense", "dense0", {"n_neurons": 4, "output_width": 2})
     with pytest.raises(ValueError, match="output_width"):
         bad_out.generate()
+
+
+@pytest.mark.parametrize("patience", [0, 5], ids=["quick", "slow"])
+def test_neurons_that_spike_together_are_all_sent(tmp_path: Path, patience: int) -> None:
+    """A receiver that acknowledges at once or late gets every address once, in ascending order."""
+    iverilog, vvp = shutil.which("iverilog"), shutil.which("vvp")
+    assert iverilog is not None and vvp is not None
+    emitter = AEREmitter(module_name="together", bus_width=5)
+    weights = [[0xFFFF if i == j else 0 for i in range(5)] for j in range(5)]
+    emitter.add_layer(
+        "Dense",
+        "dense0",
+        {"n_neurons": 5, "weights": weights, "y_max_fp": 5 << 8, "cfg_gain": 1 << 8},
+    )
+    bench = f"""
+module tb;
+    reg clk = 1'b0, rst_n = 1'b0, aer_ack = 1'b0;
+    reg [4:0] input_bus = 5'b0;
+    wire aer_req;
+    wire [2:0] aer_addr;
+    wire [4:0] output_bus;
+    together dut (.clk(clk), .rst_n(rst_n), .input_bus(input_bus), .aer_ack(aer_ack),
+                  .aer_req(aer_req), .aer_addr(aer_addr), .output_bus(output_bus));
+    always #5 clk = ~clk;
+    // One address for each full handshake; the address must not change while it is offered.
+    reg [2:0] taken;
+    always begin
+        wait (aer_req);
+        taken = aer_addr;
+        repeat ({patience}) @(negedge clk) if (!aer_req || aer_addr !== taken) $fatal(1, "changed");
+        @(negedge clk) aer_ack = 1'b1;
+        wait (!aer_req);
+        repeat ({patience}) @(negedge clk) if (aer_req) $fatal(1, "request before the release");
+        @(negedge clk) aer_ack = 1'b0;
+        $display("EVENT %0d", taken);
+    end
+    initial begin
+        repeat (2) @(negedge clk);
+        rst_n = 1'b1;
+        input_bus = 5'b11001;
+        repeat (100) @(negedge clk);
+        input_bus = 5'b0;
+        repeat (4) @(negedge clk);
+        input_bus = 5'b00110;
+        repeat (100) @(negedge clk);
+        $finish(0);
+    end
+endmodule
+"""
+    source, simulation = tmp_path / "together.v", tmp_path / "together.out"
+    source.write_text(emitter.generate() + bench, encoding="utf-8")
+    command = [iverilog, "-g2012", "-s", "tb", "-o", str(simulation)]
+    subprocess.run(
+        [*command, *map(str, _MATRIX_STACK), str(source)], check=True, timeout=time_limit(120)
+    )
+    ended = subprocess.run(
+        [vvp, "-n", str(simulation)], capture_output=True, text=True, timeout=time_limit(120)
+    )
+    assert ended.returncode == 0, ended.stdout + ended.stderr
+    events = [
+        int(line.split()[1]) for line in ended.stdout.splitlines() if line.startswith("EVENT")
+    ]
+    assert events == [0, 3, 4, 1, 2]

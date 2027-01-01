@@ -2,7 +2,7 @@
   "base_commit": "93e8b87cc",
   "cases": [
     {
-      "async_aer_sha256": "117bc3b0da07820d90dfe29091f7f8a15db96ec6152d77b1596fb50dc6915287",
+      "async_aer_sha256": "c19d8066070346fb9b4d6f1e22aa098fc5fbad6fb489944ab9a3286e6ec8a6c9",
       "bus_width": 8,
       "layers": [
         [
@@ -16,7 +16,7 @@
       "sync_sha256": "e66db040d947b968b164d705e576faefe0f705e14493ec768e5e39c2bb4b9945"
     },
     {
-      "async_aer_sha256": "ed06b8fb35ac527904b742dc7e48235db3c198488f27a2f07d41551820ef1010",
+      "async_aer_sha256": "fede4e02b8ad82ae38de3155bbfbeca62ef71afd85bc0a285ba2787fe59f568d",
       "bus_width": 3,
       "layers": [
         [
@@ -35,7 +35,7 @@
       "sync_sha256": "03881a107b30d1ab62de43c27164f6f6c547a3be93eff002f8819f5e75dac8b3"
     },
     {
-      "async_aer_sha256": "121545b385cfd178b5fb6fb8bf85773a9a04f010346eb8ceaceea99304f5c2dd",
+      "async_aer_sha256": "1da30d296181f60cc1d5ade313249e7146e3b2f6224d0c456fe827a179d4098d",
       "bus_width": 4,
       "layers": [
         [
@@ -50,7 +50,7 @@
       "sync_sha256": "65aff7984c36de4407b4da845056c3c9c1f6036b0ed0fbebea21040ef97acce8"
     },
     {
-      "async_aer_sha256": "37488f3f82be9d08a2b3808405a799e298c23fce64136ef465924b3664949840",
+      "async_aer_sha256": "1e229cd3eac4db789b5af844be63abdd0c65889c24fd7abe9b2619cae0fed967",
       "bus_width": 2,
       "layers": [
         [
@@ -73,7 +73,7 @@
       "sync_sha256": "862697dfa20f48dab1eebfa354dfca3f5a7502854e7bdafa4a7e7d8f962e514a"
     },
     {
-      "async_aer_sha256": "a74236b916d1552556732e29cac10f18031f602ccdecbd30c074d9fd7e7a2f36",
+      "async_aer_sha256": "3cf7d2c65bcd668c36b4919b931fe109beaf835b9ce3b903d2023e531958d2e0",
       "bus_width": 6,
       "layers": [
         [
@@ -101,7 +101,7 @@
       "sync_sha256": "7a190171eaba06be15c402b5e8e09954937662af824304be93a8f2b21a294f42"
     },
     {
-      "async_aer_sha256": "751277828db948db9b8112d27ba0e3a52f674a2e37a8b739fe34419aafe86631",
+      "async_aer_sha256": "4c423a1130b044ff0e0e7ee6f6dce997feb5de8787b85f6a6398f4f9af468e37",
       "bus_width": 2,
       "layers": [
         [

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Rust safety mirror for verilog_generator
@@ -357,7 +357,7 @@ impl VerilogGenerator {
         }
 
         code.push_str("    assign output_bus = spike_vector;\n");
-        code.push_str("    wire spike_valid = |spike_vector;\n\n");
+        code.push('\n');
         code.push_str(&format!(
             "    function [{}:0] first_hot_index;\n",
             addr_width - 1
@@ -382,39 +382,38 @@ impl VerilogGenerator {
         code.push_str("        end\n");
         code.push_str("    endfunction\n\n");
 
+        let top = spike_width - 1;
+        code.push_str(
+            "    // An event is the start of a spike. A neuron that starts another one before its\n",
+        );
+        code.push_str("    // event was sent has one event for both.\n");
+        code.push_str(&format!("    reg [{top}:0] former_vector;\n"));
+        code.push_str(&format!("    reg [{top}:0] pending;\n"));
         code.push_str(&format!(
-            "    wire [{}:0] encoded_addr = first_hot_index(spike_vector);\n",
+            "    wire [{top}:0] waiting = pending | (spike_vector & ~former_vector);\n"
+        ));
+        code.push_str(&format!(
+            "    wire [{}:0] next_addr = first_hot_index(waiting);\n\n",
             addr_width - 1
         ));
-        code.push_str(&format!("    reg [{}:0] event_vector;\n", spike_width - 1));
-        code.push_str(&format!(
-            "    reg [{}:0] acknowledged_vector;\n",
-            spike_width - 1
-        ));
-        code.push_str(
-            "    wire new_spike_vector = spike_valid && (spike_vector != acknowledged_vector);\n\n",
-        );
         code.push_str("    always @(posedge clk or negedge rst_n) begin\n");
         code.push_str("        if (!rst_n) begin\n");
         code.push_str("            aer_req <= 1'b0;\n");
         code.push_str(&format!("            aer_addr <= {addr_width}'d0;\n"));
-        code.push_str(&format!("            event_vector <= {spike_width}'d0;\n"));
-        code.push_str(&format!(
-            "            acknowledged_vector <= {spike_width}'d0;\n"
-        ));
+        code.push_str(&format!("            former_vector <= {spike_width}'d0;\n"));
+        code.push_str(&format!("            pending <= {spike_width}'d0;\n"));
         code.push_str("        end else begin\n");
-        code.push_str("            if (!spike_valid) begin\n");
-        code.push_str(&format!(
-            "                acknowledged_vector <= {spike_width}'d0;\n"
-        ));
-        code.push_str("            end\n");
-        code.push_str("            if (!aer_req && new_spike_vector) begin\n");
+        code.push_str("            former_vector <= spike_vector;\n");
+        code.push_str("            pending <= waiting;\n");
+        code.push_str(
+            "            // The receiver has to take its acknowledgement back before the next request\n",
+        );
+        code.push_str("            if (!aer_req && !aer_ack && |waiting) begin\n");
         code.push_str("                aer_req <= 1'b1;\n");
-        code.push_str("                aer_addr <= encoded_addr;\n");
-        code.push_str("                event_vector <= spike_vector;\n");
+        code.push_str("                aer_addr <= next_addr;\n");
+        code.push_str("                pending[next_addr] <= 1'b0;\n");
         code.push_str("            end else if (aer_req && aer_ack) begin\n");
         code.push_str("                aer_req <= 1'b0;\n");
-        code.push_str("                acknowledged_vector <= event_vector;\n");
         code.push_str("            end\n");
         code.push_str("        end\n");
         code.push_str("    end\n\n");

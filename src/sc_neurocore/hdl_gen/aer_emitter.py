@@ -559,9 +559,10 @@ class AEREmitter:
     Each ``Dense`` layer of the compute pipeline binds ``sc_dense_layer_core`` for a 1-D
     ``weights`` or one ``weight_fp`` (one shared current, so one signal; seed parameters
     refused) or ``sc_dense_matrix_layer`` for a 2-D ``weights`` matrix (per-row weights,
-    seeds and current range). The final spike vector is wrapped in a 4-phase AER-style
-    request/acknowledge interface. It is not a quasi-delay-insensitive asynchronous network
-    replacement.
+    seeds and current range). A 4-phase request/acknowledge interface sends the index of every
+    neuron whose spike bit rises, the lowest index first when several rise together. A bit that
+    stays at one is no new event, and a neuron whose bit rises again before its event was sent
+    has one event for both. It is not a quasi-delay-insensitive asynchronous network replacement.
 
     Parameters
     ----------
@@ -658,7 +659,6 @@ class AEREmitter:
         lines.extend(
             [
                 "    assign output_bus = spike_vector;",
-                "    wire spike_valid = |spike_vector;",
                 "",
                 f"    function [{addr_width - 1}:0] first_hot_index;",
                 f"        input [{spike_width - 1}:0] vector;",
@@ -676,28 +676,29 @@ class AEREmitter:
                 "        end",
                 "    endfunction",
                 "",
-                f"    wire [{addr_width - 1}:0] encoded_addr = first_hot_index(spike_vector);",
-                f"    reg [{spike_width - 1}:0] event_vector;",
-                f"    reg [{spike_width - 1}:0] acknowledged_vector;",
-                "    wire new_spike_vector = spike_valid && (spike_vector != acknowledged_vector);",
+                "    // An event is the start of a spike. A neuron that starts another one before its",
+                "    // event was sent has one event for both.",
+                f"    reg [{spike_width - 1}:0] former_vector;",
+                f"    reg [{spike_width - 1}:0] pending;",
+                f"    wire [{spike_width - 1}:0] waiting = pending | (spike_vector & ~former_vector);",
+                f"    wire [{addr_width - 1}:0] next_addr = first_hot_index(waiting);",
                 "",
                 "    always @(posedge clk or negedge rst_n) begin",
                 "        if (!rst_n) begin",
                 "            aer_req <= 1'b0;",
                 f"            aer_addr <= {addr_width}'d0;",
-                f"            event_vector <= {spike_width}'d0;",
-                f"            acknowledged_vector <= {spike_width}'d0;",
+                f"            former_vector <= {spike_width}'d0;",
+                f"            pending <= {spike_width}'d0;",
                 "        end else begin",
-                "            if (!spike_valid) begin",
-                f"                acknowledged_vector <= {spike_width}'d0;",
-                "            end",
-                "            if (!aer_req && new_spike_vector) begin",
+                "            former_vector <= spike_vector;",
+                "            pending <= waiting;",
+                "            // The receiver has to take its acknowledgement back before the next request",
+                "            if (!aer_req && !aer_ack && |waiting) begin",
                 "                aer_req <= 1'b1;",
-                "                aer_addr <= encoded_addr;",
-                "                event_vector <= spike_vector;",
+                "                aer_addr <= next_addr;",
+                "                pending[next_addr] <= 1'b0;",
                 "            end else if (aer_req && aer_ack) begin",
                 "                aer_req <= 1'b0;",
-                "                acknowledged_vector <= event_vector;",
                 "            end",
                 "        end",
                 "    end",

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Dense layers with a weight matrix bind sc_dense_matrix_layer
@@ -69,7 +69,11 @@ def _generate(layers: list[tuple[str, dict[str, Any]]], bus_width: int, mode: st
 
 @pytest.mark.parametrize("mode", ["sync", "async_aer"])
 def test_the_shared_core_forms_emit_byte_for_byte_what_main_emitted(mode: str) -> None:
-    """Each 1-D, ``weight_fp`` and default case hashes to its digest captured on 93e8b87cc."""
+    """Each 1-D, ``weight_fp`` and default case hashes to its recorded digest.
+
+    Those of the synchronous form were captured on 93e8b87cc, those of the event wrapper when it
+    began to send every spike.
+    """
     fixture = json.loads(_FIXTURE.read_text(encoding="utf-8"))
     for case in fixture["cases"]:
         layers = [(name, params) for name, params in case["layers"]]
