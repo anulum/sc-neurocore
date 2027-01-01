@@ -64,6 +64,8 @@ GATES = [
             "--",
             "-D",
             "warnings",
+            "-D",
+            "clippy::undocumented_unsafe_blocks",
         ],
     ),
     (
@@ -604,7 +606,10 @@ def run_gate(name: str, cmd: list[str] | None) -> bool:
 LEFT_TO_CI: dict[str, tuple[str, tuple[str, ...]]] = {
     "cargo-clippy": (
         ".github/workflows/v3-engine.yml",
-        ("cargo clippy --all-targets --manifest-path engine/Cargo.toml -- -D warnings",),
+        (
+            "cargo clippy --all-targets --manifest-path engine/Cargo.toml --",
+            "-D warnings -D clippy::undocumented_unsafe_blocks",
+        ),
     ),
     "rust-doc-ratchet": (".github/workflows/ci.yml", ("python -m tools.rust_doc_ratchet",)),
     "cargo-rustdoc-symbols-clippy": (

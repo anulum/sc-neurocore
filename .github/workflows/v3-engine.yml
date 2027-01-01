@@ -155,7 +155,9 @@ jobs:
         run: cargo fmt --manifest-path engine/Cargo.toml -- --check
 
       - name: Rust clippy
-        run: cargo clippy --all-targets --manifest-path engine/Cargo.toml -- -D warnings
+        run: >-
+          cargo clippy --all-targets --manifest-path engine/Cargo.toml --
+          -D warnings -D clippy::undocumented_unsafe_blocks
 
       - name: Rust API documentation builds
         run: |

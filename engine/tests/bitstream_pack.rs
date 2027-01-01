@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Caller-owned bitstream packing contracts
@@ -40,7 +40,9 @@ fn caller_owned_packing_matches_existing_public_packing() {
                 // are valid and output is exclusively owned for the call.
                 unsafe { simd::avx2::pack_avx2_into(bits, &mut output) }.unwrap();
                 assert_eq!(output, expected.data, "AVX2 length={length}");
-                assert_eq!(unsafe { simd::avx2::pack_avx2(bits) }, expected.data);
+                // SAFETY: The same detection proves AVX2, and bits is a valid slice.
+                let packed = unsafe { simd::avx2::pack_avx2(bits) };
+                assert_eq!(packed, expected.data);
             }
             if is_x86_feature_detected!("avx512f") && is_x86_feature_detected!("avx512bw") {
                 let mut output = vec![u64::MAX; expected.data.len()];
@@ -48,7 +50,9 @@ fn caller_owned_packing_matches_existing_public_packing() {
                 // and the exclusively borrowed output retain slice validity.
                 unsafe { simd::avx512::pack_avx512_into(bits, &mut output) }.unwrap();
                 assert_eq!(output, expected.data, "AVX-512 length={length}");
-                assert_eq!(unsafe { simd::avx512::pack_avx512(bits) }, expected.data);
+                // SAFETY: The same detection proves both features, and bits is a valid slice.
+                let packed = unsafe { simd::avx512::pack_avx512(bits) };
+                assert_eq!(packed, expected.data);
             }
         }
     }
@@ -75,19 +79,15 @@ fn refused_output_shapes_preserve_every_destination_word() {
                 if is_x86_feature_detected!("avx2") {
                     // SAFETY: Runtime detection proves AVX2 and slice validity
                     // holds even for a refused destination length.
-                    assert_eq!(
-                        unsafe { simd::avx2::pack_avx2_into(bits, &mut output) },
-                        Err(message)
-                    );
+                    let refused = unsafe { simd::avx2::pack_avx2_into(bits, &mut output) };
+                    assert_eq!(refused, Err(message));
                     assert_eq!(output, original);
                 }
                 if is_x86_feature_detected!("avx512f") && is_x86_feature_detected!("avx512bw") {
                     // SAFETY: Both required CPU features are detected; length
                     // refusal must precede all destination mutation.
-                    assert_eq!(
-                        unsafe { simd::avx512::pack_avx512_into(bits, &mut output) },
-                        Err(message)
-                    );
+                    let refused = unsafe { simd::avx512::pack_avx512_into(bits, &mut output) };
+                    assert_eq!(refused, Err(message));
                     assert_eq!(output, original);
                 }
             }
