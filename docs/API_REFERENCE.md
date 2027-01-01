@@ -42984,8 +42984,9 @@ symmetric : bool, default=False
 Raises
 ------
 ValueError
-    If the connections do not fit the populations or the delays, or if
-    `symmetric` is set for two populations.
+    If the connections do not fit the populations or the delays, if
+    `symmetric` is set for two populations, or if no rule has the name in
+    `plasticity`.
 
 - **__init__**(source, target, weight, probability, delay, topology, plasticity, seed, weight_threshold, symmetric)
 - **n_synapses**()

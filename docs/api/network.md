@@ -355,7 +355,8 @@ so the speed-up is real but linear in connection count.
 
 ### 5.2 STDP plasticity
 
-`plasticity="stdp"` activates trace-based STDP in `update_plasticity`:
+`plasticity="stdp"` activates trace-based STDP in `update_plasticity`; any other name is
+refused:
 
 - Pre/post traces decay with `tau` (default 20 timesteps), incremented on
   spike

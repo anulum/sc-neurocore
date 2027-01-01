@@ -193,8 +193,9 @@ class Projection:
     Raises
     ------
     ValueError
-        If the connections do not fit the populations or the delays, or if
-        `symmetric` is set for two populations.
+        If the connections do not fit the populations or the delays, if
+        `symmetric` is set for two populations, or if no rule has the name in
+        `plasticity`.
     """
 
     TOPOLOGY_MAP = {
@@ -221,6 +222,8 @@ class Projection:
     ) -> None:
         if symmetric and source is not target:
             raise ValueError("symmetric needs a projection from a population to itself")
+        if plasticity not in (None, "stdp"):
+            raise ValueError(f"unknown plasticity {plasticity!r}; the one rule is 'stdp'")
         self.source = source
         self.target = target
         self.weight = weight

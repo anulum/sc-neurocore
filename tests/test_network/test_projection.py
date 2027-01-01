@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Projection connectivity, delay, and plasticity branch tests
@@ -168,6 +168,14 @@ def test_propagate_per_synapse_without_state_raises() -> None:
 
 
 # ── plasticity ───────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("name", ["STDP", "hebbian", ""])
+def test_a_rule_without_the_known_name_is_refused(name: str) -> None:
+    """A misspelt rule learned nothing and said nothing."""
+    src, _ = _pops(2)
+    with pytest.raises(ValueError, match="the one rule is 'stdp'"):
+        Projection(src, src, weight=0.5, topology="all_to_all", plasticity=name)
 
 
 def test_update_plasticity_noop_without_stdp() -> None:
