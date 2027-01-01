@@ -3112,7 +3112,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 15,
+        "operators": 17,
         "basis": "b"
       },
       "stubs": [

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Per-spike energy accounting system
@@ -35,7 +35,7 @@ class HardwareCostModel:
     memory_read_pj : float, default=5.0
         One weight read, charged once per synaptic operation.
     memory_write_pj : float, default=8.0
-        One weight write. The accountant does not use it.
+        One weight write, charged when the number of writes is given.
     routing_pj : float, default=2.0
         Routing of one output spike.
     leakage_pw_per_neuron : float, default=10.0
@@ -128,7 +128,7 @@ class LayerEnergy:
     spike_gen_energy_pj : float, default=0.0
         Generation of the output spikes.
     memory_energy_pj : float, default=0.0
-        Weight reads.
+        Weight reads and writes.
     total_pj : float, default=0.0
         Sum of the parts, leakage included.
     n_synops : int, default=0
@@ -139,6 +139,8 @@ class LayerEnergy:
         Number of membrane updates.
     leakage_energy_pj : float, default=0.0
         Leakage over the run.
+    n_weight_writes : int, default=0
+        Number of weights that learning wrote.
     """
 
     name: str
@@ -151,6 +153,7 @@ class LayerEnergy:
     n_spikes: int = 0
     n_membrane_updates: int = 0
     leakage_energy_pj: float = 0.0
+    n_weight_writes: int = 0
 
 
 @dataclass
@@ -269,6 +272,7 @@ class EnergyAccountant:
         n_timesteps: int,
         *,
         input_spike_counts: list[int] | None = None,
+        weight_writes: list[int] | None = None,
         dt_seconds: float | None = None,
     ) -> EnergyReport:
         """Estimate the energy of each layer and of the network.
@@ -287,6 +291,8 @@ class EnergyAccountant:
             Spikes that enter each layer; each activates one synapse per neuron. Without them the
             synaptic operations are estimated as output spikes times inputs, and the report says so
             in ``synops_estimated``.
+        weight_writes : list[int] | None, default=None
+            Weights that learning wrote in each layer. Without them nothing is charged for writes.
         dt_seconds : float | None, default=None
             Length of a step in seconds. Leakage is charged only when it is given.
 
@@ -305,6 +311,9 @@ class EnergyAccountant:
             raise ValueError("layer names, sizes and spike counts must have equal lengths")
         if input_spike_counts is not None and len(input_spike_counts) != len(layer_names):
             raise ValueError("input spike count length must match layers")
+        writes = [0] * len(layer_names) if weight_writes is None else weight_writes
+        if len(writes) != len(layer_names):
+            raise ValueError("weight write length must match layers")
         steps = _nonnegative_count(n_timesteps, "n_timesteps")
         if dt_seconds is not None and (not math.isfinite(dt_seconds) or dt_seconds < 0):
             raise ValueError("dt_seconds must be finite and nonnegative")
@@ -329,18 +338,20 @@ class EnergyAccountant:
             synop_e = n_synops * c.synop_pj
             membrane_e = n_mem * c.membrane_update_pj
             spike_e = n_spikes * c.spike_generation_pj
-            read_e = n_synops * c.memory_read_pj
+            n_writes = _nonnegative_count(writes[index], "weight_writes")
+            memory_e = n_synops * c.memory_read_pj + n_writes * c.memory_write_pj
             leakage_e = (
                 0.0 if dt_seconds is None else c.leakage_pw_per_neuron * n_out * steps * dt_seconds
             )
-            total = synop_e + membrane_e + spike_e + read_e + leakage_e
+            total = synop_e + membrane_e + spike_e + memory_e + leakage_e
             report.layers.append(
                 LayerEnergy(
                     name=name,
                     synop_energy_pj=synop_e,
                     membrane_energy_pj=membrane_e,
                     spike_gen_energy_pj=spike_e,
-                    memory_energy_pj=read_e,
+                    memory_energy_pj=memory_e,
+                    n_weight_writes=n_writes,
                     total_pj=total,
                     n_synops=n_synops,
                     n_spikes=n_spikes,

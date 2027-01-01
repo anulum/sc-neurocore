@@ -67,7 +67,8 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `asic_flow/design.py`, `asic_flow/signoff.py` | `DesignParams.reset_active_low`, `aspect_ratio`, `io_margin_um`; `OCVConfig.clock_cell_early`, `clock_cell_late` | Open |
 | `hardware/device.py` | `DeviceSpec.axons_per_core` | Open |
 | `chiplet/hierarchical_boundary.py` | `BoundarySyncConfig.decorrelation_buffer_bits`, `sync_interval_timesteps` | Open |
-| `energy_accounting/` | `HardwareCostModel.memory_write_pj`; `DutyCycleConfig.bitstream_length_scale`, `pruning_fraction` | Open |
+| `energy_accounting/` | `HardwareCostModel.memory_write_pj` | Repaired |
+| `energy_accounting/` | `DutyCycleConfig.bitstream_length_scale`, `pruning_fraction` | Open |
 | `debug/sc_scope.py`, `control/adaptive_loop.py` | `TransportConfig.baud_rate`, `dma_base_addr`, `dma_length`, `timeout_ms`; `AdaptiveLoopConfig.enable_logging` | Open |
 | `analog_bridge/`, `spintronic/` | `AnalogSubstrateProfile.tau_mem_range`, `tau_syn_range`; `SpintronicDeviceConfig.retention_years` | Open |
 | `evo_substrate/`, `continual/`, `distillation/` | `SafetyBounds.max_replications_per_gen`; `Organism.lifespan_steps`; `PlasticityConfig.homeostatic_target`; `SelfDistiller.T_student` | Open |

@@ -49,6 +49,7 @@ For each layer, with the costs of the chosen model:
 |------|-------|------|
 | synaptic operations | input spikes · neurons | `synop_pj` |
 | weight reads | input spikes · neurons | `memory_read_pj` |
+| weight writes, only with `weight_writes` | weights that learning wrote | `memory_write_pj` |
 | membrane updates | neurons · time steps | `membrane_update_pj` |
 | spike generation | output spikes | `spike_generation_pj` |
 | leakage, only with `dt_seconds` | neurons · time steps · `dt_seconds` | `leakage_pw_per_neuron` |

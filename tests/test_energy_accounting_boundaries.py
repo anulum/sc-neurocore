@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Numerical boundaries and bounded memory
@@ -35,6 +35,22 @@ def test_presynaptic_fanout_and_seconds_based_leakage() -> None:
     assert layer.total_pj == 15 * 2 + 12 * 3 + 2 * 5 + 15 * 7 + 39
     assert report.leakage_energy_pj == 39.0 and not report.synops_estimated
     assert report.total_energy_pj == layer.total_pj + 22
+
+
+def test_weight_writes_are_charged_when_they_are_given() -> None:
+    """Learning costs one write for each weight it changes, in the layer that holds it."""
+    accountant = EnergyAccountant(HardwareCostModel("known", memory_write_pj=3.0))
+    activity: Any = (["a", "b"], [(7, 3), (3, 2)], [2, 1], 4)
+    still = accountant.account(*activity, input_spike_counts=[5, 2])
+    learning = accountant.account(*activity, input_spike_counts=[5, 2], weight_writes=[0, 20])
+    assert [layer.n_weight_writes for layer in learning.layers] == [0, 20]
+    assert learning.layers[0].memory_energy_pj == still.layers[0].memory_energy_pj
+    assert learning.layers[1].memory_energy_pj == still.layers[1].memory_energy_pj + 60.0
+    assert learning.total_energy_pj == pytest.approx(still.total_energy_pj + 60.0)
+    with pytest.raises(ValueError, match="weight write length"):
+        accountant.account(*activity, weight_writes=[1])
+    with pytest.raises(ValueError, match="weight_writes must be a nonnegative integer"):
+        accountant.account(*activity, weight_writes=[1, -1])
 
 
 def test_legacy_activity_estimate_is_explicit_and_unchanged() -> None:

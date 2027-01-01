@@ -31568,7 +31568,7 @@ spike_generation_pj : float, default=0.5
 memory_read_pj : float, default=5.0
     One weight read, charged once per synaptic operation.
 memory_write_pj : float, default=8.0
-    One weight write. The accountant does not use it.
+    One weight write, charged when the number of writes is given.
 routing_pj : float, default=2.0
     Routing of one output spike.
 leakage_pw_per_neuron : float, default=10.0
@@ -31591,7 +31591,7 @@ membrane_energy_pj : float, default=0.0
 spike_gen_energy_pj : float, default=0.0
     Generation of the output spikes.
 memory_energy_pj : float, default=0.0
-    Weight reads.
+    Weight reads and writes.
 total_pj : float, default=0.0
     Sum of the parts, leakage included.
 n_synops : int, default=0
@@ -31602,6 +31602,8 @@ n_membrane_updates : int, default=0
     Number of membrane updates.
 leakage_energy_pj : float, default=0.0
     Leakage over the run.
+n_weight_writes : int, default=0
+    Number of weights that learning wrote.
 
 
 ### Class `EnergyReport`
@@ -31647,7 +31649,7 @@ TypeError
     If the argument is neither a name nor a cost model.
 
 - **__init__**(hardware)
-- **account**(layer_names, layer_sizes, spike_counts, n_timesteps, \*, input_spike_counts, dt_seconds)
+- **account**(layer_names, layer_sizes, spike_counts, n_timesteps, \*, input_spike_counts, weight_writes, dt_seconds)
   - Estimate the energy of each layer and of the network.
 
 ---
