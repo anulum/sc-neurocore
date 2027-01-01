@@ -39200,6 +39200,15 @@ action selection.
 
 With k=1, this is a hard argmax over the population.
 
+Attributes
+----------
+n_neurons : int
+    Neurons that compete.
+k : int, default=1
+    Winners, one at least; with as many as neurons or more, all win.
+
+- **__post_init__**()
+  - Refuse a competition without a winner.
 - **apply**(rates)
   - Apply k-WTA to firing rates.
 - **winners**(rates)

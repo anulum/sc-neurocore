@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestWinnerTakeAll from former test_circuit_primitives.py
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.layers.circuit_primitives import (
     WinnerTakeAll,
 )
@@ -50,6 +51,12 @@ class TestWinnerTakeAll:
         rates = np.array([0.5, 0.3, 0.7])
         result = wta.apply(rates)
         np.testing.assert_allclose(result, rates)
+
+    @pytest.mark.parametrize("k", [0, -1])
+    def test_no_winner_is_refused(self, k: int) -> None:
+        """Without a winner there is no competition; it let every neuron win."""
+        with pytest.raises(ValueError, match="k must be at least 1"):
+            WinnerTakeAll(n_neurons=3, k=k)
 
     def test_all_equal_rates(self) -> None:
         """Equal rates still give one winner."""

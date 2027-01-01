@@ -84,10 +84,22 @@ class WinnerTakeAll:
     action selection.
 
     With k=1, this is a hard argmax over the population.
+
+    Attributes
+    ----------
+    n_neurons : int
+        Neurons that compete.
+    k : int, default=1
+        Winners, one at least; with as many as neurons or more, all win.
     """
 
     n_neurons: int
     k: int = 1
+
+    def __post_init__(self) -> None:
+        """Refuse a competition without a winner."""
+        if self.k < 1:
+            raise ValueError(f"k must be at least 1, got {self.k}")
 
     def apply(self, rates: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Apply k-WTA to firing rates.
