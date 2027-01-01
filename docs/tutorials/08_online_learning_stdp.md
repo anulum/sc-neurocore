@@ -192,9 +192,10 @@ print(f"Stress test passed: w={syn.w:.4f}")
 STDP because the synapse samples one bit per step, not the full
 stream. The weight bitstream is re-encoded after each update.
 
-**Window size**: `window_size=5` means the synapse remembers the last
-5 pre-synaptic bits. Larger windows capture longer-range correlations
-but increase memory and false-positive coincidences.
+**Window size**: with `window_size=5` a post-synaptic spike strengthens the
+weight if the input spiked in one of the 5 steps before it. Larger windows
+capture longer-range correlations but increase memory and false-positive
+coincidences.
 
 ## What you learned
 

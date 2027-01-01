@@ -86108,7 +86108,7 @@ Attributes
 learning_rate : float, default=STDP_LEARNING_RATE
     Step of a weight, as a share of its range.
 window_size : int, default=STDP_WINDOW_SIZE
-    Number of steps in which an input spike counts.
+    Number of steps after an input spike in which an output spike strengthens the weight.
 ltd_ratio : float, default=STDP_LTD_RATIO
     Size of a depression compared with a potentiation.
 

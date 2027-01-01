@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestStochasticSTDPSynapse from former test_synapses_stdp.py
@@ -103,6 +103,20 @@ class TestStochasticSTDPSynapse:
         for _ in range(500):
             syn.process_step(pre_bit=1, post_bit=1)
         assert syn.w > initial_w
+
+    @pytest.mark.parametrize("window", [1, 2, 5])
+    def test_an_input_spike_counts_during_the_whole_window(self, window: int) -> None:
+        """An output spike strengthens the weight up to ``window_size`` steps later, not one less."""
+        strengthened = []
+        for lag in range(window + 3):
+            syn = StochasticSTDPSynapse(
+                w_min=0.0, w_max=1.0, w=0.5, length=64, ltd_ratio=0.0, window_size=window, seed=1
+            )
+            for step in range(lag + 1):
+                syn.process_step(pre_bit=int(step == 0), post_bit=int(step == lag))
+            if syn.w > 0.5:
+                strengthened.append(lag)
+        assert strengthened == list(range(1, window + 1))
 
     def test_ltd_decreases_weight(self) -> None:
         """Sustained pre=1, post=0 should decrease weight over many steps."""

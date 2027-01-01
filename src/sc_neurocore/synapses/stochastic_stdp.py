@@ -37,7 +37,7 @@ class StochasticSTDPSynapse(BitstreamSynapse):
     learning_rate : float, default=STDP_LEARNING_RATE
         Step of a weight, as a share of its range.
     window_size : int, default=STDP_WINDOW_SIZE
-        Number of steps in which an input spike counts.
+        Number of steps after an input spike in which an output spike strengthens the weight.
     ltd_ratio : float, default=STDP_LTD_RATIO
         Size of a depression compared with a potentiation.
 
@@ -77,15 +77,16 @@ class StochasticSTDPSynapse(BitstreamSynapse):
         weight_bit = 1 if self._rng.random() < self.effective_weight_probability() else 0
         output_bit = pre_bit & weight_bit
 
-        self._pre_trace = np.roll(self._pre_trace, 1)
-        self._pre_trace[0] = pre_bit
-
         # Trace-based STDP: post spike + recent pre activity → LTP.
         # Pre spike without post → LTD. Mutually exclusive per timestep.
-        if post_bit == 1 and np.any(self._pre_trace[1:]):
+        # The trace holds the earlier steps alone here, so a whole window of them counts.
+        if post_bit == 1 and np.any(self._pre_trace):
             self._potentiate()
         elif pre_bit == 1 and post_bit == 0:
             self._depress()
+
+        self._pre_trace = np.roll(self._pre_trace, 1)
+        self._pre_trace[0] = pre_bit
 
         return output_bit
 
