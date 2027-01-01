@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Simulates hardware faults in Stochastic Computing bitstreams
+
+"""Flip bits of a bitstream or hold them at one value."""
 
 from __future__ import annotations
 
@@ -14,17 +16,13 @@ import numpy as np
 
 
 class FaultInjector:
-    """
-    Simulates hardware faults in Stochastic Computing bitstreams.
-    """
+    """Simulates hardware faults in Stochastic Computing bitstreams."""
 
     @staticmethod
     def inject_bit_flips(
         bitstream: np.ndarray[Any, Any], error_rate: float
     ) -> np.ndarray[Any, Any]:
-        """
-        Randomly flips bits with probability 'error_rate'.
-        """
+        """Randomly flips bits with probability 'error_rate'."""
         if error_rate <= 0:
             return bitstream
 
@@ -48,9 +46,7 @@ class FaultInjector:
     def inject_stuck_at(
         bitstream: np.ndarray[Any, Any], fault_rate: float, value: int
     ) -> np.ndarray[Any, Any]:
-        """
-        Simulates Stuck-At-0 or Stuck-At-1 faults.
-        """
+        """Simulate Stuck-At-0 or Stuck-At-1 faults."""
         mask = np.random.random(bitstream.shape) < fault_rate
         corrupted = bitstream.copy()
         corrupted[mask] = value

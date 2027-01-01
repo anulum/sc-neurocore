@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — High-level HIL Debugger wrapper
+
+"""Start and stop the telemetry server of a hardware-in-the-loop session."""
 
 from sc_neurocore.debug.hil_server import HILServerDaemon
 
@@ -16,11 +18,11 @@ class HILDebugger:
         self.daemon = HILServerDaemon(port=port)
 
     def start(self) -> bool:
-        """Starts the HIL debugger server."""
+        """Start the HIL debugger server."""
         return self.daemon.start()
 
     def stop(self) -> None:
-        """Stops the HIL debugger server."""
+        """Stop the HIL debugger server."""
         self.daemon.stop()
 
     @property

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
@@ -56,7 +56,6 @@ def compute_switching_activity(
     bitstreams: Sequence[Sequence[int]],
 ) -> SwitchingActivitySummary:
     """Compute per-stream switching activity for rows of binary bitstreams."""
-
     matrix = _normalise_bitstream_matrix(bitstreams)
     cycles = len(matrix[0])
     transition_counts = tuple(
@@ -85,7 +84,6 @@ def compute_class_activity_proxy(
     labels: Sequence[int | float],
 ) -> ClassActivityProxy:
     """Summarise class-conditioned switching activity for simulated samples."""
-
     samples = _normalise_sample_collection(bitstreams_by_sample)
     label_values = _normalise_labels(labels)
     if len(samples) != len(label_values):

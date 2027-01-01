@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — BCI HIL reference manifests
@@ -35,7 +35,6 @@ class BCIHILBoardProfile:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a deterministic manifest dictionary."""
-
         return {
             "board": self.board,
             "display_name": self.display_name,
@@ -117,13 +116,11 @@ _REFERENCE_PROFILES: dict[str, BCIHILBoardProfile] = {
 
 def available_bci_hil_profiles() -> tuple[BCIHILBoardProfile, ...]:
     """Return all reference profiles in deterministic order."""
-
     return tuple(_REFERENCE_PROFILES[key] for key in sorted(_REFERENCE_PROFILES))
 
 
 def get_bci_hil_profile(profile_id: str) -> BCIHILBoardProfile:
     """Return one reference profile by identifier."""
-
     key = profile_id.lower().replace("-", "_")
     if key not in _REFERENCE_PROFILES:
         known = ", ".join(sorted(_REFERENCE_PROFILES))
@@ -133,7 +130,6 @@ def get_bci_hil_profile(profile_id: str) -> BCIHILBoardProfile:
 
 def build_bci_hil_reference_manifest(profile_id: str = "pynq_shd") -> dict[str, Any]:
     """Build a deterministic closed-loop BCI/HIL reference manifest."""
-
     profile = get_bci_hil_profile(profile_id)
     config = _profile_to_config(profile)
     return {
@@ -157,7 +153,6 @@ def build_bci_hil_reference_manifest(profile_id: str = "pynq_shd") -> dict[str, 
 
 def create_bci_hil_template(profile_id: str = "pynq_shd") -> ClosedLoopBCITemplate:
     """Create a `ClosedLoopBCITemplate` from a reference profile."""
-
     return ClosedLoopBCITemplate(_profile_to_config(get_bci_hil_profile(profile_id)))
 
 

@@ -1,32 +1,43 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Generates biologically plausible connectivity matrices
+
+"""Draw small-world and scale-free connection matrices."""
 
 from typing import Any
 import numpy as np
 
 
 class ConnectomeGenerator:
-    """
-    Generates biologically plausible connectivity matrices.
-    """
+    """Generates biologically plausible connectivity matrices."""
 
     @staticmethod
     def generate_watts_strogatz(
         n_neurons: int, k_neighbors: int, p_rewire: float
     ) -> np.ndarray[Any, Any]:
-        """
-        Watts-Strogatz Small-World Model.
+        """Draw a small-world matrix after Watts and Strogatz.
 
-        1. Start with a regular ring lattice (connect to k neighbors).
-        2. Randomly rewire edges with probability p.
+        Every neuron is joined to its ``k_neighbors`` nearest ones on a ring. Then each forward
+        connection moves to a random target with probability ``p_rewire``; the one back stays.
 
-        Returns:
-            Adjacency Matrix (Binary)
+        Parameters
+        ----------
+        n_neurons : int
+            Neurons, which is the number of rows and columns.
+        k_neighbors : int
+            Neighbours on the ring, half of them on each side. With as many as neurons or more,
+            every neuron is joined to all others.
+        p_rewire : float
+            Probability that a forward connection moves.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Matrix of 0 and 1, with the source in the row and the target in the column.
         """
         if k_neighbors >= n_neurons:
             return np.ones((n_neurons, n_neurons)) - np.eye(n_neurons)
@@ -62,9 +73,7 @@ class ConnectomeGenerator:
 
     @staticmethod
     def generate_scale_free(n_neurons: int) -> np.ndarray[Any, Any]:
-        """
-        Barabasi-Albert Scale-Free Model (Preferential Attachment).
-        """
+        """Barabasi-Albert Scale-Free Model (Preferential Attachment)."""
         # Start with 2 connected nodes
         adj = np.zeros((n_neurons, n_neurons), dtype=int)
         adj[0, 1] = 1

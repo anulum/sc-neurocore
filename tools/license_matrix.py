@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — License matrix validator
@@ -57,7 +57,6 @@ class LicenseMatrixProject:
 
     def as_dict(self) -> dict[str, object]:
         """Return JSON-ready deterministic payload."""
-
         return {
             "license_identifier": self.license_identifier,
             "commercial_license_available": self.commercial_license_available,
@@ -83,7 +82,6 @@ class LicenseMatrixArtifact:
 
     def as_dict(self) -> dict[str, object]:
         """Return JSON-ready deterministic payload."""
-
         payload = asdict(self)
         payload["attribution_requirements"] = list(self.attribution_requirements)
         return payload
@@ -98,7 +96,6 @@ class LicenseMatrix:
 
     def as_report(self) -> dict[str, object]:
         """Build a deterministic summary and integrity report."""
-
         entries = [
             entry.as_dict() for entry in sorted(self.entries, key=lambda entry: entry.entry_id)
         ]
@@ -132,7 +129,6 @@ class LicenseMatrix:
 
     def as_dict(self) -> dict[str, object]:
         """Backward-compatible full deterministic payload."""
-
         return {
             "schema_version": LICENSE_MATRIX_SCHEMA_VERSION,
             "project": self.project.as_dict(),
@@ -345,7 +341,6 @@ def _validate_artifact(
 
 def parse_license_matrix(payload: dict[str, Any], *, path: Path | None = None) -> LicenseMatrix:
     """Parse, validate, and return a deterministic license matrix."""
-
     issues: list[str] = []
 
     project_raw = payload.get("project")
@@ -391,7 +386,6 @@ def parse_license_matrix(payload: dict[str, Any], *, path: Path | None = None) -
 
 def validate_license_matrix_file(path: str | Path) -> LicenseMatrix:
     """Load and validate a matrix JSON file."""
-
     matrix_path = Path(path)
     try:
         payload = json.loads(matrix_path.read_text(encoding="utf-8"))
@@ -417,8 +411,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry point."""
-
+    """Check a licence matrix; return 1 when it is not valid."""
     args = _build_parser().parse_args(argv)
     try:
         matrix = validate_license_matrix_file(args.matrix_path)

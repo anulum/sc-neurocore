@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bit-true cosim of sc_vmin_lif_neuron.v vs Python reference
@@ -62,13 +62,22 @@ TB = os.path.join(HDL_DIR, "tb_vmin_lif_neuron.v")
 
 @dataclass(frozen=True)
 class StimulusCase:
+    """One named series of inputs.
+
+    Attributes
+    ----------
+    name : str
+        Name in the output.
+    samples_q88 : tuple[int, ...]
+        Input of each step as a signed Q8.8 integer.
+    """
+
     name: str
     samples_q88: tuple[int, ...]
 
 
 def _q88_to_signed_word(v: int) -> int:
-    """Convert a Python signed Q8.8 int to the unsigned 16-bit pattern
-    that $readmemh would interpret as the same signed value."""
+    """Return the 16-bit pattern that $readmemh reads as this signed Q8.8 value."""
     if v < 0:
         return (v + (1 << 16)) & 0xFFFF
     return v & 0xFFFF
@@ -94,7 +103,8 @@ def parse_output(path: str) -> list[tuple[int, int, int]]:
     """Parse the testbench output: lines `<step> <spike> <v_out_signed>`.
 
     The Verilog testbench writes v_out as a signed decimal already (no
-    sign-extension juggling needed)."""
+    sign-extension juggling needed).
+    """
     rows: list[tuple[int, int, int]] = []
     with open(path) as f:
         for line in f:
@@ -215,6 +225,7 @@ def cosim_one_case(case: StimulusCase, cfg: VminLifConfig) -> None:
 
 
 def main() -> int:
+    """Compare every case; return 2 when a tool or a source is missing."""
     if shutil.which("iverilog") is None or shutil.which("vvp") is None:
         sys.stderr.write("ERROR: iverilog/vvp not found on PATH\n")
         return 2
@@ -244,6 +255,7 @@ try:
 
     @pytest.mark.parametrize("case", make_cases(), ids=_pytest_param_id)
     def test_cosim_case(case: StimulusCase) -> None:
+        """The circuit and the Python reference give the same outputs."""
         if shutil.which("iverilog") is None or shutil.which("vvp") is None:
             pytest.skip("iverilog/vvp not installed")
         cosim_one_case(case, VminLifConfig())

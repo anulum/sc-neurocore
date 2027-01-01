@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Manages Progressive Precision / Early Exit for SC
+
+"""Stop a stochastic computation early when its estimate has settled."""
 
 from dataclasses import dataclass
 from typing import Callable, List
@@ -12,9 +14,7 @@ from typing import Callable, List
 
 @dataclass
 class AdaptiveInference:
-    """
-    Manages Progressive Precision / Early Exit for SC.
-    """
+    """Manages Progressive Precision / Early Exit for SC."""
 
     check_interval: int = 64
     tolerance: float = 0.05  # 5% stability
@@ -22,11 +22,20 @@ class AdaptiveInference:
     max_length: int = 2048
 
     def run_adaptive(self, step_func: Callable[[], float]) -> float:
-        """
-        Runs the SC process step-by-step until convergence or max_length.
+        """Call ``step_func`` until its estimate has settled or ``max_length`` is reached.
 
-        Args:
-            step_func: Function that executes one step and returns current estimate.
+        From ``min_length`` on, the estimate is looked at every ``check_interval`` steps. It has
+        settled when the last three of these values lie closer together than ``tolerance``.
+
+        Parameters
+        ----------
+        step_func : Callable[[], float]
+            Runs one step and returns the present estimate.
+
+        Returns
+        -------
+        float
+            The last estimate.
         """
         history: List[float] = []
 

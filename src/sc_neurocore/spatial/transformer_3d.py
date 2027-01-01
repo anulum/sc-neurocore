@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — A transformer block specialized for 3D spatial data
+
+"""Attention between the voxels of a three-dimensional grid."""
 
 from __future__ import annotations
 from typing import Any
@@ -15,8 +17,8 @@ from ..layers.attention import StochasticAttention
 
 @dataclass
 class SpatialTransformer3D:
-    """
-    A transformer block specialized for 3D spatial data.
+    """A transformer block specialized for 3D spatial data.
+
     Processes voxel grids using SC attention.
     """
 
@@ -24,13 +26,15 @@ class SpatialTransformer3D:
     dim_k: int
 
     def __post_init__(self) -> None:
+        """Make the attention block."""
         self.attention = StochasticAttention(dim_k=self.dim_k)
 
     def forward(self, voxel_grid: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """
-        Input: voxel_grid (res, res, res)
-        We flatten the spatial dims to (res^3, 1) or similar to apply attention.
-        For simplicity, we treat each voxel as a 'token'.
+        """Let every voxel of a grid attend to all the others.
+
+        The grid of shape (res, res, res) becomes one token for each voxel. Every token repeats its
+        single value ``dim_k`` times as query, key and value; no projection is learnt. The mean over
+        these copies gives the output, again of shape (res, res, res).
         """
         res = self.resolution
         # Flatten spatial dims: (res^3, 1)

@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L15 Consilium / Oversoul Integrator Adapter (JAX
 
-"""
-SCPN L15: Consilium / Oversoul Integrator Adapter (JAX Implementation)
-=====================================================================
+"""SCPN L15: Consilium / Oversoul Integrator Adapter (JAX Implementation).
 
 This module implements the JAX-accelerated uplift of Layer 15, focusing on
 the Universal Metric Operator (UMO), Global Coherence Attractor (Omega),
@@ -43,9 +41,7 @@ class L15_HolonomicParameters:
 
 
 class L15_ConsiliumAdapter(BaseStochasticAdapter):
-    """
-    JAX-traceable adapter for the SCPN Consilium layer.
-    """
+    """JAX-traceable adapter for the SCPN Consilium layer."""
 
     def __init__(self, params: Optional[L15_HolonomicParameters] = None, seed: int = 415) -> None:
         self.params = params or L15_HolonomicParameters()
@@ -61,9 +57,7 @@ class L15_ConsiliumAdapter(BaseStochasticAdapter):
         self.attractor_pos = jnp.zeros((self.params.n_metric_dimensions,))
 
     def encode(self, domain_state: Any) -> jnp.ndarray:
-        """
-        Maps executive optimization state to stochastic bitstreams.
-        """
+        """Map executive optimisation state to stochastic bitstreams."""
         # GCI mapped to bitstream density
         self.rng_key, subkey = split_rng(self.rng_key)
         rands = uniform(subkey, (self.params.n_metric_dimensions, self.params.bitstream_length))
@@ -77,8 +71,8 @@ class L15_ConsiliumAdapter(BaseStochasticAdapter):
     def _umo_kernel(
         metric: jnp.ndarray, layer_coherences: jnp.ndarray, target: float, lr: float, dt: float
     ) -> Tuple[jnp.ndarray, jnp.ndarray]:
-        """
-        Solves the UMO / SEC optimization:
+        """Solve the UMO / SEC optimisation.
+
         dMetric/dt = (Target - Coherence) * grad(Surprise)
         """
         # Calculate global coherence proxy
@@ -124,15 +118,11 @@ class L15_ConsiliumAdapter(BaseStochasticAdapter):
         return self.encode(None)
 
     def decode(self, bitstreams: jnp.ndarray) -> Dict[str, float]:
-        """
-        Maps bitstreams back to Global Coherence Index.
-        """
+        """Map bitstreams back to Global Coherence Index."""
         return {"global_coherence_r15": float(self.gci)}
 
     def get_metrics(self) -> Dict[str, float]:
-        """
-        Returns L15-specific metrics.
-        """
+        """Return L15-specific metrics."""
         return {
             "gci_index": float(self.gci),
             "metric_entropy": float(

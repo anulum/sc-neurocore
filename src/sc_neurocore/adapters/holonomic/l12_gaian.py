@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L12 Ecological-Gaian Synchrony Adapter (JAX
 
-"""
-SCPN L12: Ecological-Gaian Synchrony Adapter (JAX Implementation)
-=================================================================
+"""SCPN L12: Ecological-Gaian Synchrony Adapter (JAX Implementation).
 
 This module implements the JAX-accelerated uplift of Layer 12, focusing on
 the Mycorrhizal Quantum Network (MQN), Gaian Synchrony Operators, and
@@ -46,9 +44,7 @@ class L12_HolonomicParameters:
 
 
 class L12_GaianAdapter(BaseStochasticAdapter):
-    """
-    JAX-traceable adapter for the SCPN Ecological-Gaian layer.
-    """
+    """JAX-traceable adapter for the SCPN Ecological-Gaian layer."""
 
     def __init__(self, params: Optional[L12_HolonomicParameters] = None, seed: int = 412) -> None:
         self.params = params or L12_HolonomicParameters()
@@ -62,9 +58,7 @@ class L12_GaianAdapter(BaseStochasticAdapter):
         self.env_phase = 0.0
 
     def encode(self, domain_state: Any) -> jnp.ndarray:
-        """
-        Maps ecological coherence to stochastic bitstreams.
-        """
+        """Map ecological coherence to stochastic bitstreams."""
         self.rng_key, subkey = split_rng(self.rng_key)
         rands = uniform(subkey, (self.params.n_nodes, self.params.bitstream_length))
         bitstreams: jnp.ndarray = (rands < self.eco_coherence[:, None]).astype(jnp.uint8)
@@ -75,8 +69,8 @@ class L12_GaianAdapter(BaseStochasticAdapter):
     def _enaqt_kernel(
         coherence: jnp.ndarray, flow: jnp.ndarray, j_coupling: float, noise_gain: float, dt: float
     ) -> Tuple[jnp.ndarray, jnp.ndarray]:
-        """
-        Solves the ENAQT transport dynamics:
+        """Solve the ENAQT transport dynamics.
+
         dC/dt = J * noise * (1 - C) - decay
         """
         # Noise-assisted transport increases coherence
@@ -123,18 +117,14 @@ class L12_GaianAdapter(BaseStochasticAdapter):
         return self.encode(None)
 
     def decode(self, bitstreams: jnp.ndarray) -> Dict[str, float]:
-        """
-        Maps bitstreams back to Gaian Synchrony Index.
-        """
+        """Map bitstreams back to Gaian Synchrony Index."""
         return {
             "gaian_synchrony_index": float(jnp.mean(bitstreams.astype(jnp.float32))),
             "mycorrhizal_flow_rate": float(jnp.mean(self.flow_density)),
         }
 
     def get_metrics(self) -> Dict[str, float]:
-        """
-        Returns L12-specific metrics like Coherence and Flow.
-        """
+        """Return L12-specific metrics like Coherence and Flow."""
         return {
             "eco_system_coherence": float(jnp.mean(self.eco_coherence)),
             "global_nutrient_flow": float(jnp.mean(self.flow_density)),

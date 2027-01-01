@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware Resource Estimator
@@ -27,14 +27,22 @@ from .device import DeviceSpec
 class ResourceEstimate:
     """Hardware resource estimation result.
 
-    Attributes:
-        cores_needed: Minimum cores to host the network.
-        neurons_mapped: Total neurons to place.
-        synapses_mapped: Total synapses to route.
-        utilization_pct: Average core utilization (%).
-        power_mw: Estimated total power (mW).
-        latency_us: Estimated single-tick latency (µs).
-        fits: Whether the network fits on the target device.
+    Attributes
+    ----------
+    cores_needed : int
+        Fewest cores that hold the network.
+    neurons_mapped : int
+        Neurons to place.
+    synapses_mapped : int
+        Synapses to route.
+    utilization_pct : float
+        Share of the neuron slots in these cores that is used, in per cent.
+    power_mw : float
+        Estimated total power in mW.
+    latency_us : float
+        Estimated latency of one tick in µs.
+    fits : bool
+        Whether the network fits on the device.
     """
 
     cores_needed: int
@@ -56,12 +64,17 @@ class ResourceEstimator:
     ) -> ResourceEstimate:
         """Estimate resources from an adjacency matrix.
 
-        Parameters:
-            adjacency: (N, N) weighted adjacency matrix.
-            device: Target device specification.
+        Parameters
+        ----------
+        adjacency : np.ndarray[Any, Any]
+            Weights of shape (N, N); every entry other than 0 is a synapse.
+        device : DeviceSpec
+            The device.
 
-        Returns:
-            ResourceEstimate with core counts, power, etc.
+        Returns
+        -------
+        ResourceEstimate
+            Cores, power and latency, and whether the network fits.
         """
         n_neurons = adjacency.shape[0]
         n_synapses = int(np.count_nonzero(adjacency))
@@ -103,7 +116,7 @@ class ResourceEstimator:
         adjacency: np.ndarray[Any, Any],
         device: DeviceSpec,
     ) -> bool:
-        """Quick check: does the network fit on the device?"""
+        """Return whether the network fits on the device."""
         return self.estimate(adjacency, device).fits
 
     def compare(

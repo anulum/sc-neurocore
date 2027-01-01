@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Built-in routes and cases for the experimental harness
+
+"""Register the built-in experimental routes and give their default cases."""
 
 from __future__ import annotations
 
@@ -23,7 +25,6 @@ from .solver_routes import make_lif_subthreshold_exact_route
 
 def build_builtin_registry() -> AlternativePathRegistry:
     """Register all built-in experimental routes."""
-
     registry = AlternativePathRegistry()
     registry.register(make_demo_sigmoid_route())
     registry.register(make_delayed_recall_shared_state_route())
@@ -36,7 +37,6 @@ def build_builtin_registry() -> AlternativePathRegistry:
 
 def builtin_cases_for_route(route_name: str) -> list[AlternativePathCase]:
     """Return the default case set for a built-in route."""
-
     if route_name == "demo.affine-sigmoid":
         return [
             AlternativePathCase("small", args=([0.0, 1.0, -1.0],)),

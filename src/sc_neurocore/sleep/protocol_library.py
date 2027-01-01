@@ -1,13 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Library of pre-built sleep audio protocols
-
-from __future__ import annotations
-from typing import Any
 
 """Library of pre-built sleep audio protocols.
 
@@ -16,6 +13,8 @@ parameters (binaural beat frequency, noise colour, isochronic pulse rate,
 etc.) and specifies ideal stage-time targets for the night.
 """
 
+from __future__ import annotations
+from typing import Any
 
 from dataclasses import dataclass, field
 from typing import Dict, List
@@ -33,17 +32,17 @@ class StageAudioParams:
 
     Attributes
     ----------
-    binaural_hz : float
+    binaural_hz : float, default=2.0
         Binaural beat frequency (Hz).
-    noise_color : str
+    noise_color : str, default="pink"
         Background noise colour (``"pink"``, ``"brown"``, ``"white"``, etc.).
-    base_freq_hz : float
+    base_freq_hz : float, default=200.0
         Carrier / base tone frequency (Hz).
-    volume : float
+    volume : float, default=0.5
         Relative volume in ``[0, 1]``.
-    isochronic_hz : float
+    isochronic_hz : float, default=0.0
         Isochronic pulse frequency (Hz); 0 disables.
-    spatial_rotation : float
+    spatial_rotation : float, default=0.0
         Spatial audio rotation speed in degrees per second.
     """
 
@@ -66,15 +65,15 @@ class SleepProtocol:
 
     Attributes
     ----------
-    name : str
+    name : str, default=""
         Human-readable identifier (must match the registry key).
-    description : str
+    description : str, default=""
         Short description of the protocol's therapeutic goal.
-    stage_audio : Dict[SleepStage, StageAudioParams]
+    stage_audio : Dict[SleepStage, StageAudioParams], default=field(default_factory=dict)
         Audio parameters keyed by target stage.
-    stage_targets : Dict[SleepStage, float]
+    stage_targets : Dict[SleepStage, float], default=field(default_factory=dict)
         Target fraction of total sleep time per stage (must sum to 1.0).
-    total_duration_min : float
+    total_duration_min : float, default=480.0
         Recommended session length in minutes.
     """
 

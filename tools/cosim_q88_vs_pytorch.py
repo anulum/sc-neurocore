@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Cosim: Q8.8 fixed-point reference vs PyTorch float reference
-"""Compare the bit-true Q8.8 SHD reference (tools/shd_q88_reference.py)
-against the original PyTorch model on the SHD test set.
+"""Compare the bit-true Q8.8 SHD reference with the PyTorch model on the SHD test set.
+
+The reference is ``tools/shd_q88_reference.py``.
 
 This validates the entire fixed-point pipeline before we commit to writing
 Verilog modules - if Q8.8 + softplus LUT + sparse int8 weights match PyTorch
@@ -121,6 +122,7 @@ def get_pytorch_predictions(
 
 
 def main(checkpoint_path: str, artifacts_dir: str, stride: int, *, checkpoint_sha256: str) -> None:
+    """Print the accuracy of both models on every ``stride``-th test sample."""
     torch = importlib.import_module("torch")
     Config = importlib.import_module("configs.config_SHD").Config
     shd_q88_reference = importlib.import_module("shd_q88_reference")

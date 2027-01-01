@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Base class for FSM-based stochastic activation functions
+
+"""Activation functions computed by a finite-state machine, bit by bit."""
 
 from __future__ import annotations
 from abc import ABC, abstractmethod
@@ -27,12 +29,15 @@ class FSMActivation(ABC):
     initial_state: int
 
     def __post_init__(self) -> None:
+        """Start in the first state."""
         self.state = self.initial_state
 
     @abstractmethod
-    def step(self, bit: int) -> int: ...
+    def step(self, bit: int) -> int:
+        """Move the state by one input bit and return the output bit."""
 
     def process(self, bitstream: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        """Return the output bits of a whole stream, from the present state on."""
         output = np.zeros_like(bitstream)
         for i, bit in enumerate(bitstream):
             output[i] = self.step(bit)
@@ -56,6 +61,7 @@ class TanhFSM(FSMActivation):
         super().__post_init__()
 
     def step(self, bit: int) -> int:
+        """Count up or down and return 1 in the upper half of the states."""
         if bit == 1:
             if self.state < self.num_states - 1:
                 self.state += 1
@@ -68,8 +74,8 @@ class TanhFSM(FSMActivation):
 
 @dataclass
 class ReLKFSM(FSMActivation):
-    """
-    Implements a Rectified Linear (ReLU-like) behavior.
+    """Implements a rectified linear (ReLU-like) behaviour.
+
     Can be complex in SC, often approximated or used with bipolar coding.
     Here we implement a simple saturating counter.
     """
@@ -80,6 +86,7 @@ class ReLKFSM(FSMActivation):
         super().__post_init__()
 
     def step(self, bit: int) -> int:
+        """Count up or down and return 1 in every state but the lowest."""
         if bit == 1:
             if self.state < self.num_states - 1:
                 self.state += 1

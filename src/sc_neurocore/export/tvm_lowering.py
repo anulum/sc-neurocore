@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — TVM Relay Lowering
@@ -22,6 +22,8 @@ from typing import Any, Dict, List, Tuple
 
 
 class TargetDevice(Enum):
+    """Devices for which a schedule exists, by the name that TVM uses."""
+
     CPU = "llvm"
     CUDA = "cuda"
     FPGA_XILINX = "vitis_ai"
@@ -30,6 +32,20 @@ class TargetDevice(Enum):
 
 @dataclass
 class TargetSchedule:
+    """Compiler settings for one device.
+
+    Attributes
+    ----------
+    device : TargetDevice
+        Device that the code is made for.
+    opt_level : int, default=3
+        Optimisation level handed to the pass context of TVM.
+    relay_passes : List[str], default=field(default_factory=lambda: ["FoldConstant", "FuseOps", "AlterOpLayout"])
+        Names of the Relay passes, written into the head of the lowered text.
+    sc_specific : Dict[str, Any], default=field(default_factory=dict)
+        Hints for stochastic circuits, written into the head of the lowered text.
+    """
+
     device: TargetDevice
     opt_level: int = 3
     relay_passes: List[str] = field(
@@ -43,6 +59,7 @@ class TargetSchedule:
 
     @classmethod
     def for_fpga(cls, vendor: str = "xilinx") -> TargetSchedule:
+        """Return the schedule of an FPGA; every vendor but ``xilinx`` means Intel."""
         dev = TargetDevice.FPGA_XILINX if vendor == "xilinx" else TargetDevice.FPGA_INTEL
         return cls(
             device=dev,
@@ -57,6 +74,7 @@ class TargetSchedule:
 
     @classmethod
     def for_gpu(cls) -> TargetSchedule:
+        """Return the schedule of a GPU with CUDA."""
         return cls(
             device=TargetDevice.CUDA,
             opt_level=3,
@@ -69,6 +87,7 @@ class TargetSchedule:
 
     @classmethod
     def for_cpu(cls) -> TargetSchedule:
+        """Return the schedule of a processor."""
         return cls(
             device=TargetDevice.CPU,
             opt_level=3,
@@ -86,6 +105,22 @@ RELAY_TYPE_MAP = {
 
 @dataclass
 class RelayFunction:
+    """One function of the lowered text.
+
+    Attributes
+    ----------
+    name : str
+        Name without the leading ``@``.
+    params : List[Tuple[str, str]]
+        Name and tensor type of each parameter.
+    body_lines : List[str], default=field(default_factory=list)
+        Statements of the body, one in each line.
+    ret_var : str, default=""
+        Variable that the function returns.
+    ret_type : str, default="bool"
+        Tensor type of the result.
+    """
+
     name: str
     params: List[Tuple[str, str]]  # (name, type_annotation)
     body_lines: List[str] = field(default_factory=list)
@@ -93,6 +128,7 @@ class RelayFunction:
     ret_type: str = "bool"
 
     def to_relay_text(self) -> str:
+        """Return the function as Relay text."""
         sig_parts = [f"%{p[0]}: Tensor[{p[1]}]" for p in self.params]
         sig = ", ".join(sig_parts)
         lines = [f"def @{self.name}({sig}) -> Tensor[{self.ret_type}] {{"]
@@ -114,7 +150,7 @@ class TVMLowering:
         return f"({dims}), dtype={dtype}"
 
     def _lower_node(self, node: Any, shapes: Dict[str, Tuple[int, ...]]) -> Tuple[str, str]:
-        """Returns (relay_line, output_type_str)."""
+        """Return (relay_line, output_type_str)."""
         in_refs = [f"%{inp}" for inp in node.inputs]
 
         if node.type == "SC_AND":

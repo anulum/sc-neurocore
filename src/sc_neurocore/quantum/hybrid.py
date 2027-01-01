@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Simulates a Quantum-Classical Hybrid Layer
+
+"""Pass bitstreams through the simulated rotation and measurement of a qubit."""
 
 from typing import Any
 from dataclasses import dataclass
@@ -13,8 +15,8 @@ import numpy as np
 
 @dataclass
 class QuantumStochasticLayer:
-    """
-    Simulates a Quantum-Classical Hybrid Layer.
+    """Simulate a Quantum-Classical Hybrid Layer.
+
     Input bitstream probability -> Qubit Rotation -> Measurement Probability.
 
     Mapping: p_in -> theta = p_in * pi
@@ -27,12 +29,11 @@ class QuantumStochasticLayer:
     rng_seed: int | None = None
 
     def __post_init__(self) -> None:
+        """Start the random numbers from the seed."""
         self._rng = np.random.default_rng(self.rng_seed)
 
     def forward(self, input_bitstreams: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """
-        input_bitstreams: (n_qubits, length)
-        """
+        """input_bitstreams: (n_qubits, length)."""
         # 1. Decode inputs to probabilities
         p_in = np.mean(input_bitstreams, axis=1)
 

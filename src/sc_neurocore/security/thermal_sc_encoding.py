@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
@@ -83,7 +83,6 @@ def encode_activity_balanced_probability(
     stream_index: int = 0,
 ) -> ActivityBalancedEncoding:
     """Encode one probability with distributed ones and deterministic rotation."""
-
     cfg = _validate_config(config or ThermalSCEncodingConfig())
     probability_value = _validate_probability(probability)
     if isinstance(stream_index, bool) or not isinstance(stream_index, int) or stream_index < 0:
@@ -114,7 +113,6 @@ def encode_activity_balanced_probabilities(
     labels: Sequence[int | float] | None = None,
 ) -> ActivityBalancedEncodingBatch:
     """Encode a probability batch and attach analytic class-activity evidence."""
-
     if not isinstance(probabilities, Sequence) or not probabilities:
         raise ThermalSCEncodingError("probabilities must be a non-empty sequence")
     cfg = _validate_config(config or ThermalSCEncodingConfig())

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — NIR hardware capability manifests
@@ -27,7 +27,6 @@ class SCMappingConstraints:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable representation."""
-
         return {
             "bitstream_lengths": list(self.bitstream_lengths),
             "stream_transport": self.stream_transport,
@@ -51,7 +50,6 @@ class NeuromorphicHardwareProfile:
 
     def to_manifest(self) -> dict[str, Any]:
         """Return the profile in deterministic manifest form."""
-
         return {
             "backend_status": self.backend_status,
             "display_name": self.display_name,
@@ -73,7 +71,6 @@ class HardwareNoiseAnnotation:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable noise annotation."""
-
         return {
             "observations": dict(self.observations),
             "simulation_contract": dict(self.simulation_contract),
@@ -222,13 +219,11 @@ _PROFILES: dict[str, NeuromorphicHardwareProfile] = {
 
 def available_hardware_profiles() -> tuple[NeuromorphicHardwareProfile, ...]:
     """Return all known hardware profiles in deterministic order."""
-
     return tuple(_PROFILES[key] for key in sorted(_PROFILES))
 
 
 def get_hardware_profile(target_id: str) -> NeuromorphicHardwareProfile:
     """Return one hardware profile by identifier."""
-
     key = target_id.lower().replace("-", "_")
     if key not in _PROFILES:
         known = ", ".join(sorted(_PROFILES))
@@ -238,7 +233,6 @@ def get_hardware_profile(target_id: str) -> NeuromorphicHardwareProfile:
 
 def build_nir_hardware_manifest(targets: tuple[str, ...] | None = None) -> dict[str, Any]:
     """Build a deterministic manifest for NIR hardware-extension planning."""
-
     selected = tuple(sorted(_PROFILES)) if targets is None else targets
     profiles = [get_hardware_profile(target).to_manifest() for target in selected]
     return {
@@ -253,7 +247,6 @@ def build_noise_annotation(
     observations: Mapping[str, float],
 ) -> HardwareNoiseAnnotation:
     """Validate measured hardware noise and prepare it for simulation replay."""
-
     profile = get_hardware_profile(target_id)
     allowed = set(profile.sc_constraints.back_annotation_channels)
     unknown = sorted(set(observations) - allowed)

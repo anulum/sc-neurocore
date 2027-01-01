@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7300
+expected_file_count = 7353
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -349,12 +349,48 @@ path = "src/sc_neurocore/adapters/base.py"
 rationale = "Interface of the adapters that run a model of another field."
 
 [[file]]
+path = "src/sc_neurocore/adapters/holonomic/__init__.py"
+rationale = "Holonomic adapters for SCPN layers 1-16."
+
+[[file]]
 path = "src/sc_neurocore/adapters/holonomic/dna_storage.py"
 rationale = "The holonomic adapter's encoder of bitstreams as nucleotides states its two-bit code, the padding of an odd length and the mutation rate."
 
 [[file]]
+path = "src/sc_neurocore/adapters/holonomic/l10_fire.py"
+rationale = "SCPN L10: Projective Field Boundary Control Adapter (JAX Implementation)."
+
+[[file]]
+path = "src/sc_neurocore/adapters/holonomic/l11_noos.py"
+rationale = "SCPN L11: Noospheric-Cultural-Informational Adapter (JAX Implementation)."
+
+[[file]]
+path = "src/sc_neurocore/adapters/holonomic/l12_gaian.py"
+rationale = "SCPN L12: Ecological-Gaian Synchrony Adapter (JAX Implementation)."
+
+[[file]]
+path = "src/sc_neurocore/adapters/holonomic/l14_trans.py"
+rationale = "SCPN L14: Transdimensional Resonance Adapter (JAX Implementation)."
+
+[[file]]
+path = "src/sc_neurocore/adapters/holonomic/l15_cons.py"
+rationale = "SCPN L15: Consilium / Oversoul Integrator Adapter (JAX Implementation)."
+
+[[file]]
+path = "src/sc_neurocore/adapters/holonomic/l16_meta.py"
+rationale = "SCPN Meta-Layer 16: Cybernetic Closure Adapter (JAX Implementation)."
+
+[[file]]
 path = "src/sc_neurocore/adapters/holonomic/l7_sym.py"
 rationale = "Adapter that routes bitstreams over the 13 nodes of the symbolic layer."
+
+[[file]]
+path = "src/sc_neurocore/adapters/holonomic/l8_cosm.py"
+rationale = "SCPN L8: Cosmic Phase-Locking Adapter (JAX Implementation)."
+
+[[file]]
+path = "src/sc_neurocore/adapters/holonomic/neuromodulation.py"
+rationale = "Shift the threshold and the noise of a neuron by three global chemical levels."
 
 [[file]]
 path = "src/sc_neurocore/adapters/sonata.py"
@@ -399,6 +435,10 @@ rationale = "NeuroBench-compatible benchmarking for SC-NeuroCore models."
 [[file]]
 path = "src/sc_neurocore/benchmarks/metrics.py"
 rationale = "Public metrics of a benchmark run in the format of NeuroBench."
+
+[[file]]
+path = "src/sc_neurocore/benchmarks/mlperf_sc_schema.py"
+rationale = "Fail-closed validation for MLPerf-SC benchmark result records."
 
 [[file]]
 path = "src/sc_neurocore/bio/dna_storage.py"
@@ -613,6 +653,10 @@ path = "src/sc_neurocore/debug/analyzer.py"
 rationale = "Analyse execution traces to debug the behaviour of a network."
 
 [[file]]
+path = "src/sc_neurocore/debug/hil_debugger.py"
+rationale = "Start and stop the telemetry server of a hardware-in-the-loop session."
+
+[[file]]
 path = "src/sc_neurocore/debug/sc_doctor.py"
 rationale = "Runtime dynamic SC adaptation with Hamming(7,4) ECC."
 
@@ -621,8 +665,16 @@ path = "src/sc_neurocore/digital_twin/mismatch.py"
 rationale = "FPGA imperfections that are applied to a network while it is trained."
 
 [[file]]
+path = "src/sc_neurocore/doctor/__init__.py"
+rationale = "Diagnose a network: coding efficiency, hardware fit, spike health and what to change."
+
+[[file]]
 path = "src/sc_neurocore/doctor/diagnose.py"
 rationale = "Architecture checks whose advice a user follows: each rule states its condition and its limit."
+
+[[file]]
+path = "src/sc_neurocore/edge/__init__.py"
+rationale = "Deploy stochastic networks to small devices."
 
 [[file]]
 path = "src/sc_neurocore/edge/lfsr.py"
@@ -649,6 +701,10 @@ path = "src/sc_neurocore/experimental/alternative_path.py"
 rationale = "Run a second implementation beside the proven one and compare the two."
 
 [[file]]
+path = "src/sc_neurocore/experimental/builtins.py"
+rationale = "Register the built-in experimental routes and give their default cases."
+
+[[file]]
 path = "src/sc_neurocore/experiments/experimental_horizons_demo.py"
 rationale = "Show the photonic, DNA storage, swarm and commitment modules on small inputs."
 
@@ -657,12 +713,32 @@ path = "src/sc_neurocore/experiments/tcbo_demo_engine.py"
 rationale = "Public engine of the TCBO demonstration."
 
 [[file]]
+path = "src/sc_neurocore/export/tvm_lowering.py"
+rationale = "SC-IR to TVM Relay IR lowering for heterogeneous accelerator targets."
+
+[[file]]
 path = "src/sc_neurocore/fitting/pareto.py"
 rationale = "Compare supplied measurements only under one explicit acquisition contract."
 
 [[file]]
+path = "src/sc_neurocore/generative/audio_synthesis.py"
+rationale = "Turn probabilities and bitstreams into audio samples."
+
+[[file]]
+path = "src/sc_neurocore/generative/text_gen.py"
+rationale = "Draw words of a vocabulary from probability distributions."
+
+[[file]]
+path = "src/sc_neurocore/hardware/resource_estimator.py"
+rationale = "Estimate neuromorphic hardware resources needed for a given network."
+
+[[file]]
 path = "src/sc_neurocore/hdl_gen/quasirandom_emitter.py"
 rationale = "Unified emitter for quasi-random stochastic number generators."
+
+[[file]]
+path = "src/sc_neurocore/hdl_gen/side_channel_encoding_emitter.py"
+rationale = "Emit HDL hooks for precomputed activity-shaped SC bitstreams."
 
 [[file]]
 path = "src/sc_neurocore/hdl_gen/tmr_wrapper.py"
@@ -685,12 +761,20 @@ path = "src/sc_neurocore/interfaces/bci_closed_loop.py"
 rationale = "Deterministic closed-loop BCI template for HIL prototyping."
 
 [[file]]
+path = "src/sc_neurocore/interfaces/bci_hil_manifest.py"
+rationale = "Reference manifests for closed-loop BCI hardware-in-the-loop templates."
+
+[[file]]
 path = "src/sc_neurocore/ir/scnir_convert.py"
 rationale = "SC-NIR conversion that names both owners of one stream"
 
 [[file]]
 path = "src/sc_neurocore/layers/attention.py"
 rationale = "Attention over values in [0, 1], computed with bitstreams or with floats."
+
+[[file]]
+path = "src/sc_neurocore/layers/memristive.py"
+rationale = "Dense layer whose weights carry the write noise and stuck cells of a memristor crossbar."
 
 [[file]]
 path = "src/sc_neurocore/learning/lifelong.py"
@@ -729,6 +813,10 @@ path = "src/sc_neurocore/network/step_observer.py"
 rationale = "Contract of an object that follows a running network step by step."
 
 [[file]]
+path = "src/sc_neurocore/neuro_symbolic/agent.py"
+rationale = "High-level neuro-symbolic predictive-coding agent API."
+
+[[file]]
 path = "src/sc_neurocore/neurons/models/benda_herz.py"
 rationale = "Benda-Herz rate adaptation with a deterministic phase"
 
@@ -739,6 +827,10 @@ rationale = "Decide from the structure of a NIR file whether its values may be r
 [[file]]
 path = "src/sc_neurocore/nir_bridge/file_newer_indexes.py"
 rationale = "Compares the trees and heaps of newer HDF5 layouts with what HDF5 writes."
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/hardware_targets.py"
+rationale = "Capability manifests for NIR-to-neuromorphic-hardware planning."
 
 [[file]]
 path = "src/sc_neurocore/nir_bridge/refusals.py"
@@ -753,6 +845,14 @@ path = "src/sc_neurocore/online_learning/online_trainer.py"
 rationale = "Layers and a trainer that learn at every step without stored activations."
 
 [[file]]
+path = "src/sc_neurocore/optics/photonic_layer.py"
+rationale = "Make bitstreams from the simulated interference of two laser beams."
+
+[[file]]
+path = "src/sc_neurocore/pipeline/training.py"
+rationale = "Training loops for stochastic computing networks (RL and multimodal fusion)."
+
+[[file]]
 path = "src/sc_neurocore/privacy/dp_snn.py"
 rationale = "Noise on single spikes, a sum of the privacy it costs, and a simple membership test."
 
@@ -763,6 +863,10 @@ rationale = "Set rough numbers for a network on a processor and on FPGAs side by
 [[file]]
 path = "src/sc_neurocore/profiling/spike_profiler.py"
 rationale = "Watch the spikes, voltages and gradients of a training and name what looks wrong."
+
+[[file]]
+path = "src/sc_neurocore/quantum/hybrid.py"
+rationale = "Pass bitstreams through the simulated rotation and measurement of a qubit."
 
 [[file]]
 path = "src/sc_neurocore/quantum/hybrid_pipeline.py"
@@ -789,20 +893,68 @@ path = "src/sc_neurocore/reservoir/auto_reservoir.py"
 rationale = "Spiking reservoir whose recurrent weights sit near their critical mean value."
 
 [[file]]
+path = "src/sc_neurocore/robotics/cpg.py"
+rationale = "Central pattern generator of two neurons that inhibit each other."
+
+[[file]]
+path = "src/sc_neurocore/scpn/layers/l12_quantum_info.py"
+rationale = "SCPN L12: Quantum Information / Gaian Layer (Stochastic Implementation)."
+
+[[file]]
+path = "src/sc_neurocore/scpn/layers/l15_meta.py"
+rationale = "SCPN L15: Meta-Cognitive / Consilium Layer (Stochastic Implementation)."
+
+[[file]]
+path = "src/sc_neurocore/scpn/layers/l16_director.py"
+rationale = "SCPN L16: Director / Cybernetic Closure Layer (Stochastic Implementation)."
+
+[[file]]
 path = "src/sc_neurocore/security/commitment.py"
 rationale = "Commit to an array so that nothing else can be opened in its place."
+
+[[file]]
+path = "src/sc_neurocore/security/ethics.py"
+rationale = "Refuse a requested action that is marked as lethal for a human."
+
+[[file]]
+path = "src/sc_neurocore/security/immune.py"
+rationale = "Recognise states that lie far from every state seen in normal operation."
+
+[[file]]
+path = "src/sc_neurocore/security/side_channel_metrics.py"
+rationale = "Analytic side-channel proxy metrics for stochastic-computing bitstreams."
 
 [[file]]
 path = "src/sc_neurocore/security/tensor_archive.py"
 rationale = "Store model state, scalar training results and ordered SC exports in Safetensors."
 
 [[file]]
+path = "src/sc_neurocore/security/thermal_sc_encoding.py"
+rationale = "Activity-shaped stochastic encoding for analytic side-channel studies."
+
+[[file]]
+path = "src/sc_neurocore/security/watermark.py"
+rationale = "Write a trigger pattern into the weights of a layer as a watermark and read it back."
+
+[[file]]
 path = "src/sc_neurocore/security/zkp.py"
 rationale = "Commit to a spike bitstream and check the stream that is later opened against it."
 
 [[file]]
+path = "src/sc_neurocore/sleep/protocol_library.py"
+rationale = "Library of pre-built sleep audio protocols."
+
+[[file]]
 path = "src/sc_neurocore/snn_optimizer/__init__.py"
 rationale = "Optimisation passes for SNN computation graphs."
+
+[[file]]
+path = "src/sc_neurocore/spatial/representations.py"
+rationale = "Voxel grids and point clouds that hold probabilities."
+
+[[file]]
+path = "src/sc_neurocore/spatial/transformer_3d.py"
+rationale = "Attention between the voxels of a three-dimensional grid."
 
 [[file]]
 path = "src/sc_neurocore/spike_codec/waveform_compression.py"
@@ -929,6 +1081,10 @@ path = "src/sc_neurocore/studio/workspace_upgrade.py"
 rationale = "Copies the projects of a version without owners before a server with accounts first starts."
 
 [[file]]
+path = "src/sc_neurocore/swarm/__init__.py"
+rationale = "Neuromorphic Swarm Control."
+
+[[file]]
 path = "src/sc_neurocore/swarm/collective_fields.py"
 rationale = "Chemical, emotional and symbolic field layers of a swarm."
 
@@ -977,16 +1133,44 @@ path = "src/sc_neurocore/training/equilibrium_propagation.py"
 rationale = "Equilibrium Propagation — backprop-free learning for SC hardware."
 
 [[file]]
+path = "src/sc_neurocore/utils/adaptive.py"
+rationale = "Stop a stochastic computation early when its estimate has settled."
+
+[[file]]
+path = "src/sc_neurocore/utils/connectomes.py"
+rationale = "Draw small-world and scale-free connection matrices."
+
+[[file]]
+path = "src/sc_neurocore/utils/decorrelators.py"
+rationale = "Remove the correlation of a bitstream with its source."
+
+[[file]]
 path = "src/sc_neurocore/utils/deprecation.py"
 rationale = "Deprecation utilities for SC-NeuroCore API evolution."
+
+[[file]]
+path = "src/sc_neurocore/utils/fault_injection.py"
+rationale = "Flip bits of a bitstream or hold them at one value."
+
+[[file]]
+path = "src/sc_neurocore/utils/fsm_activations.py"
+rationale = "Activation functions computed by a finite-state machine, bit by bit."
 
 [[file]]
 path = "src/sc_neurocore/utils/profiling.py"
 rationale = "Memory estimation for SC-NeuroCore networks."
 
 [[file]]
+path = "src/sc_neurocore/utils/registry.py"
+rationale = "Component registry for user-defined neurons, synapses, and layers."
+
+[[file]]
 path = "src/sc_neurocore/utils/steps.py"
 rationale = "Count the whole time steps that fit into a duration."
+
+[[file]]
+path = "src/sc_neurocore/viz/neuro_art.py"
+rationale = "Draw an abstract picture that a state vector decides."
 
 [[file]]
 path = "tests/analysis_backend_hosts.py"
@@ -2705,6 +2889,18 @@ path = "tools/complexity_ratchet.py"
 rationale = "Hold every Python function to a recorded cyclomatic complexity."
 
 [[file]]
+path = "tools/cosim_dense_int8_verilog.py"
+rationale = "End-to-end cosim driver for hdl/sc_dense_int8_sparse.v."
+
+[[file]]
+path = "tools/cosim_q88_vs_pytorch.py"
+rationale = "Compare the bit-true Q8.8 SHD reference with the PyTorch model on the SHD test set."
+
+[[file]]
+path = "tools/cosim_vmin_lif_verilog.py"
+rationale = "End-to-end cosim driver for hdl/sc_vmin_lif_neuron.v."
+
+[[file]]
 path = "tools/coverage_exclusion_ratchet.py"
 rationale = "Ratchet that refuses any coverage exclusion a trusted base revision does not already record."
 
@@ -2735,6 +2931,10 @@ rationale = "Ratchet that holds the docstring findings of each Python file."
 [[file]]
 path = "tools/engine_wheel_smoke.py"
 rationale = "Short check of an installed engine wheel."
+
+[[file]]
+path = "tools/extract_shd_weights.py"
+rationale = "Extract the parameters of the Masquelier SHD model from a PyTorch checkpoint."
 
 [[file]]
 path = "tools/focused_coverage.py"
@@ -2799,6 +2999,10 @@ rationale = "Replay the released packet corpus outside the checkout and verify e
 [[file]]
 path = "tools/isa_disassembly.py"
 rationale = "Reads the output of objdump and reports an error if the process fails after producing instructions."
+
+[[file]]
+path = "tools/license_matrix.py"
+rationale = "Validate legal/IP model-data license matrices."
 
 [[file]]
 path = "tools/mnist_reproducibility_manifest.py"
@@ -3019,6 +3223,10 @@ rationale = "Release sweep whose verdict decides whether a tag is published; eac
 [[file]]
 path = "tools/security_scan/run_trivy_fs_scanners.py"
 rationale = "Filesystem vulnerability lane of the release sweep; a stopped scan never counts as clean."
+
+[[file]]
+path = "tools/shd_q88_reference.py"
+rationale = "Simulate the SHD network in Q8.8 from end to end."
 
 [[file]]
 path = "tools/shd_recording_bundle.py"
@@ -9643,6 +9851,10 @@ rationale = "Measured JUnit durations and complete deterministic module assignme
 [[file]]
 path = "tools/ci_install_common.py"
 rationale = "Same-run engine wheel admission and the existing local build and checkout extension alignment."
+
+[[file]]
+path = "tools/ultrascale_dense_folding.py"
+rationale = "Dense-layer folding planner for resource-bounded UltraScale+ targets."
 
 [[file]]
 path = "tools/validate_mnist_sc_checkpoint.py"

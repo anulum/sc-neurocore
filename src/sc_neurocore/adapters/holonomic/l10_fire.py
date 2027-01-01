@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L10 Projective Field Boundary Control Adapter (JAX
 
-"""
-SCPN L10: Projective Field Boundary Control Adapter (JAX Implementation)
-========================================================================
+"""SCPN L10: Projective Field Boundary Control Adapter (JAX Implementation).
 
 This module implements the JAX-accelerated uplift of Layer 10, focusing on
 the Topological Firewall, Phase-Knotting insulation, and Dissonance-Triggered
@@ -43,9 +41,7 @@ class L10_HolonomicParameters:
 
 
 class L10_FirewallAdapter(BaseStochasticAdapter):
-    """
-    JAX-traceable adapter for the SCPN Topological Firewall layer.
-    """
+    """JAX-traceable adapter for the SCPN Topological Firewall layer."""
 
     def __init__(self, params: Optional[L10_HolonomicParameters] = None, seed: int = 410) -> None:
         self.params = params or L10_HolonomicParameters()
@@ -58,9 +54,7 @@ class L10_FirewallAdapter(BaseStochasticAdapter):
         self.intention_potential = jnp.zeros((self.params.n_boundary_nodes,))
 
     def encode(self, domain_state: Any) -> jnp.ndarray:
-        """
-        Maps firewall strength to stochastic bitstreams.
-        """
+        """Map firewall strength to stochastic bitstreams."""
         self.rng_key, subkey = split_rng(self.rng_key)
         rands = uniform(subkey, (self.params.n_boundary_nodes, self.params.bitstream_length))
         bitstreams: jnp.ndarray = (rands < self.firewall_strength[:, None]).astype(jnp.uint8)
@@ -75,8 +69,8 @@ class L10_FirewallAdapter(BaseStochasticAdapter):
         gain: float,
         dt: float,
     ) -> Tuple[jnp.ndarray, jnp.ndarray]:
-        """
-        Solves the Firewall / Topological dynamics:
+        """Solve the Firewall / Topological dynamics.
+
         dStrength/dt = -D_topo * Strength + Intention_Steering
         """
         # Dissonance is high when noise inputs don't match intention
@@ -116,15 +110,11 @@ class L10_FirewallAdapter(BaseStochasticAdapter):
         return self.encode(None)
 
     def decode(self, bitstreams: jnp.ndarray) -> Dict[str, float]:
-        """
-        Maps bitstreams back to Firewall Integrity index.
-        """
+        """Map bitstreams back to Firewall Integrity index."""
         return {"firewall_integrity_r10": float(jnp.mean(bitstreams.astype(jnp.float32)))}
 
     def get_metrics(self) -> Dict[str, float]:
-        """
-        Returns L10-specific metrics.
-        """
+        """Return L10-specific metrics."""
         return {
             "avg_shielding_potential": float(jnp.mean(self.firewall_strength)),
             "topological_dissonance": float(jnp.std(self.firewall_strength)),

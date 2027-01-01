@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Central Pattern Generator using two mutually inhibiting
+
+"""Central pattern generator of two neurons that inhibit each other."""
 
 from __future__ import annotations
 
@@ -14,8 +16,8 @@ from ..neurons.homeostatic_lif import HomeostaticLIFNeuron
 
 @dataclass
 class StochasticCPG:
-    """
-    Central Pattern Generator using two mutually inhibiting neurons.
+    """Central Pattern Generator using two mutually inhibiting neurons.
+
     Generates rhythmic alternating outputs (e.g., Left/Right leg).
     """
 
@@ -23,6 +25,7 @@ class StochasticCPG:
     inhibition_weight: float = 2.0
 
     def __post_init__(self) -> None:
+        """Make both neurons and a small difference between them, so that one fires first."""
         # High adaptation rate to force switching
         self.n1 = HomeostaticLIFNeuron(v_threshold=1.0, adaptation_rate=0.1, target_rate=0.3)
         self.n2 = HomeostaticLIFNeuron(v_threshold=1.0, adaptation_rate=0.1, target_rate=0.3)
@@ -32,6 +35,7 @@ class StochasticCPG:
         self.decay = 0.8
 
     def step(self) -> tuple[int, int]:
+        """Advance both neurons by one step and return whether each of them fired."""
         # Inhibition logic:
         # Input to N1 = Drive - Weight * N2_Activity
         # Input to N2 = Drive - Weight * N1_Activity

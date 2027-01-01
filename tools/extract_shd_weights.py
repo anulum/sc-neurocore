@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Extract SHD model weights, delays, scales from PyTorch checkpoint
-"""Extract Masquelier SHD model parameters from a PyTorch .pth checkpoint
-into FPGA-friendly artifacts:
+"""Extract the parameters of the Masquelier SHD model from a PyTorch checkpoint.
+
+It writes these files for the FPGA:
 
   weights_layer1_int8.hex   - int8 quantised weights, row-major
   weights_layer2_int8.hex
@@ -166,7 +167,7 @@ def emit_params_vh(stats: dict[str, Any], path: str) -> None:
 
 
 def extract(ckpt_path: str, out_dir: str, *, checkpoint_sha256: str) -> dict[str, Any]:
-    """Main extraction routine. Returns stats dictionary."""
+    """Extract every layer and return the statistics of what was written."""
     if not checkpoint_sha256:
         raise ValueError("checkpoint_sha256 is required for trusted checkpoint loading")
     if not _SHA256_RE.fullmatch(checkpoint_sha256):

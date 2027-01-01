@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Simulates a Photonic Stochastic Computing Layer
+
+"""Make bitstreams from the simulated interference of two laser beams."""
 
 from typing import Any
 import numpy as np
@@ -13,8 +15,8 @@ from dataclasses import dataclass
 
 @dataclass
 class PhotonicBitstreamLayer:
-    """
-    Simulates a Photonic Stochastic Computing Layer.
+    """Simulate a Photonic Stochastic Computing Layer.
+
     Uses Phase Noise (Laser Interference) to generate bitstreams.
     """
 
@@ -22,8 +24,8 @@ class PhotonicBitstreamLayer:
     laser_power: float = 1.0  # SNR control
 
     def simulate_interference(self, length: int) -> np.ndarray[Any, Any]:
-        """
-        Simulates the interference of two laser beams with phase noise.
+        """Simulate the interference of two laser beams with phase noise.
+
         I = I1 + I2 + 2*sqrt(I1*I2)*cos(phi)
         """
         # Phase noise phi: Wiener process or random uniform
@@ -37,9 +39,7 @@ class PhotonicBitstreamLayer:
     def forward(
         self, input_probs: np.ndarray[Any, Any], length: int = 1024
     ) -> np.ndarray[Any, Any]:
-        """
-        Generates bitstreams where '1' occurs if interference intensity < input_prob.
-        """
+        """Generate bitstreams where '1' occurs if interference intensity < input_prob."""
         input_probs = np.asarray(input_probs)
         if input_probs.shape[0] != self.n_channels:
             raise ValueError(

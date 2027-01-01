@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Holonomic adapters for SCPN layers 1-16
@@ -60,7 +60,7 @@ _LAYER_MAP = {i + 1: cls for i, cls in enumerate(_ADAPTERS.values())}
 
 
 def create_adapter(layer: int) -> Any:
-    """Factory: create adapter by layer number (1-16)."""
+    """Create the adapter of a layer from its number, 1 to 16."""
     if layer not in _LAYER_MAP:
         raise ValueError(f"Layer {layer} not in 1-16")
     return _LAYER_MAP[layer]()

@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Generates Art (Images) from Neural State
+
+"""Draw an abstract picture that a state vector decides."""
 
 from typing import Any
 import numpy as np
@@ -13,15 +15,13 @@ from dataclasses import dataclass
 
 @dataclass
 class NeuroArtGenerator:
-    """
-    Generates Art (Images) from Neural State.
-    """
+    """Generates Art (Images) from Neural State."""
 
     resolution: int = 256
 
     def generate_visual(self, state_vector: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """
-        Maps a 1D state vector to a 2D RGB abstract image.
+        """Map a 1D state vector to a 2D RGB abstract image.
+
         Uses the state to seed a generative pattern.
         """
         # Seed random generator with state hash to be deterministic per state

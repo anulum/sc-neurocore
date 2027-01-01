@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bit-true cosim of sc_dense_int8_sparse.v vs Python reference
@@ -58,6 +58,26 @@ Q88_MIN = -(2**15)
 
 @dataclass(frozen=True)
 class StimulusCase:
+    """Size and random input of one comparison.
+
+    Attributes
+    ----------
+    name : str
+        Name in the output.
+    in_features : int
+        Inputs of the layer.
+    out_features : int
+        Outputs of the layer.
+    n_samples : int
+        Input vectors.
+    spike_density : float
+        Probability of a spike at each input.
+    scale_q16_16 : int
+        Scale of the weights in Q16.16.
+    seed : int
+        Seed of weights and spikes.
+    """
+
     name: str
     in_features: int
     out_features: int
@@ -136,11 +156,13 @@ def write_spikes_hex(path: str, spikes: list[list[int]], in_f: int) -> None:
 
 
 def write_scale(path: str, scale_q16_16: int) -> None:
+    """Write the scale as one decimal number."""
     with open(path, "w") as f:
         f.write(f"{scale_q16_16}\n")
 
 
 def parse_outputs(path: str, out_f: int) -> list[list[int]]:
+    """Return the outputs of every sample that the testbench wrote."""
     rows: list[list[int]] = []
     with open(path) as f:
         for line in f:
@@ -155,6 +177,7 @@ def parse_outputs(path: str, out_f: int) -> list[list[int]]:
 
 
 def make_cases() -> list[StimulusCase]:
+    """Return two small layers and the three layers of the SHD network."""
     return [
         StimulusCase("tiny_8x4_dense", 8, 4, 16, 0.50, scale_q16_16=4096, seed=1),  # scale ≈ 0.0625
         StimulusCase("tiny_8x4_sparse", 8, 4, 16, 0.10, scale_q16_16=8192, seed=2),  # scale ≈ 0.125
@@ -167,6 +190,7 @@ def make_cases() -> list[StimulusCase]:
 
 
 def run_iverilog(case: StimulusCase, work_dir: str) -> None:
+    """Compile the testbench for the size of the case and run it in ``work_dir``."""
     binary = os.path.join(work_dir, "tb_dense_sim")
     compile_cmd = [
         "iverilog",
@@ -194,6 +218,7 @@ def run_iverilog(case: StimulusCase, work_dir: str) -> None:
 
 
 def cosim_one_case(case: StimulusCase) -> None:
+    """Run one case in Verilog and in Python and stop at the first value that differs."""
     rng = random.Random(case.seed)
     weights = gen_weights(case.out_features, case.in_features, rng)
     spikes = gen_spikes(case.in_features, case.n_samples, case.spike_density, rng)
@@ -230,6 +255,7 @@ def cosim_one_case(case: StimulusCase) -> None:
 
 
 def main() -> int:
+    """Compare every case; return 2 when a tool or a source is missing."""
     if shutil.which("iverilog") is None or shutil.which("vvp") is None:
         sys.stderr.write("ERROR: iverilog/vvp not found on PATH\n")
         return 2
@@ -258,13 +284,16 @@ try:
 
     @pytest.mark.parametrize("case", make_cases(), ids=_pytest_param_id)
     def test_cosim_case(case: StimulusCase) -> None:
+        """The circuit and the Python reference give the same outputs."""
         if shutil.which("iverilog") is None or shutil.which("vvp") is None:
             pytest.skip("iverilog/vvp not installed")
         cosim_one_case(case)
 
     def test_python_reference_known_value() -> None:
-        """Hand-checked example from sparse_dense_q88 docstring:
-        accum=5, scale_q16_16=1875 → (5*1875)>>8 = 9375>>8 = 36."""
+        """Hand-checked example from sparse_dense_q88 docstring.
+
+        accum=5, scale_q16_16=1875 → (5*1875)>>8 = 9375>>8 = 36.
+        """
         weights = [[5]]  # 1×1 layer
         spikes = [1]
         out = python_reference(weights, 1875, spikes)
@@ -280,6 +309,7 @@ try:
         assert out == [-32768]
 
     def test_python_reference_zero_spikes() -> None:
+        """Without a spike every output is 0."""
         weights = [[1, 2, 3], [-4, 5, -6]]
         out = python_reference(weights, 65536, [0, 0, 0])
         assert out == [0, 0]

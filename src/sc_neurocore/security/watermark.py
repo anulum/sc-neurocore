@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Injects a backdoor watermark into an SC layer
+
+"""Write a trigger pattern into the weights of a layer as a watermark and read it back."""
 
 from typing import Any
 import logging
@@ -14,18 +16,13 @@ logger = logging.getLogger(__name__)
 
 
 class WatermarkInjector:
-    """
-    Injects a backdoor watermark into an SC layer.
-    """
+    """Injects a backdoor watermark into an SC layer."""
 
     @staticmethod
     def inject_backdoor(  # type: ignore[no-untyped-def]
         layer, trigger_pattern: np.ndarray[Any, Any], target_neuron_idx: int
     ) -> None:
-        """
-        Modifies weights of 'target_neuron_idx' so it fires maximally
-        when 'trigger_pattern' is presented.
-        """
+        """Set the weights of one neuron so that it fires most for a trigger pattern."""
         if not hasattr(layer, "weights"):
             raise ValueError("Layer has no weights to watermark.")
 
@@ -62,8 +59,8 @@ class WatermarkInjector:
 
     @staticmethod
     def verify_watermark(layer, trigger_pattern, target_neuron_idx: int) -> float:  # type: ignore[no-untyped-def]
-        """
-        Returns the activation of the target neuron for the trigger.
+        """Return the activation of the target neuron for the trigger.
+
         High activation = Watermark Present.
         """
         # We need to run the layer's forward pass logic manually or assume layer object usage

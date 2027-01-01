@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Dense layer mapped to a memristor crossbar with hardware
+
+"""Dense layer whose weights carry the write noise and stuck cells of a memristor crossbar."""
 
 from __future__ import annotations
 from dataclasses import dataclass
@@ -25,13 +27,12 @@ class MemristiveDenseLayer(VectorizedSCLayer):
     variability: float = MEMRISTIVE_VARIABILITY
 
     def __post_init__(self) -> None:
+        """Make the weights of the dense layer and put the defects into them."""
         super().__post_init__()
         self.apply_hardware_defects()
 
     def apply_hardware_defects(self) -> None:
-        """
-        Corrupt weights based on physical properties.
-        """
+        """Corrupt weights based on physical properties."""
         # 1. Variability (Write Noise)
         noise = np.random.normal(0, self.variability, self.weights.shape)
         self.weights = np.clip(self.weights + noise, 0, 1)

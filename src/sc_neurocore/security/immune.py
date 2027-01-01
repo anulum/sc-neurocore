@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Artificial Immune System (AIS) for Agent Security
+
+"""Recognise states that lie far from every state seen in normal operation."""
 
 from typing import Any
 import logging
@@ -17,8 +19,8 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class DigitalImmuneSystem:
-    """
-    Artificial Immune System (AIS) for Agent Security.
+    """Artificial Immune System (AIS) for Agent Security.
+
     Detects anomalies (Non-Self) and neutralizes threats.
     """
 
@@ -26,16 +28,14 @@ class DigitalImmuneSystem:
     tolerance: float = 0.2
 
     def train_self(self, normal_state: np.ndarray[Any, Any]) -> None:
-        """
-        Learn a 'Self' pattern (Normal behavior).
-        """
+        """Learn a 'Self' pattern (Normal behaviour)."""
         # Store representative vectors (Antibodies)
         if len(self.self_patterns) < 100:
             self.self_patterns.append(normal_state)
 
     def scan(self, current_state: np.ndarray[Any, Any]) -> bool:
-        """
-        Check if current state matches 'Self'.
+        """Check if current state matches 'Self'.
+
         Returns True if Healthy, False if Infected (Anomaly).
         """
         if not self.self_patterns:

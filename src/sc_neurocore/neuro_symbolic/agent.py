@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — High-level neuro-symbolic predictive agent
@@ -36,6 +36,7 @@ class PredictiveAgentConfig:
     symbol_seed: int = 42
 
     def __post_init__(self) -> None:
+        """Refuse sizes, a learning rate or a precision that are not positive."""
         if self.input_dim <= 0:
             raise ValueError("input_dim must be positive")
         if self.hidden_dim <= 0:
@@ -62,7 +63,6 @@ class SCErrorSignature:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible representation."""
-
         return {
             "xor_bits": list(self.xor_bits),
             "popcount": self.popcount,
@@ -84,7 +84,6 @@ class HybridInferenceResult:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a compact JSON-compatible summary."""
-
         return {
             "error": self.error.tolist(),
             "learned_error": self.learned_error,
@@ -116,12 +115,10 @@ class NeuroSymbolicPredictiveAgent:
     @property
     def num_symbols(self) -> int:
         """Number of registered symbolic labels."""
-
         return self.inference.num_symbols
 
     def register_symbols(self, symbols: Sequence[str]) -> None:
         """Register additional symbolic labels."""
-
         self.inference.register_symbols(tuple(symbols))
 
     def observe(
@@ -132,7 +129,6 @@ class NeuroSymbolicPredictiveAgent:
         learn: bool = False,
     ) -> HybridInferenceResult:
         """Run one predictive-symbolic observation pass."""
-
         if top_k <= 0:
             raise ValueError("top_k must be positive")
         obs = self._validate_observation(observation)
@@ -168,7 +164,6 @@ def build_sc_error_signature(
     prediction: np.ndarray[Any, Any] | Sequence[float],
 ) -> SCErrorSignature:
     """Build an XOR/popcount error signature from observation and prediction."""
-
     obs = np.asarray(observation, dtype=np.float32)
     pred = np.asarray(prediction, dtype=np.float32)
     if obs.shape != pred.shape:

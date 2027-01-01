@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L16 Director / Cybernetic Closure Layer (Stochastic
 
-"""
-SCPN L16: Director / Cybernetic Closure Layer (Stochastic Implementation)
+"""SCPN L16: Director / Cybernetic Closure Layer (Stochastic Implementation).
 
 PI controller with Lyapunov-monitored recursive self-refinement.
 The Director receives GCI from L15 and adjusts system-wide coupling
@@ -34,6 +33,34 @@ _L16_DIRECTOR_TERMINAL_SET: Final[frozenset[str]] = frozenset(_L16_DIRECTOR_TERM
 
 @dataclass
 class L16_StochasticParameters:
+    """Parameters of the control layer.
+
+    Attributes
+    ----------
+    n_control_nodes : int, default=10
+        Control nodes.
+    bitstream_length : int, default=1024
+        Bits that each node puts out in one step.
+    kp : float, default=2.0
+        Proportional gain.
+    ki : float, default=0.5
+        Integral gain.
+    veto_threshold : float, default=0.8
+        Smoothed entropy above which the output is switched off, in [0, 1].
+    target_gci : float, default=0.8
+        Coherence index that the controller aims at.
+    integral_clamp : float, default=5.0
+        Largest magnitude of the integrated error.
+    meta_coupling : float, default=0.2
+        Weight of the dissonance and the free energy from layer 15, in [0, 1].
+    bridge_alignment_coupling : float, default=0.2
+        Weight of an aligned bridge, which lowers the error.
+    bridge_protection_coupling : float, default=0.2
+        Weight of the load of a protected bridge, which raises the error.
+    rng_seed : Optional[int], default=None
+        Seed of the random numbers; a new one is drawn without it.
+    """
+
     n_control_nodes: int = 10
     bitstream_length: int = 1024
     kp: float = 2.0
@@ -81,6 +108,7 @@ class L16_DirectorLayer:
         dt: float,
         l15_input: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
+        """Advance the controller by ``dt`` and return its state and bitstreams."""
         inputs = self._validate_step_inputs(dt, l15_input, self.params)
         self.time += dt
         n = self.params.n_control_nodes
@@ -163,6 +191,7 @@ class L16_DirectorLayer:
         }
 
     def get_global_metric(self) -> float:
+        """Return the mean of the control nodes."""
         return float(np.mean(self.will))
 
     @staticmethod

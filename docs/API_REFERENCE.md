@@ -5479,13 +5479,13 @@ JAX-traceable adapter for the SCPN Topological Firewall layer.
 
 - **__init__**(params, seed)
 - **encode**(domain_state)
-  - Maps firewall strength to stochastic bitstreams.
+  - Map firewall strength to stochastic bitstreams.
 - **step_jax**(dt, inputs)
   - Advances the L10 holonomic dynamics using JAX.
 - **decode**(bitstreams)
-  - Maps bitstreams back to Firewall Integrity index.
+  - Map bitstreams back to Firewall Integrity index.
 - **get_metrics**()
-  - Returns L10-specific metrics.
+  - Return L10-specific metrics.
 
 ---
 
@@ -5500,13 +5500,13 @@ JAX-traceable adapter for the SCPN Noospheric layer.
 
 - **__init__**(params, seed)
 - **encode**(domain_state)
-  - Maps cultural spins to stochastic bitstreams.
+  - Map cultural spins to stochastic bitstreams.
 - **step_jax**(dt, inputs)
   - Advances the L11 holonomic dynamics using JAX.
 - **decode**(bitstreams)
-  - Maps bitstreams back to Noospheric Polarization index.
+  - Map bitstreams back to Noospheric Polarization index.
 - **get_metrics**()
-  - Returns L11-specific metrics like Polarization and Info Density.
+  - Return L11-specific metrics like Polarization and Info Density.
 
 ---
 
@@ -5521,13 +5521,13 @@ JAX-traceable adapter for the SCPN Ecological-Gaian layer.
 
 - **__init__**(params, seed)
 - **encode**(domain_state)
-  - Maps ecological coherence to stochastic bitstreams.
+  - Map ecological coherence to stochastic bitstreams.
 - **step_jax**(dt, inputs)
   - Advances the L12 holonomic dynamics using JAX.
 - **decode**(bitstreams)
-  - Maps bitstreams back to Gaian Synchrony Index.
+  - Map bitstreams back to Gaian Synchrony Index.
 - **get_metrics**()
-  - Returns L12-specific metrics like Coherence and Flow.
+  - Return L12-specific metrics like Coherence and Flow.
 
 ---
 
@@ -5577,13 +5577,13 @@ JAX-traceable adapter for the SCPN Transdimensional layer.
 
 - **__init__**(params, seed)
 - **encode**(domain_state)
-  - Maps resonance alignment to stochastic bitstreams.
+  - Map resonance alignment to stochastic bitstreams.
 - **step_jax**(dt, inputs)
   - Advances the L14 holonomic dynamics using JAX.
 - **decode**(bitstreams)
-  - Maps bitstreams back to Brane Alignment index.
+  - Map bitstreams back to Brane Alignment index.
 - **get_metrics**()
-  - Returns L14-specific metrics.
+  - Return L14-specific metrics.
 
 ---
 
@@ -5598,13 +5598,13 @@ JAX-traceable adapter for the SCPN Consilium layer.
 
 - **__init__**(params, seed)
 - **encode**(domain_state)
-  - Maps executive optimization state to stochastic bitstreams.
+  - Map executive optimisation state to stochastic bitstreams.
 - **step_jax**(dt, inputs)
   - Advances the L15 holonomic dynamics using JAX.
 - **decode**(bitstreams)
-  - Maps bitstreams back to Global Coherence Index.
+  - Map bitstreams back to Global Coherence Index.
 - **get_metrics**()
-  - Returns L15-specific metrics.
+  - Return L15-specific metrics.
 
 ---
 
@@ -5619,13 +5619,13 @@ JAX-traceable adapter for the SCPN Cybernetic Closure layer (The Director).
 
 - **__init__**(params, seed)
 - **encode**(domain_state)
-  - Maps director's will to stochastic bitstreams.
+  - Map director's will to stochastic bitstreams.
 - **step_jax**(dt, inputs)
   - Advances the L16 holonomic dynamics using JAX.
 - **decode**(bitstreams)
-  - Maps bitstreams back to Cybernetic Will index.
+  - Map bitstreams back to Cybernetic Will index.
 - **get_metrics**()
-  - Returns L16-specific metrics.
+  - Return L16-specific metrics.
 
 ---
 
@@ -5803,13 +5803,13 @@ JAX-traceable adapter for the SCPN Cosmic Phase-Locking layer.
 
 - **__init__**(params, seed)
 - **encode**(domain_state)
-  - Maps cosmic phases to stochastic bitstreams.
+  - Map cosmic phases to stochastic bitstreams.
 - **step_jax**(dt, inputs)
   - Advances the L8 holonomic dynamics using JAX.
 - **decode**(bitstreams)
-  - Maps bitstreams back to Cosmic Alignment.
+  - Map bitstreams back to Cosmic Alignment.
 - **get_metrics**()
-  - Returns L8-specific metrics.
+  - Return L8-specific metrics.
 
 ---
 
@@ -5851,13 +5851,24 @@ JAX-traceable adapter for the SCPN existential-memory layer.
 ## Module `adapters.holonomic.neuromodulation`
 
 ### Class `NeuromodulatorSystem`
-Global Emotional/Chemical System.
-Modulates neuron parameters based on Dopamine (DA), Serotonin (5HT), Norepinephrine (NE).
+Three global levels that change the parameters of a neuron.
+
+They are named after dopamine (DA), serotonin (5-HT) and noradrenaline (NE). The rules are
+simple linear ones and no model of the chemistry.
+
+Attributes
+----------
+da_level : float, default=0.5
+    Level that follows the reward and lowers the threshold.
+ht_level : float, default=0.5
+    Level that falls under stress and lowers the noise.
+ne_level : float, default=0.1
+    Level that follows the stress and raises the noise.
 
 - **update_levels**(reward, stress)
   - Adjust chemicals based on environmental feedback.
 - **modulate_neuron**(neuron_params)
-  - Returns modified parameters for a StochasticLIFNeuron.
+  - Return a copy of the parameters with the threshold and the noise changed.
 
 ---
 
@@ -29034,9 +29045,9 @@ High-level wrapper for the HIL telemetry server.
 
 - **__init__**(port)
 - **start**()
-  - Starts the HIL debugger server.
+  - Start the HIL debugger server.
 - **stop**()
-  - Stops the HIL debugger server.
+  - Stop the HIL debugger server.
 - **is_running**()
   - Returns True if the server is active.
 - **url**()
@@ -34240,14 +34251,48 @@ True
 ## Module `export.tvm_lowering`
 
 ### Class `TargetDevice`
+Devices for which a schedule exists, by the name that TVM uses.
+
 
 ### Class `TargetSchedule`
+Compiler settings for one device.
+
+Attributes
+----------
+device : TargetDevice
+    Device that the code is made for.
+opt_level : int, default=3
+    Optimisation level handed to the pass context of TVM.
+relay_passes : List&#91;str&#93;, default=field(default_factory=lambda: &#91;"FoldConstant", "FuseOps", "AlterOpLayout"&#93;)
+    Names of the Relay passes, written into the head of the lowered text.
+sc_specific : Dict&#91;str, Any&#93;, default=field(default_factory=dict)
+    Hints for stochastic circuits, written into the head of the lowered text.
+
 - **for_fpga**(vendor)
+  - Return the schedule of an FPGA; every vendor but ``xilinx`` means Intel.
 - **for_gpu**()
+  - Return the schedule of a GPU with CUDA.
 - **for_cpu**()
+  - Return the schedule of a processor.
 
 ### Class `RelayFunction`
+One function of the lowered text.
+
+Attributes
+----------
+name : str
+    Name without the leading ``@``.
+params : List&#91;Tuple&#91;str, str&#93;&#93;
+    Name and tensor type of each parameter.
+body_lines : List&#91;str&#93;, default=field(default_factory=list)
+    Statements of the body, one in each line.
+ret_var : str, default=""
+    Variable that the function returns.
+ret_type : str, default="bool"
+    Tensor type of the result.
+
 - **to_relay_text**()
+  - Return the function as Relay text.
 
 ### Class `TVMLowering`
 Lowers SC-NeuroCore IR to TVM Relay IR text representation.
@@ -35695,6 +35740,7 @@ Estimates per-inference energy for SC fusion on FPGA.
 
 ### Class `SCAudioSynthesizer`
 SC Audio Synthesis engine.
+
 Converts bitstreams/probabilities to waveform buffers.
 
 - **synthesize_tone**(frequency, duration_ms, probability)
@@ -35708,10 +35754,11 @@ Converts bitstreams/probabilities to waveform buffers.
 
 ### Class `SCTextGenerator`
 A minimal token-level text generator for SC.
+
 Maps probability distributions over vocabulary to tokens.
 
 - **generate_token**(prob_dist)
-  - Input: prob_dist (len(vocab),)
+  - Input: prob_dist (len(vocab),) Returns: selected token based on probability.
 - **generate_sequence**(length)
   - Generate a random sequence of tokens.
 
@@ -35993,14 +36040,22 @@ Map neurons to cores using different strategies.
 ### Class `ResourceEstimate`
 Hardware resource estimation result.
 
-Attributes:
-    cores_needed: Minimum cores to host the network.
-    neurons_mapped: Total neurons to place.
-    synapses_mapped: Total synapses to route.
-    utilization_pct: Average core utilization (%).
-    power_mw: Estimated total power (mW).
-    latency_us: Estimated single-tick latency (µs).
-    fits: Whether the network fits on the target device.
+Attributes
+----------
+cores_needed : int
+    Fewest cores that hold the network.
+neurons_mapped : int
+    Neurons to place.
+synapses_mapped : int
+    Synapses to route.
+utilization_pct : float
+    Share of the neuron slots in these cores that is used, in per cent.
+power_mw : float
+    Estimated total power in mW.
+latency_us : float
+    Estimated latency of one tick in µs.
+fits : bool
+    Whether the network fits on the device.
 
 
 ### Class `ResourceEstimator`
@@ -36009,7 +36064,7 @@ Estimate hardware cost for deploying an SC-NeuroCore network.
 - **estimate**(adjacency, device)
   - Estimate resources from an adjacency matrix.
 - **fits**(adjacency, device)
-  - Quick check: does the network fit on the device?
+  - Return whether the network fits on the device.
 - **compare**(adjacency, devices)
   - Compare resource requirements across multiple devices.
 
@@ -38556,6 +38611,7 @@ Dense layer mapped to a memristor crossbar with hardware non-idealities.
 Defect parameters from Prezioso et al., Nature 521:61-64, 2015.
 
 - **__post_init__**()
+  - Make the weights of the dense layer and put the defects into them.
 - **apply_hardware_defects**()
   - Corrupt weights based on physical properties.
 
@@ -42344,6 +42400,7 @@ Full connectivity (every source to every target).
 Configuration for a hybrid symbolic-spiking predictive agent.
 
 - **__post_init__**()
+  - Refuse sizes, a learning rate or a precision that are not positive.
 
 ### Class `SCErrorSignature`
 SC-domain prediction-error signature.
@@ -53811,13 +53868,14 @@ Single optical pulse with phase and amplitude.
 ## Module `optics.photonic_layer`
 
 ### Class `PhotonicBitstreamLayer`
-Simulates a Photonic Stochastic Computing Layer.
+Simulate a Photonic Stochastic Computing Layer.
+
 Uses Phase Noise (Laser Interference) to generate bitstreams.
 
 - **simulate_interference**(length)
-  - Simulates the interference of two laser beams with phase noise.
+  - Simulate the interference of two laser beams with phase noise.
 - **forward**(input_probs, length)
-  - Generates bitstreams where '1' occurs if interference intensity < input_prob.
+  - Generate bitstreams where '1' occurs if interference intensity < input_prob.
 
 ---
 
@@ -54224,7 +54282,7 @@ label_key : str, default=DEFAULT_LABEL_KEY
 Standard and Reinforcement Learning loops for SC Networks.
 
 - **run_rl_epoch**(agent, env_step_func, input_data, generations)
-  - Runs a reinforcement learning epoch.
+  - Run a reinforcement learning epoch.
 - **train_multimodal_fusion**(fusion_layer, dataset, epochs)
   - Train weights in a multimodal fusion layer via per-sample updates.
 
@@ -55153,7 +55211,8 @@ backend_type : str, default "aer_simulator"
 ## Module `quantum.hybrid`
 
 ### Class `QuantumStochasticLayer`
-Simulates a Quantum-Classical Hybrid Layer.
+Simulate a Quantum-Classical Hybrid Layer.
+
 Input bitstream probability -> Qubit Rotation -> Measurement Probability.
 
 Mapping: p_in -> theta = p_in * pi
@@ -55161,8 +55220,9 @@ P_out = |<0|Ry(theta)|0>|^2 = cos^2(theta/2)
 This non-linearity is useful for classification.
 
 - **__post_init__**()
+  - Start the random numbers from the seed.
 - **forward**(input_bitstreams)
-  - input_bitstreams: (n_qubits, length)
+  - input_bitstreams: (n_qubits, length).
 
 ---
 
@@ -56476,10 +56536,13 @@ ValueError
 
 ### Class `StochasticCPG`
 Central Pattern Generator using two mutually inhibiting neurons.
+
 Generates rhythmic alternating outputs (e.g., Left/Right leg).
 
 - **__post_init__**()
+  - Make both neurons and a small difference between them, so that one fires first.
 - **step**()
+  - Advance both neurons by one step and return whether each of them fired.
 
 ---
 
@@ -58719,13 +58782,34 @@ Noospheric spin-glass with memetic spreading dynamics.
 ## Module `scpn.layers.l12_quantum_info`
 
 ### Class `L12_StochasticParameters`
+Parameters of the transport layer.
+
+Attributes
+----------
+n_sites : int, default=100
+    Sites on the ring.
+bitstream_length : int, default=1024
+    Bits that each site puts out in one step.
+transport_rate : float, default=0.3
+    Rate of the exchange between neighbouring sites.
+dephasing_gamma : float, default=0.05
+    Rate at which coherence decays.
+morphic_coupling : float, default=0.1
+    Weight of the information from layer 11 in the stabilising drive.
+noospheric_entropy_coupling : float, default=0.15
+    Weight of the entropy of layer 11, which raises the decay and lowers the drive.
+rng_seed : Optional&#91;int&#93;, default=None
+    Seed of the random numbers; a new one is drawn without it.
+
 
 ### Class `L12_QuantumInfoLayer`
 ENAQT-inspired ecological coherence transport.
 
 - **__init__**(params)
 - **step**(dt, l11_input)
+  - Advance the coherence of every site by ``dt`` and return the state and its bitstreams.
 - **get_global_metric**()
+  - Return the mean coherence of all sites.
 
 ---
 
@@ -58768,26 +58852,78 @@ Weighted integration across SCPN layer metrics.
 ## Module `scpn.layers.l15_meta`
 
 ### Class `L15_StochasticParameters`
+Parameters of the monitoring layer.
+
+Attributes
+----------
+n_monitors : int, default=16
+    Monitors, one for each layer by default.
+bitstream_length : int, default=1024
+    Bits that each monitor puts out in one step.
+target_coherence : float, default=0.8
+    Coherence that the measured one is compared with.
+smoothing_alpha : float, default=0.1
+    Share of the way to its goal that the coherence index takes, times the next weight.
+integration_coupling : float, default=0.2
+    Weight of the resonance penalty from layer 14, in &#91;0, 1&#93;.
+bridge_alignment_coupling : float, default=0.1
+    Weight of an aligned bridge, which lowers the dissonance.
+bridge_protection_coupling : float, default=0.1
+    Weight of the load of a protected bridge, which raises the dissonance.
+rng_seed : Optional&#91;int&#93;, default=None
+    Seed of the random numbers; a new one is drawn without it.
+
 
 ### Class `L15_MetaLayer`
 Self-monitoring meta-cognitive layer with GCI computation.
 
 - **__init__**(params)
 - **step**(dt, l14_input)
+  - Compare the coherence of layer 14 with the target and return index and bitstreams.
 - **get_global_metric**()
+  - Return the global coherence index.
 
 ---
 
 ## Module `scpn.layers.l16_director`
 
 ### Class `L16_StochasticParameters`
+Parameters of the control layer.
+
+Attributes
+----------
+n_control_nodes : int, default=10
+    Control nodes.
+bitstream_length : int, default=1024
+    Bits that each node puts out in one step.
+kp : float, default=2.0
+    Proportional gain.
+ki : float, default=0.5
+    Integral gain.
+veto_threshold : float, default=0.8
+    Smoothed entropy above which the output is switched off, in &#91;0, 1&#93;.
+target_gci : float, default=0.8
+    Coherence index that the controller aims at.
+integral_clamp : float, default=5.0
+    Largest magnitude of the integrated error.
+meta_coupling : float, default=0.2
+    Weight of the dissonance and the free energy from layer 15, in &#91;0, 1&#93;.
+bridge_alignment_coupling : float, default=0.2
+    Weight of an aligned bridge, which lowers the error.
+bridge_protection_coupling : float, default=0.2
+    Weight of the load of a protected bridge, which raises the error.
+rng_seed : Optional&#91;int&#93;, default=None
+    Seed of the random numbers; a new one is drawn without it.
+
 
 ### Class `L16_DirectorLayer`
 Cybernetic closure with PI control and Lyapunov monitoring.
 
 - **__init__**(params)
 - **step**(dt, l15_input)
+  - Advance the controller by ``dt`` and return its state and bitstreams.
 - **get_global_metric**()
+  - Return the mean of the control nodes.
 
 ---
 
@@ -59109,13 +59245,28 @@ ValueError
 ## Module `security.ethics`
 
 ### Class `ActionRequest`
+An action that a robot wants to take.
+
+Attributes
+----------
+id : int
+    Number that the log names.
+type : str
+    Kind of action, such as ``MOVE``, ``FIRE``, ``HEAL`` or ``SHUTDOWN``.
+target : str
+    What the action is aimed at, such as ``HUMAN``, ``SELF`` or ``ROCK``.
+risk_level : str
+    ``SAFE`` or ``LETHAL``.
+
 
 ### Class `AsimovGovernor`
-Implements the Three Laws of Robotics.
-Vetoes actions that violate ethical constraints.
+Refuse a lethal action against a human.
+
+The name recalls Asimov's first law. Nothing else is checked: every other request passes,
+also one that is lethal for the robot itself.
 
 - **check_laws**(action)
-  - Returns True if action is allowed, False if vetoed.
+  - Return True if action is allowed, False if vetoed.
 
 ---
 
@@ -59123,10 +59274,11 @@ Vetoes actions that violate ethical constraints.
 
 ### Class `DigitalImmuneSystem`
 Artificial Immune System (AIS) for Agent Security.
+
 Detects anomalies (Non-Self) and neutralizes threats.
 
 - **train_self**(normal_state)
-  - Learn a 'Self' pattern (Normal behavior).
+  - Learn a 'Self' pattern (Normal behaviour).
 - **scan**(current_state)
   - Check if current state matches 'Self'.
 
@@ -59251,9 +59403,9 @@ Encode a probability batch and attach analytic class-activity evidence.
 Injects a backdoor watermark into an SC layer.
 
 - **inject_backdoor**(layer, trigger_pattern, target_neuron_idx)
-  - Modifies weights of 'target_neuron_idx' so it fires maximally
+  - Set the weights of one neuron so that it fires most for a trigger pattern.
 - **verify_watermark**(layer, trigger_pattern, target_neuron_idx)
-  - Returns the activation of the target neuron for the trigger.
+  - Return the activation of the target neuron for the trigger.
 
 ---
 
@@ -59577,17 +59729,17 @@ Audio-entrainment parameters for a single sleep stage.
 
 Attributes
 ----------
-binaural_hz : float
+binaural_hz : float, default=2.0
     Binaural beat frequency (Hz).
-noise_color : str
+noise_color : str, default="pink"
     Background noise colour (``"pink"``, ``"brown"``, ``"white"``, etc.).
-base_freq_hz : float
+base_freq_hz : float, default=200.0
     Carrier / base tone frequency (Hz).
-volume : float
+volume : float, default=0.5
     Relative volume in ``&#91;0, 1&#93;``.
-isochronic_hz : float
+isochronic_hz : float, default=0.0
     Isochronic pulse frequency (Hz); 0 disables.
-spatial_rotation : float
+spatial_rotation : float, default=0.0
     Spatial audio rotation speed in degrees per second.
 
 
@@ -59596,15 +59748,15 @@ A named sleep-entrainment protocol.
 
 Attributes
 ----------
-name : str
+name : str, default=""
     Human-readable identifier (must match the registry key).
-description : str
+description : str, default=""
     Short description of the protocol's therapeutic goal.
-stage_audio : Dict&#91;SleepStage, StageAudioParams&#93;
+stage_audio : Dict&#91;SleepStage, StageAudioParams&#93;, default=field(default_factory=dict)
     Audio parameters keyed by target stage.
-stage_targets : Dict&#91;SleepStage, float&#93;
+stage_targets : Dict&#91;SleepStage, float&#93;, default=field(default_factory=dict)
     Target fraction of total sleep time per stage (must sum to 1.0).
-total_duration_min : float
+total_duration_min : float, default=480.0
     Recommended session length in minutes.
 
 - **get_audio_for_stage**(stage)
@@ -60239,18 +60391,23 @@ rotations, and measuring (collapsing) the state to generate noise.
 
 ### Class `VoxelGrid`
 A 3D Voxel Grid representation for SC.
+
 Each voxel stores a probability of being 'occupied'.
 
 - **__post_init__**()
+  - Make an empty grid when none is given.
 - **set_voxel**(x, y, z, prob)
+  - Set the probability of one voxel; a place outside the grid is ignored.
 - **get_as_bitstream**(length)
-  - Converts the voxel grid to a 4D bitstream (X, Y, Z, Length).
+  - Convert the voxel grid to a 4D bitstream (X, Y, Z, Length).
 
 ### Class `PointCloud`
 A Point Cloud representation.
+
 Each point has (x, y, z) coordinates and an associated probability/intensity.
 
 - **normalize**()
+  - Scale all coordinates together into &#91;0, 1&#93; and clip the intensities to it.
 
 ---
 
@@ -60258,11 +60415,13 @@ Each point has (x, y, z) coordinates and an associated probability/intensity.
 
 ### Class `SpatialTransformer3D`
 A transformer block specialized for 3D spatial data.
+
 Processes voxel grids using SC attention.
 
 - **__post_init__**()
+  - Make the attention block.
 - **forward**(voxel_grid)
-  - Input: voxel_grid (res, res, res)
+  - Let every voxel of a grid attend to all the others.
 
 ---
 
@@ -85694,7 +85853,7 @@ dict&#91;str, type&#93;
 Manages Progressive Precision / Early Exit for SC.
 
 - **run_adaptive**(step_func)
-  - Runs the SC process step-by-step until convergence or max_length.
+  - Call ``step_func`` until its estimate has settled or ``max_length`` is reached.
 
 ---
 
@@ -86006,7 +86165,7 @@ ValueError
 Generates biologically plausible connectivity matrices.
 
 - **generate_watts_strogatz**(n_neurons, k_neighbors, p_rewire)
-  - Watts-Strogatz Small-World Model.
+  - Draw a small-world matrix after Watts and Strogatz.
 - **generate_scale_free**(n_neurons)
   - Barabasi-Albert Scale-Free Model (Preferential Attachment).
 
@@ -86018,20 +86177,25 @@ Generates biologically plausible connectivity matrices.
 Base class for bitstream decorrelators.
 
 - **process**(bitstream)
+  - Return a stream of the same length with its correlation removed.
 
 ### Class `ShufflingDecorrelator`
 Decorrelates a bitstream by randomly shuffling bits within a window.
+
 This preserves the exact bit count (probability) but destroys temporal correlations.
 
 - **__post_init__**()
+  - Start the random numbers from the seed.
 - **process**(bitstream)
+  - Return the stream with the bits of each window in a random order.
 
 ### Class `LFSRRegenDecorrelator`
-Regenerates a new bitstream with the same probability estimate
-but using a different random source (LFSR-like or just new RNG).
+Draw a new bitstream with the same estimated probability from a random source of its own.
 
 - **__post_init__**()
+  - Start the random numbers from the seed.
 - **process**(bitstream)
+  - Return as many new bits, drawn with the mean of the stream.
 
 ---
 
@@ -86065,7 +86229,7 @@ Simulates hardware faults in Stochastic Computing bitstreams.
 - **inject_bit_flips**(bitstream, error_rate)
   - Randomly flips bits with probability 'error_rate'.
 - **inject_stuck_at**(bitstream, fault_rate, value)
-  - Simulates Stuck-At-0 or Stuck-At-1 faults.
+  - Simulate Stuck-At-0 or Stuck-At-1 faults.
 
 ---
 
@@ -86079,8 +86243,11 @@ The output bit is determined by the current state (e.g., if state > N/2, out=1).
 This implements saturating non-linearities like Tanh or Sigmoid efficiently.
 
 - **__post_init__**()
+  - Start in the first state.
 - **step**(bit)
+  - Move the state by one input bit and return the output bit.
 - **process**(bitstream)
+  - Return the output bits of a whole stream, from the present state on.
 
 ### Class `TanhFSM`
 Implements a Tanh-like function using a linear FSM.
@@ -86092,14 +86259,17 @@ Output: 1 if state >= N/2 else 0
 
 - **__init__**(states)
 - **step**(bit)
+  - Count up or down and return 1 in the upper half of the states.
 
 ### Class `ReLKFSM`
-Implements a Rectified Linear (ReLU-like) behavior.
+Implements a rectified linear (ReLU-like) behaviour.
+
 Can be complex in SC, often approximated or used with bipolar coding.
 Here we implement a simple saturating counter.
 
 - **__init__**(states)
 - **step**(bit)
+  - Count up or down and return 1 in every state but the lowest.
 
 ---
 
@@ -86338,11 +86508,13 @@ dict&#91;str, Any&#93;
 ## Module `utils.registry`
 
 ### Class `ComponentRegistry`
-Thread-safe component registry with namespace support.
+Component registry with namespaces.
+
+It holds no lock: register components from one thread.
 
 - **__init__**()
 - **register**(namespace, name)
-  - Decorator to register a class under *namespace*/*name*.
+  - Return a decorator that registers a class under *namespace*/*name*.
 - **get**(namespace, name)
   - Retrieve a registered class. Raises ``KeyError`` if missing.
 - **list**(namespace)
@@ -86782,7 +86954,7 @@ max_total_spikes : int
 Generates Art (Images) from Neural State.
 
 - **generate_visual**(state_vector)
-  - Maps a 1D state vector to a 2D RGB abstract image.
+  - Map a 1D state vector to a 2D RGB abstract image.
 
 ---
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — MLPerf-SC result schema and validator
@@ -155,7 +155,6 @@ def validate_mlperf_sc_result(
     artifact_root: str | Path | None = None,
 ) -> MLPerfSCResult:
     """Validate a decoded MLPerf-SC result and return a typed result."""
-
     _expect_keys(payload, {"schema_version", "run", "execution", "metrics", "evidence"}, "result")
     if payload["schema_version"] != MLPERF_SC_RESULT_SCHEMA_VERSION:
         raise MLPerfSCValidationError(f"schema_version must be {MLPERF_SC_RESULT_SCHEMA_VERSION!r}")
@@ -179,7 +178,6 @@ def validate_mlperf_sc_result(
 
 def mlperf_sc_result_to_dict(result: MLPerfSCResult) -> dict[str, Any]:
     """Serialise a typed MLPerf-SC result to the canonical dictionary shape."""
-
     return {
         "schema_version": result.schema_version,
         "run": {

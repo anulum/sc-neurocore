@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L12 Quantum Information / Gaian Layer (Stochastic
 
-"""
-SCPN L12: Quantum Information / Gaian Layer (Stochastic Implementation)
+"""SCPN L12: Quantum Information / Gaian Layer (Stochastic Implementation).
 
 Environment-Assisted Quantum Transport (ENAQT) model for ecological
 coherence across a network of sites.
@@ -28,6 +27,26 @@ import numpy as np
 
 @dataclass
 class L12_StochasticParameters:
+    """Parameters of the transport layer.
+
+    Attributes
+    ----------
+    n_sites : int, default=100
+        Sites on the ring.
+    bitstream_length : int, default=1024
+        Bits that each site puts out in one step.
+    transport_rate : float, default=0.3
+        Rate of the exchange between neighbouring sites.
+    dephasing_gamma : float, default=0.05
+        Rate at which coherence decays.
+    morphic_coupling : float, default=0.1
+        Weight of the information from layer 11 in the stabilising drive.
+    noospheric_entropy_coupling : float, default=0.15
+        Weight of the entropy of layer 11, which raises the decay and lowers the drive.
+    rng_seed : Optional[int], default=None
+        Seed of the random numbers; a new one is drawn without it.
+    """
+
     n_sites: int = 100
     bitstream_length: int = 1024
     transport_rate: float = 0.3
@@ -53,6 +72,7 @@ class L12_QuantumInfoLayer:
         dt: float,
         l11_input: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
+        """Advance the coherence of every site by ``dt`` and return the state and its bitstreams."""
         if not math.isfinite(float(dt)) or float(dt) <= 0.0:
             raise ValueError("dt must be finite and positive")
         self.time += dt
@@ -111,6 +131,7 @@ class L12_QuantumInfoLayer:
         return float(-np.sum(p * np.log(p + 1e-10)))
 
     def get_global_metric(self) -> float:
+        """Return the mean coherence of all sites."""
         return float(np.mean(self.coherence))
 
     @staticmethod

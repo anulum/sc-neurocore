@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L11 Noospheric-Cultural-Informational Adapter (JAX
 
-"""
-SCPN L11: Noospheric-Cultural-Informational Adapter (JAX Implementation)
-========================================================================
+"""SCPN L11: Noospheric-Cultural-Informational Adapter (JAX Implementation).
 
 This module implements the JAX-accelerated uplift of Layer 11, focusing on
 the Noosphere-Technosphere Hybrid System (NTHS) Hamiltonian, social
@@ -46,9 +44,7 @@ class L11_HolonomicParameters:
 
 
 class L11_NoosphericAdapter(BaseStochasticAdapter):
-    """
-    JAX-traceable adapter for the SCPN Noospheric layer.
-    """
+    """JAX-traceable adapter for the SCPN Noospheric layer."""
 
     def __init__(self, params: Optional[L11_HolonomicParameters] = None, seed: int = 411) -> None:
         self.params = params or L11_HolonomicParameters()
@@ -60,9 +56,7 @@ class L11_NoosphericAdapter(BaseStochasticAdapter):
         self.info_density = jnp.zeros((self.params.n_nodes,))
 
     def encode(self, domain_state: Any) -> jnp.ndarray:
-        """
-        Maps cultural spins to stochastic bitstreams.
-        """
+        """Map cultural spins to stochastic bitstreams."""
         self.rng_key, subkey = split_rng(self.rng_key)
         rands = uniform(subkey, (self.params.n_nodes, self.params.bitstream_length))
         bitstreams: jnp.ndarray = (rands < self.spins[:, None]).astype(jnp.uint8)
@@ -73,8 +67,8 @@ class L11_NoosphericAdapter(BaseStochasticAdapter):
     def _nths_kernel(
         spins: jnp.ndarray, field_input: jnp.ndarray, j_avg: float, h_bias: float, dt: float
     ) -> jnp.ndarray:
-        """
-        Solves the NTHS Spin-Glass dynamics:
+        """Solve the NTHS Spin-Glass dynamics.
+
         dSpin/dt = J * MeanField + h_bias + field_input - decay
         """
         mean_field = jnp.mean(spins)
@@ -110,9 +104,7 @@ class L11_NoosphericAdapter(BaseStochasticAdapter):
         return self.encode(None)
 
     def decode(self, bitstreams: jnp.ndarray) -> Dict[str, float]:
-        """
-        Maps bitstreams back to Noospheric Polarization index.
-        """
+        """Map bitstreams back to Noospheric Polarization index."""
         spins = jnp.mean(bitstreams.astype(jnp.float32), axis=1)
         polarization = jnp.std(spins)
         return {
@@ -121,9 +113,7 @@ class L11_NoosphericAdapter(BaseStochasticAdapter):
         }
 
     def get_metrics(self) -> Dict[str, float]:
-        """
-        Returns L11-specific metrics like Polarization and Info Density.
-        """
+        """Return L11-specific metrics like Polarization and Info Density."""
         return {
             "avg_polarization": float(jnp.std(self.spins)),
             "noospheric_entropy": float(-jnp.sum(self.spins * jnp.log(self.spins + 1e-6))),

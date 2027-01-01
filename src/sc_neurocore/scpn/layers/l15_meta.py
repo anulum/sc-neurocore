@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L15 Meta-Cognitive / Consilium Layer (Stochastic
 
-"""
-SCPN L15: Meta-Cognitive / Consilium Layer (Stochastic Implementation)
+"""SCPN L15: Meta-Cognitive / Consilium Layer (Stochastic Implementation).
 
 Self-monitoring layer: compares integrated coherence against a target
 attractor and computes the deviation signal for L16 Director feedback.
@@ -28,6 +27,28 @@ import numpy as np
 
 @dataclass
 class L15_StochasticParameters:
+    """Parameters of the monitoring layer.
+
+    Attributes
+    ----------
+    n_monitors : int, default=16
+        Monitors, one for each layer by default.
+    bitstream_length : int, default=1024
+        Bits that each monitor puts out in one step.
+    target_coherence : float, default=0.8
+        Coherence that the measured one is compared with.
+    smoothing_alpha : float, default=0.1
+        Share of the way to its goal that the coherence index takes, times the next weight.
+    integration_coupling : float, default=0.2
+        Weight of the resonance penalty from layer 14, in [0, 1].
+    bridge_alignment_coupling : float, default=0.1
+        Weight of an aligned bridge, which lowers the dissonance.
+    bridge_protection_coupling : float, default=0.1
+        Weight of the load of a protected bridge, which raises the dissonance.
+    rng_seed : Optional[int], default=None
+        Seed of the random numbers; a new one is drawn without it.
+    """
+
     n_monitors: int = 16  # one per SCPN layer
     bitstream_length: int = 1024
     target_coherence: float = 0.8
@@ -58,6 +79,7 @@ class L15_MetaLayer:
         dt: float,
         l14_input: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
+        """Compare the coherence of layer 14 with the target and return index and bitstreams."""
         (
             actual,
             resonance_penalty,
@@ -119,6 +141,7 @@ class L15_MetaLayer:
         }
 
     def get_global_metric(self) -> float:
+        """Return the global coherence index."""
         return self.gci
 
     @staticmethod

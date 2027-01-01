@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L14 Transdimensional Resonance Adapter (JAX
 
-"""
-SCPN L14: Transdimensional Resonance Adapter (JAX Implementation)
-==================================================================
+"""SCPN L14: Transdimensional Resonance Adapter (JAX Implementation).
 
 This module implements the JAX-accelerated uplift of Layer 14, focusing on
 Inter-brane Resonance, Keystone-Frequency Tuning, and the broadcast of
@@ -43,9 +41,7 @@ class L14_HolonomicParameters:
 
 
 class L14_TransdimensionalAdapter(BaseStochasticAdapter):
-    """
-    JAX-traceable adapter for the SCPN Transdimensional layer.
-    """
+    """JAX-traceable adapter for the SCPN Transdimensional layer."""
 
     def __init__(self, params: Optional[L14_HolonomicParameters] = None, seed: int = 414) -> None:
         self.params = params or L14_HolonomicParameters()
@@ -57,9 +53,7 @@ class L14_TransdimensionalAdapter(BaseStochasticAdapter):
         self.resonance_intensity = jnp.zeros((self.params.n_bulk_dimensions,))
 
     def encode(self, domain_state: Any) -> jnp.ndarray:
-        """
-        Maps resonance alignment to stochastic bitstreams.
-        """
+        """Map resonance alignment to stochastic bitstreams."""
         self.rng_key, subkey = split_rng(self.rng_key)
         rands = uniform(subkey, (self.params.n_bulk_dimensions, self.params.bitstream_length))
         bitstreams: jnp.ndarray = (rands < self.brane_alignment[:, None]).astype(jnp.uint8)
@@ -70,8 +64,8 @@ class L14_TransdimensionalAdapter(BaseStochasticAdapter):
     def _resonance_kernel(
         alignment: jnp.ndarray, pta_input: jnp.ndarray, keystone_f: float, dt: float
     ) -> Tuple[jnp.ndarray, jnp.ndarray]:
-        """
-        Solves the Inter-brane Resonance dynamics:
+        """Solve the Inter-brane Resonance dynamics.
+
         dAlignment/dt = overlap(PTA, Keystone) * coupling - dissipation
         """
         # Alignment increases when inputs match the keystone frequency proxy
@@ -108,15 +102,11 @@ class L14_TransdimensionalAdapter(BaseStochasticAdapter):
         return self.encode(None)
 
     def decode(self, bitstreams: jnp.ndarray) -> Dict[str, float]:
-        """
-        Maps bitstreams back to Brane Alignment index.
-        """
+        """Map bitstreams back to Brane Alignment index."""
         return {"brane_resonance_r14": float(jnp.mean(bitstreams.astype(jnp.float32)))}
 
     def get_metrics(self) -> Dict[str, float]:
-        """
-        Returns L14-specific metrics.
-        """
+        """Return L14-specific metrics."""
         return {
             "avg_brane_alignment": float(jnp.mean(self.brane_alignment)),
             "resonance_sharpness": float(jnp.mean(self.resonance_intensity)),

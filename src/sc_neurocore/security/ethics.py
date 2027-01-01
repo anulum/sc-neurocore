@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Implements the Three Laws of Robotics
+
+"""Refuse a requested action that is marked as lethal for a human."""
 
 import logging
 from dataclasses import dataclass
@@ -14,6 +16,20 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ActionRequest:
+    """An action that a robot wants to take.
+
+    Attributes
+    ----------
+    id : int
+        Number that the log names.
+    type : str
+        Kind of action, such as ``MOVE``, ``FIRE``, ``HEAL`` or ``SHUTDOWN``.
+    target : str
+        What the action is aimed at, such as ``HUMAN``, ``SELF`` or ``ROCK``.
+    risk_level : str
+        ``SAFE`` or ``LETHAL``.
+    """
+
     id: int
     type: str  # 'MOVE', 'FIRE', 'HEAL', 'SHUTDOWN'
     target: str  # 'HUMAN', 'SELF', 'ROCK'
@@ -21,15 +37,14 @@ class ActionRequest:
 
 
 class AsimovGovernor:
-    """
-    Implements the Three Laws of Robotics.
-    Vetoes actions that violate ethical constraints.
+    """Refuse a lethal action against a human.
+
+    The name recalls Asimov's first law. Nothing else is checked: every other request passes,
+    also one that is lethal for the robot itself.
     """
 
     def check_laws(self, action: ActionRequest) -> bool:
-        """
-        Returns True if action is allowed, False if vetoed.
-        """
+        """Return True if action is allowed, False if vetoed."""
         # First Law: A robot may not injure a human being.
         if action.target == "HUMAN" and action.risk_level == "LETHAL":
             logger.warning(

@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN Meta-Layer 16: Cybernetic Closure Adapter (JAX
 
-"""
-SCPN Meta-Layer 16: Cybernetic Closure Adapter (JAX Implementation)
-====================================================================
+"""SCPN Meta-Layer 16: Cybernetic Closure Adapter (JAX Implementation).
 
 This module implements the JAX-accelerated uplift of Layer 16, the system's
 Director. It focuses on Recursive Self-Refinement (H_rec), the Ethical Veto
@@ -43,9 +41,7 @@ class L16_HolonomicParameters:
 
 
 class L16_MetaAdapter(BaseStochasticAdapter):
-    """
-    JAX-traceable adapter for the SCPN Cybernetic Closure layer (The Director).
-    """
+    """JAX-traceable adapter for the SCPN Cybernetic Closure layer (The Director)."""
 
     def __init__(self, params: Optional[L16_HolonomicParameters] = None, seed: int = 416) -> None:
         self.params = params or L16_HolonomicParameters()
@@ -59,9 +55,7 @@ class L16_MetaAdapter(BaseStochasticAdapter):
         self.veto_active = jnp.zeros((self.params.n_meta_nodes,))
 
     def encode(self, domain_state: Any) -> jnp.ndarray:
-        """
-        Maps director's will to stochastic bitstreams.
-        """
+        """Map director's will to stochastic bitstreams."""
         self.rng_key, subkey = split_rng(self.rng_key)
         rands = uniform(subkey, (self.params.n_meta_nodes, self.params.bitstream_length))
         # Will is reduced when Veto is active
@@ -74,8 +68,8 @@ class L16_MetaAdapter(BaseStochasticAdapter):
     def _director_kernel(
         will: jnp.ndarray, gci_input: float, entropy: float, threshold: float, dt: float
     ) -> Tuple[jnp.ndarray, jnp.ndarray]:
-        """
-        Solves the Recursive Closure dynamics:
+        """Solve the Recursive Closure dynamics.
+
         dWill/dt = GCI - Entropy_Loss
         """
         # Ethical Veto: Active if entropy exceeds threshold
@@ -115,15 +109,11 @@ class L16_MetaAdapter(BaseStochasticAdapter):
         return self.encode(None)
 
     def decode(self, bitstreams: jnp.ndarray) -> Dict[str, float]:
-        """
-        Maps bitstreams back to Cybernetic Will index.
-        """
+        """Map bitstreams back to Cybernetic Will index."""
         return {"meta_coherence_r16": float(jnp.mean(bitstreams.astype(jnp.float32)))}
 
     def get_metrics(self) -> Dict[str, float]:
-        """
-        Returns L16-specific metrics.
-        """
+        """Return L16-specific metrics."""
         return {
             "director_will": float(jnp.mean(self.meta_will)),
             "system_entropy": float(self.entropy_proxy),

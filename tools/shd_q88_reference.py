@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bit-true Q8.8 SHD network reference for Verilog cosim
-"""End-to-end Q8.8 fixed-point simulator of the SHD network using
-the artifacts produced by tools/extract_shd_weights.py.
+"""Simulate the SHD network in Q8.8 from end to end.
+
+It reads the files that ``tools/extract_shd_weights.py`` writes.
 
 This is the bit-true reference for Verilog cosim — every operation
 matches what hand-coded Verilog modules will compute.
@@ -312,12 +313,17 @@ def run_inference_q88(net: ShdNetwork, input_spikes: np.ndarray) -> int:
     the dominant cause of the historical 4% Q8.8 vs PyTorch accuracy gap.
     The fix runs the network in two stages (see `_run_stage1`, `_run_stage2`).
 
-    Args:
-      net: loaded network
-      input_spikes: shape (T, 140), int8 binary spikes per timestep
+    Parameters
+    ----------
+    net : ShdNetwork
+        The network as loaded.
+    input_spikes : np.ndarray
+        Spikes of each time step as 0 or 1, of shape (T, 140).
 
-    Returns:
-      predicted class index (0-19)
+    Returns
+    -------
+    int
+        Index of the predicted class, 0 to 19.
     """
     T_orig, n_in = input_spikes.shape
     assert n_in == 140

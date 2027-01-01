@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SCPN L8 Cosmic Phase-Locking Adapter (JAX Implementation)
 
-"""
-SCPN L8: Cosmic Phase-Locking Adapter (JAX Implementation)
-==========================================================
+"""SCPN L8: Cosmic Phase-Locking Adapter (JAX Implementation).
 
 This module implements the JAX-accelerated uplift of Layer 8, focusing on
 Pulsar Timing Array (PTA) synchronization and Cosmic Phase-Locking
@@ -49,9 +47,7 @@ class L8_HolonomicParameters:
 
 
 class L8_CosmicAdapter(BaseStochasticAdapter):
-    """
-    JAX-traceable adapter for the SCPN Cosmic Phase-Locking layer.
-    """
+    """JAX-traceable adapter for the SCPN Cosmic Phase-Locking layer."""
 
     def __init__(self, params: Optional[L8_HolonomicParameters] = None, seed: int = 48) -> None:
         self.params = params or L8_HolonomicParameters()
@@ -63,9 +59,7 @@ class L8_CosmicAdapter(BaseStochasticAdapter):
         self.t_cosmic = 0.0
 
     def encode(self, domain_state: Any) -> jnp.ndarray:
-        """
-        Maps cosmic phases to stochastic bitstreams.
-        """
+        """Map cosmic phases to stochastic bitstreams."""
         activation = (1.0 + jnp.cos(self.system_phases)) / 2.0
 
         self.rng_key, subkey = split_rng(self.rng_key)
@@ -78,8 +72,8 @@ class L8_CosmicAdapter(BaseStochasticAdapter):
     def _cosmic_kernel(
         phases: jnp.ndarray, pulsar_omegas: jnp.ndarray, k_cosmic: float, dt: float
     ) -> jnp.ndarray:
-        """
-        Solves the Cosmic Phase-Locking dynamics:
+        """Solve the Cosmic Phase-Locking dynamics.
+
         dTheta = [Omega_p + K * sin(Theta_p - Theta)] * dt
         """
         # Theta_pulsar is simulated as Omega_p * t
@@ -114,15 +108,11 @@ class L8_CosmicAdapter(BaseStochasticAdapter):
         return self.encode(None)
 
     def decode(self, bitstreams: jnp.ndarray) -> Dict[str, float]:
-        """
-        Maps bitstreams back to Cosmic Alignment.
-        """
+        """Map bitstreams back to Cosmic Alignment."""
         return {"cosmic_alignment_r8": float(jnp.abs(jnp.mean(jnp.exp(1j * self.system_phases))))}
 
     def get_metrics(self) -> Dict[str, float]:
-        """
-        Returns L8-specific metrics.
-        """
+        """Return L8-specific metrics."""
         return {
             "clock_stability": float(jnp.std(self.system_phases)),
             "pta_locking_index": float(jnp.abs(jnp.mean(jnp.exp(1j * self.system_phases)))),
