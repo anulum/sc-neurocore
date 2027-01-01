@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bus-interface responsibility and compatibility contracts
@@ -64,8 +64,8 @@ _EXPECTED_PAYLOAD_HASHES = {
     "axi_wrapper": "17c9fc3daf27e4ae3fb92000ad91cb67d7e346a11e63d30d5938e8b9a9b399cf",
     "wishbone_wrapper": "1bb7e614f709cc34d46b93489aa84515cb69952a54d73ab991cc33fb5befe6fb",
     "empty_axi_wrapper": "3e1bc189024d9c7131b204fdf3c1b6463451ec63b526f0291d95575cef7c7496",
-    "axi_live_parameter_bank": "7aabfbfe731b0f295852ff5cbc5f96ac2d91f5216e2d399d3549d0a85479f22f",
-    "pcie_live_parameter_bank": "69dd805121dbc41a5dcfefd5c4b13655ae9db4abec6acd6b6d8f36e40430c11f",
+    "axi_live_parameter_bank": "b7536bf0545fbb266a5fca387f3dbfdda38732f12df5ebe917735c42395f2795",
+    "pcie_live_parameter_bank": "c0c75044c60962ef95b5a7c2262adbc816e277438afb002e6e5b28ef89dc1b7c",
 }
 
 
