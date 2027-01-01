@@ -400,17 +400,22 @@ hand.
 
 ## Bounded compute and cancellation
 
-Managed process workers arm an independent interpreter in their dedicated process
-group after ledger registration and before importing task code. Startup allows
-at most three seconds for its readiness token. Invalid, missing or incomplete readiness refuses
-task execution and kills/collects the guard child. The outer supervisor retains
-whole-group cleanup responsibility if that direct-child cleanup fails. The guard observes the
-recorded supervisor every 100 ms and kills its own group when that supervisor
-dies, including when the supervisor is a zombie awaiting collection. Unknown
-liveness is tolerated for one second before stopping the group. This guard does
-not depend on the task releasing the Python GIL. Normal supervisor reaping also
-removes the guard; standalone workers without managed supervisor registration
-do not acquire one.
+A managed worker starts an independent guard in its own process group
+after registration and before importing task code. The guard gets ten times the
+worker's own startup time to report that it is ready, with a minimum of
+three seconds. If the report is missing or invalid, the worker stops and
+collects the guard. If the guard exits before the worker accepts its report,
+the task cannot start. The supervisor remains responsible for the entire
+group if startup fails.
+
+Once ready, the guard watches the supervisor every 100 ms. If the supervisor
+dies, including when it is a zombie waiting for collection, the guard stops
+the group. It tolerates unknown liveness for one second. This works even
+when the task holds the Python GIL.
+
+The guard stays in the group after the worker returns a result or a failure.
+This protects any remaining descendants until the supervisor collects the
+group. A standalone worker without a supervisor starts no guard.
 
 These are polling intervals, not hard real-time guarantees. A stopped or
 unscheduled guard cannot enforce them, and processes that deliberately escape

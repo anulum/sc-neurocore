@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Independent worker group lifetime guard
@@ -37,6 +37,67 @@ def _await_ready(descriptor: int, allowance: float) -> None:
             raise RuntimeError("Worker lifetime guard failed to arm.")
 
 
+def _guard_command(supervisor: str) -> list[str]:
+    """Bind the guard to the group led by this process, never an external group."""
+    group = os.getpgrp()
+    if group != os.getpid():
+        raise ValueError("Worker guard requires a dedicated session leader.")
+    return [sys.executable, "-m", __name__, supervisor, str(group)]
+
+
+def _arm_group_guard(supervisor: str, *, allowance: float) -> None:
+    """Start the group member that must outlive the managed worker.
+
+    The supervisor reaps the whole group, including descendants left after the
+    worker writes a result. A local Popen would require a wait before the worker
+    exits, leaving those descendants unprotected if the supervisor then died.
+    Keep direct custody only until the guard is ready and still running.
+    """
+    command = _guard_command(supervisor)
+    # Managed launches close extra descriptors. Apply the same rule when a
+    # caller has passed an inheritable descriptor to the worker explicitly.
+    with os.scandir("/proc/self/fd") as entries:
+        close = [
+            (os.POSIX_SPAWN_CLOSE, fd)
+            for fd in (int(entry.name) for entry in entries)
+            if fd > 2 and os.get_inheritable(fd)
+        ]
+    reader, writer = os.pipe()
+    try:
+        try:
+            pid = os.posix_spawn(
+                sys.executable,
+                command,
+                os.environ,
+                file_actions=[
+                    (os.POSIX_SPAWN_DUP2, writer, 1),
+                    (os.POSIX_SPAWN_OPEN, 0, os.devnull, os.O_RDONLY, 0),
+                    (os.POSIX_SPAWN_OPEN, 2, os.devnull, os.O_WRONLY, 0),
+                    *close,
+                ],
+                setsigdef=(signal.SIGPIPE, signal.SIGXFSZ),
+            )
+        finally:
+            os.close(writer)
+        try:
+            _await_ready(reader, allowance)
+        except BaseException:
+            # Nothing else can reap this direct child during startup. Keep
+            # the wait bounded even if only the supervisor can finish cleanup.
+            os.kill(pid, signal.SIGKILL)
+            pidfd = os.pidfd_open(pid)
+            try:
+                select.select([pidfd], [], [], 1.0)
+            finally:
+                os.close(pidfd)
+            os.waitpid(pid, os.WNOHANG)
+            raise
+        if os.waitpid(pid, os.WNOHANG)[0]:
+            raise RuntimeError("Worker lifetime guard exited before task startup.")
+    finally:
+        os.close(reader)
+
+
 def arm_worker_guard(supervisor: str, *, allowance: float | None = None) -> subprocess.Popen[bytes]:
     """Arm before importing task code; refuse execution without a ready guard.
 
@@ -66,13 +127,11 @@ def arm_worker_guard(supervisor: str, *, allowance: float | None = None) -> subp
         :class:`~sc_neurocore.studio.platform.worker_host.WorkerStartLate` when its time was
         over. The guard has been stopped then.
     """
-    group = os.getpgrp()
-    if group != os.getpid():
-        raise ValueError("Worker guard requires a dedicated session leader.")
+    command = _guard_command(supervisor)
     if allowance is None:
         allowance = worker_start_allowance()
     process = subprocess.Popen(
-        [sys.executable, "-m", __name__, supervisor, str(group)],
+        command,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,

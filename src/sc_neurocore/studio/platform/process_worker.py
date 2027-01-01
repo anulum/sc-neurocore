@@ -63,7 +63,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.grant_socket is not None and args.supervisor is None:
             raise ValueError("A socket grant requires a named supervisor.")
         if args.supervisor is not None:
-            from sc_neurocore.studio.platform.jobs_worker_guard import arm_worker_guard
+            from sc_neurocore.studio.platform.jobs_worker_guard import _arm_group_guard
 
             # Before the wait for the grant, which says nothing about the host's speed.
             allowance = worker_start_allowance()
@@ -84,9 +84,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     expected_server_uid=args.grant_server_uid,
                     allowance=allowance,
                 )
-            guard = arm_worker_guard(args.supervisor, allowance=allowance)
-            if guard.poll() is not None:
-                raise RuntimeError("Worker lifetime guard exited before task startup.")
+            _arm_group_guard(args.supervisor, allowance=allowance)
         limits = (
             args.max_data_bytes,
             args.max_cpu_seconds,
