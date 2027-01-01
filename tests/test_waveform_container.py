@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed waveform container interoperability tests
@@ -23,6 +23,7 @@ import pytest
 
 from sc_neurocore.spike_codec import WaveformCodec, describe_codec, probe_codec
 from sc_neurocore.spike_codec.waveform_compression import inflate
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
 
 
 def _recording(rows: int, channels: int) -> np.ndarray[Any, Any]:
@@ -347,23 +348,47 @@ def test_zstd_frame_must_match_background_geometry() -> None:
             WaveformCodec.decompress(invalid, backend=backend)
 
 
-def test_automatic_dispatch_with_a_kernel_only_engine(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Use the installed kernels when the engine exposes only the preceding API."""
-    from sc_neurocore_engine import sc_neurocore_engine as engine
+def test_automatic_dispatch_with_a_kernel_only_engine() -> None:
+    """Use the installed kernels when the engine exposes only the preceding API.
 
-    samples = _recording(259, 3)
-    monkeypatch.delattr(engine, "waveform_container_encode")
-    monkeypatch.delattr(engine, "waveform_container_decode")
-    for mode in ("spike", "waveform", "full", "lossless", "lossless_rice"):
-        expected, _ = WaveformCodec(mode=mode, backend="python").compress(samples)
-        actual, _ = WaveformCodec(mode=mode, backend="auto").compress(samples)
-        assert expected == actual
-        reference = WaveformCodec.decompress(expected, backend="python")
-        decoded = WaveformCodec.decompress(actual, backend="auto")
-        np.testing.assert_array_equal(decoded.spike_raster, reference.spike_raster)
-        np.testing.assert_array_equal(decoded.waveform, reference.waveform)
-        with pytest.raises(ValueError, match="complete WaveformCodec"):
-            WaveformCodec.decompress(actual, backend="rust")
+    The new process takes the two functions of the complete container out of the engine before
+    anybody asks for them, which leaves what an engine of the preceding release has.
+    """
+    answer = run_in_installation(
+        REPOSITORY / "src",
+        """
+import json, sys
+import numpy as np
+from sc_neurocore_engine import sc_neurocore_engine as engine
+del engine.waveform_container_encode, engine.waveform_container_decode
+sys.path.append(sys.argv[1])
+from sc_neurocore.spike_codec import WaveformCodec
+from tests.test_waveform_container import _recording
+samples = _recording(259, 3)
+answer = {}
+for mode in ("spike", "waveform", "full", "lossless", "lossless_rice"):
+    expected, _ = WaveformCodec(mode=mode, backend="python").compress(samples)
+    actual, _ = WaveformCodec(mode=mode, backend="auto").compress(samples)
+    reference = WaveformCodec.decompress(expected, backend="python")
+    decoded = WaveformCodec.decompress(actual, backend="auto")
+    try:
+        WaveformCodec.decompress(actual, backend="rust")
+        refused = ""
+    except ValueError as error:
+        refused = str(error)
+    answer[mode] = {
+        "packet": expected == actual,
+        "spikes": np.array_equal(decoded.spike_raster, reference.spike_raster),
+        "waveform": np.array_equal(decoded.waveform, reference.waveform),
+        "rust": "complete WaveformCodec" in refused,
+    }
+print(json.dumps(answer))
+""",
+        str(REPOSITORY),
+    )
+    same = {"packet": True, "spikes": True, "waveform": True, "rust": True}
+    modes = ("spike", "waveform", "full", "lossless", "lossless_rice")
+    assert answer == dict.fromkeys(modes, same)
 
 
 @pytest.mark.parametrize("backend", ("python", "rust"))

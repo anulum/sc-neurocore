@@ -14,13 +14,12 @@ import math
 import os
 from pathlib import Path
 import subprocess
-from types import SimpleNamespace
 
 import pytest
 
 from sc_neurocore._native.learning_bridge import RULE_STDP, RustPlasticityRule, is_available
-from tests import julia_requirement
 from tests.julia_requirement import require_julia_executable
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 JULIA_BRIDGE = REPO_ROOT / "src/sc_neurocore/accel/julia/_native/learning_bridge.jl"
@@ -144,20 +143,33 @@ def test_julia_weight_rejects_broken_results(
         _julia_weight(result)
 
 
-def test_run_julia_reports_missing_toolchain(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An absent julia skips outside CI and fails when the run requires Julia."""
-
-    def nowhere(_name: str) -> None:
-        """Find no executable on PATH."""
-        return None
-
-    monkeypatch.setattr(julia_requirement, "shutil", SimpleNamespace(which=nowhere))
-    monkeypatch.delenv("SC_NEUROCORE_REQUIRE_JULIA", raising=False)
-    with pytest.raises(pytest.skip.Exception, match="not on PATH"):
-        _run_julia()
-    monkeypatch.setenv("SC_NEUROCORE_REQUIRE_JULIA", "1")
-    with pytest.raises(RuntimeError, match="SC_NEUROCORE_REQUIRE_JULIA=1 requires it"):
-        _run_julia()
+@pytest.mark.parametrize(
+    ("required", "kind", "told"),
+    [("", "Skipped", "not on PATH"), ("1", "RuntimeError", "SC_NEUROCORE_REQUIRE_JULIA=1")],
+    ids=["a run that can do without", "a run that requires it"],
+)
+def test_run_julia_reports_missing_toolchain(
+    tmp_path: Path, required: str, kind: str, told: str
+) -> None:
+    """Where no folder of PATH has a Julia, the run skips, or fails when it requires one."""
+    answer = run_in_installation(
+        REPOSITORY / "src",
+        """
+import json, sys
+import pytest
+sys.path.append(sys.argv[1])
+from tests.test_learning.test_learning_julia_parity import _run_julia
+try:
+    answer = {"kind": "ran", "told": _run_julia().stdout}
+except BaseException as refused:
+    answer = {"kind": type(refused).__name__, "told": str(refused)}
+print(json.dumps(answer))
+""",
+        str(REPOSITORY),
+        environment={"PATH": str(tmp_path), "SC_NEUROCORE_REQUIRE_JULIA": required},
+    )
+    assert answer["kind"] == kind
+    assert told in answer["told"]
 
 
 @pytest.mark.skipif(not FFI_AVAILABLE, reason="Rust FFI not available")

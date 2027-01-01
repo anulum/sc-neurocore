@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
+
 try:
     from sc_neurocore._native.learning_bridge import (
         RULE_STDP,
@@ -222,19 +224,28 @@ def test_go_weight_rejects_broken_results(
         _go_weight(result)
 
 
-def test_run_go_script_reports_missing_toolchain(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Check the optional-toolchain boundary when Go is unavailable."""
-
-    def missing_go(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
-        """Answer as the system does where no Go is installed."""
-        raise FileNotFoundError("go")
-
-    monkeypatch.setattr(subprocess, "run", missing_go)
-    with pytest.raises(pytest.skip.Exception, match="Go toolchain is not installed"):
-        _run_go_script(tmp_path)
+def test_run_go_script_reports_missing_toolchain(tmp_path: Path) -> None:
+    """Where no folder of PATH has a Go, the script is skipped and says why."""
+    (tmp_path / "empty").mkdir()
+    answer = run_in_installation(
+        REPOSITORY / "src",
+        """
+import json, sys
+from pathlib import Path
+import pytest
+sys.path.append(sys.argv[1])
+from tests.test_learning.test_learning_go_parity import _run_go_script
+try:
+    answer = {"ran": _run_go_script(Path(sys.argv[2])).returncode}
+except BaseException as skipped:
+    answer = {type(skipped).__name__: str(skipped)}
+print(json.dumps(answer))
+""",
+        str(REPOSITORY),
+        str(tmp_path),
+        environment={"PATH": str(tmp_path / "empty")},
+    )
+    assert answer == {"Skipped": "Go toolchain is not installed"}
 
 
 @pytest.mark.skipif(not FFI_AVAILABLE, reason="Rust FFI not available")
