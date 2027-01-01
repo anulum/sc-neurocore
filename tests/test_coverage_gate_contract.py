@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Python coverage threshold cross-surface contract
@@ -639,7 +639,8 @@ def test_test_timing_cache_is_written_after_every_successful_main_ci_gate() -> N
     """The last main-push job advances the cache only after every earlier CI job passes."""
     jobs = {name: job.body for name, job in ci_jobs().items()}
     publisher = jobs["publish-test-timings"]
-    assert set(publisher["needs"]) == set(jobs) - {"publish-test-timings"}
+    assert publisher["needs"] == ["ci-result"]
+    assert set(jobs["ci-result"]["needs"]) == set(jobs) - {"ci-result", "publish-test-timings"}
     assert (
         publisher["if"]
         == "${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}"

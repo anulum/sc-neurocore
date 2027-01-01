@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7361
+expected_file_count = 7362
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1611,6 +1611,10 @@ rationale = "Holds the assignment of a project to one changed file and to its re
 [[file]]
 path = "tests/test_studio_workspace_upgrade.py"
 rationale = "Holds the copy of earlier projects to their bytes, to one run and to its refusals."
+
+[[file]]
+path = "tests/test_tools/test_ci_result_job.py"
+rationale = "Tests of the one result of the main workflow."
 
 [[file]]
 path = "tests/test_tools/test_ci_security_packet.py"

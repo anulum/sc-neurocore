@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — CI/CD workflows
@@ -53,6 +53,56 @@ This text was part of the repository README until the README became a short land
 
 A commit of a pull request starts each workflow once. A workflow that reacts to pull requests
 reacts to a push only on `main` (`ci.yml`: on every branch except those of Dependabot).
+
+## The jobs of `ci.yml`
+
+`ci-result` is the one result to look at. It is green only when every other job passed: a
+failed, cancelled or skipped job makes it red.
+
+| Job | What it answers for |
+|-----|---------------------|
+| **Text and rules** | |
+| `lint` | Format, lint, `mypy --strict`, import rules, changelog, generated pages and the recorded limits on documentation and complexity |
+| `pyright` | The second type checker, see [Type checking](#type-checking) |
+| `spdx-guard` | Licence header of every file |
+| `dependency-declarations` | Each imported package is declared, and each declared one is imported |
+| **Public interfaces** | |
+| `python-api` | Python interface against the last release |
+| `engine-semver` | Rust interface of the engine against the last release |
+| `rust-documentation` | Documented items of the Rust crates, and the tools that count them |
+| `doctests` | Examples in docstrings |
+| `notebooks` | Every notebook from top to bottom |
+| **Inputs that other jobs share** | |
+| `hdl-toolchain` | Yosys, SymbiYosys and the solvers |
+| `test-engine-wheels` | One engine wheel for each Python version |
+| `test-timing-baseline` | Which shard runs which test module |
+| **Tests** | |
+| `test` | The Python tests in eight shards for each Python version, with the coverage of 3.14 |
+| `frontend` | Studio in the browser: unit tests, and journeys against the real backend |
+| `test-training` | Training tests with PyTorch |
+| `test-optional-extras` | Tests that need one of the optional packages |
+| `test-optics-extra` | Optics tests with gdsfactory |
+| `test-meep-reference` | The photonic adapter against Meep |
+| `test-hdc-reference` | Hyperdimensional computing against a reference library |
+| `test-nir-interoperability` | Exchange of NIR graphs with snnTorch and Sinabs |
+| `behaviour-tags` | The recorded behaviour of every neuron model |
+| `lean-proofs` | The Lean proofs, and the check that reads them |
+| `minimum-dependencies` | The base package on the oldest versions it allows |
+| `studio-desktop-runtime` | The desktop runtime and two complete bundles |
+| **Platforms and machines that lack something** | |
+| `shd-non-linux-refusal` | Readers and Studio workers on Windows |
+| `native-go-windows-refusal` | The Go coverage gate on Windows |
+| `gpu-software-adapter-refusal` | The GPU encoder on a machine with only a software adapter |
+| `storage-identity-acceptance` | Studio storage under two system accounts |
+| `recorder-coverage` | The recorder on Linux and Windows |
+| **Results over several jobs** | |
+| `coverage-union` | The coverage of all jobs together reaches the required limit |
+| `compatibility-union` | Every shard of the other Python version passed |
+| `frontend-coverage-ratchet` | Changed frontend code is fully covered |
+| `test-timings` | Each planned module ran, and how long it took |
+| `build` | The package, built twice with the same bytes, and the engine wheel |
+| `ci-result` | Every job above passed |
+| `publish-test-timings` | On `main`, the durations for the next plan |
 
 ## Type checking
 

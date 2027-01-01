@@ -22,7 +22,7 @@ from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 # Lines of the main CI workflow. The figure only falls: new gates go into a table or a script.
-CI_WORKFLOW_LINES = 3604
+CI_WORKFLOW_LINES = 3583
 OTHER_WORKFLOW_LINES = 800
 
 _MODULE = '''"""A sign."""
