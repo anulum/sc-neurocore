@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Architecture overview -->
@@ -142,8 +142,9 @@ The package has three levels of maturity, set out in the
 [package boundary decision](package_boundary_decision.md):
 
 - **Core** is installed with the wheel and is the supported surface.
-- **Research** modules are in the source tree and excluded from the wheel.
-  They work, and they carry no support promise.
+- **Research** modules carry no support promise. Some of them are installed with the
+  wheel and the others are in the source tree only; the
+  [module tiers](package_architecture.md#module-tiers) name each.
 - **Exploratory material** under the repository's `research/` directory is
   not importable as part of the package and is outside this architecture.
 

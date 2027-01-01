@@ -14,17 +14,18 @@ This text was part of the repository README until the README became a short land
 
 ## Module Tiers
 
-`pip install sc-neurocore` ships **Core + Simulation + Domain bridges** only.
-Research and extended modules are available from source (`pip install -e ".[dev]"`).
+`pip install sc-neurocore` installs the tiers with **Yes** below. The others are available
+from source (`pip install -e ".[dev]"`). Being in the wheel does not make a package part of
+the supported core: the tier says what to expect of it.
 
 | Tier | Modules | Ships in wheel | Status |
 |------|---------|:--------------:|--------|
 | **Core** | neurons, synapses, layers, sources, utils, recorders, accel, compiler, hdl_gen, hardware, cli, exceptions | Yes | Supported core surface of the beta package; current CI coverage gate is 100% of the measured files. [What the gate measures and omits](https://github.com/anulum/sc-neurocore/blob/main/VALIDATION.md) is generated from the coverage configuration. |
 | **Simulation** | hdc, solvers, transformers, learning, graphs, ensembles, export, pipeline, profiling, models, math, spatial, verification, security | Yes | Stable. Import explicitly. |
-| **Industrial** | safety_cert, asic_flow, fault_injection, uvm_gen, hypervisor, digital_twin, chiplet, spintronic, memristor, analog_bridge | No | Source-only; see `docs/MODULE_INTEGRATION.md` for the historical 19-module integration slice. |
-| **Extended research** | evo_substrate, meta_plasticity, bioware, federated, bci_studio, explainability, neuro_symbolic, stochastic_doctor, model_zoo | No | Source-only; see `docs/MODULE_INTEGRATION.md` for the historical 19-module integration slice. |
+| **Industrial** | safety_cert, asic_flow, fault_injection, uvm_gen, hypervisor, digital_twin, chiplet, spintronic, memristor, analog_bridge | Yes | Not part of the supported core; see `docs/MODULE_INTEGRATION.md` for the historical 19-module integration slice. |
+| **Extended research** | evo_substrate, meta_plasticity, bioware, federated, bci_studio, explainability, neuro_symbolic, stochastic_doctor, model_zoo | Yes | Not part of the supported core; see `docs/MODULE_INTEGRATION.md` for the historical 19-module integration slice. |
 | **Domain bridges** | quantum (Qiskit/PennyLane), bridges/quantum_annealing (Ising/QUBO), adapters/holonomic (JAX), scpn (Petri nets) | Yes | Heavy backends require the `[quantum]`, `[annealing]`, or `[jax]` extra |
-| **Research** | robotics, physics, bio, optics, chaos, sleep, interfaces | No | Tested. Available from source. |
+| **Research** | robotics, physics, bio, optics, chaos, sleep, interfaces, analysis, viz, audio, dashboard, generative, world_model, swarm, drivers, experiments | No | Tested. Available from source. |
 | **Speculative** | `research/` (eschaton, exotic, meta, post_silicon, transcendent) | No | Theoretical. See `research/README.md`. |
 
 The source-only optics surface preserves its historical API through bounded
@@ -33,7 +34,7 @@ remain Python-only; the engine and executable Rust/Go/Julia/Mojo mirrors cover
 the coupled-mode crosstalk kernel only. Local timing evidence is explicitly
 non-isolated and is not a production-throughput claim.
 
-The safety_cert package is a source-only, library-only safety-evidence
+The safety_cert package is a library-only safety-evidence
 organiser. It materialises hash-bound reports from explicit inputs; it does not
 issue certification or regulatory approval.
 

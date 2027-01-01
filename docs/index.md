@@ -101,8 +101,9 @@ print(output)  # array of firing-rate probabilities
 |------|---------|:--------------:|
 | **Core** | neurons, synapses, layers, sources, utils, recorders, accel, compiler, hdl_gen, hardware | Yes |
 | **Simulation** | hdc, solvers, transformers, learning, graphs, ensembles, export, pipeline, training | Yes |
+| **Industrial and extended research** | safety_cert, asic_flow, fault_injection, uvm_gen, hypervisor, digital_twin, chiplet, spintronic, memristor, analog_bridge, evo_substrate, meta_plasticity, bioware, federated, bci_studio, explainability, neuro_symbolic, stochastic_doctor, model_zoo | Yes, not part of the supported core |
 | **Domain bridges** | quantum API guards, adapters/holonomic, scpn | API guards ship; Qiskit/PennyLane/JAX extras are research-grade opt-ins |
-| **Research** | robotics, physics, bio, optics, chaos, sleep, interfaces | Source only |
+| **Research** | robotics, physics, bio, optics, chaos, sleep, interfaces, drivers, experiments | Source only |
 | **Frontier** | analysis, viz, audio, dashboard, generative, world_model, swarm | Source only |
 
 See the [architecture overview](architecture/architecture.md) for how the package is
