@@ -72,6 +72,7 @@ KNOWN_SETUP = {
     "prefix-dev/setup-pixi": "pixi",
     "dtolnay/rust-toolchain": "rust",
     "./.github/actions/setup-npm": "npm",
+    "./.github/actions/setup-circt": "circt",
 }
 #: Other declaration sites, relative to the repository root.
 RUST_TOOLCHAIN_FILE = "engine/rust-toolchain.toml"
@@ -121,6 +122,8 @@ class Manifest:
     node: str
     npm: str
     npm_sha256: str
+    circt: str
+    circt_sha256: str
     pixi: str
     julia: tuple[str, ...]
     mojo: str
@@ -211,6 +214,8 @@ def load_manifest(path: Path) -> Manifest:
         node=_string(_table(data, "node"), "version"),
         npm=_string(_table(data, "npm"), "version"),
         npm_sha256=_string(_table(data, "npm"), "sha256"),
+        circt=_string(_table(data, "circt"), "version"),
+        circt_sha256=_string(_table(data, "circt"), "sha256"),
         pixi=_string(_table(data, "pixi"), "version"),
         julia=tuple(_strings(julia, "versions")),
         mojo=_string(_table(data, "mojo"), "version"),
@@ -456,6 +461,17 @@ def go_module_files(root: Path) -> list[Path]:
     return sorted(modules)
 
 
+def _circt_declarations(root: Path) -> Iterator[Declaration]:
+    """Read both installer assignments and report an absent pin as an empty value."""
+    rel = ".github/actions/setup-circt/action.yml"
+    path = root / rel
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    for version in re.findall(r"(?m)^ +release=firtool-(\d+\.\d+\.\d+)$", text) or [""]:
+        yield Declaration(rel, "circt", version)
+    for digest in re.findall(r"(?m)^ +digest=([a-f0-9]{64})$", text) or [""]:
+        yield Declaration(rel, "circt-sha256", digest)
+
+
 def collect(root: Path) -> list[Declaration]:
     """Return every declaration of every scanned file.
 
@@ -504,6 +520,7 @@ def collect(root: Path) -> list[Declaration]:
         r"(?m)^mojo==([^\s;]+)", (root / REQUIREMENTS_DEV).read_text(encoding="utf-8")
     ):
         found.append(Declaration(REQUIREMENTS_DEV, "mojo", f"=={pin_text}"))
+    found.extend(_circt_declarations(root))
     sdk = re.search(
         r"SCN_HDL_SDK_SHA256: ([0-9a-f]{64})", (root / HDL_TOOLCHAIN).read_text(encoding="utf-8")
     )
@@ -532,6 +549,8 @@ def check(root: Path, manifest: Manifest) -> list[str]:
         "mojo": f"=={manifest.mojo}",
         "npm": manifest.npm,
         "npm-sha256": manifest.npm_sha256,
+        "circt": manifest.circt,
+        "circt-sha256": manifest.circt_sha256,
         "hdl-sdk": manifest.sdk_sha256,
     }
     for declaration in collect(root):

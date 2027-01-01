@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — API documentation generator tests
@@ -11,6 +11,7 @@
 import os
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -168,6 +169,36 @@ def test_check_markdown_detects_fresh_stale_and_missing(tmp_path: Path) -> None:
     assert check_markdown(src_dir, output) is False
 
 
+def test_reference_keeps_its_year_until_a_public_declaration_changes(tmp_path: Path) -> None:
+    """A new calendar year alone must leave the published page and its date intact."""
+    src = _write_documented_source(tmp_path)
+    out = tmp_path / "API_REFERENCE.md"
+    generate_markdown(src, out)
+    current = datetime.now(UTC).year
+    page = out.read_text(encoding="utf-8")
+    assert page.startswith("<!--\n")
+    assert page.splitlines()[1].split(": ") == ["SPDX-License-Identifier", "AGPL-3.0-or-later"]
+    assert f"© Concepts 1996–{current} Miroslav Šotek" in page
+    assert f"© Code 2020–{current} Miroslav Šotek" in page
+    assert "-->\n\n# SC-NeuroCore API Reference\n" in page
+    earlier = page.replace(f"–{current} Miroslav", "–2026 Miroslav")
+    out.write_text(earlier, encoding="utf-8")
+    before = out.stat().st_mtime_ns
+    assert check_markdown(src, out)
+    generate_markdown(src, out)
+    assert out.read_text(encoding="utf-8") == earlier
+    assert out.stat().st_mtime_ns == before
+
+    source = src / "core/stable.py"
+    source.write_text(
+        source.read_text(encoding="utf-8").replace("StableApi", "RevisedApi"), encoding="utf-8"
+    )
+    assert not check_markdown(src, out)
+    generate_markdown(src, out)
+    assert out.read_text(encoding="utf-8") == page.replace("StableApi", "RevisedApi")
+    assert check_markdown(src, out)
+
+
 def test_repo_api_reference_stays_fresh() -> None:
     """The committed docs/API_REFERENCE.md must match the generator (the CI gate)."""
     assert main(["--check"]) == 0
@@ -178,12 +209,12 @@ def _cli_project(tmp_path: Path) -> tuple[Path, Path, Path]:
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
+    tmp_path : Path
         Owned temporary directory outside the shared checkout.
 
     Returns
     -------
-    tuple of pathlib.Path
+    tuple[Path, Path, Path]
         Script, validation source and expected script-relative output path.
     """
     repo = Path(__file__).resolve().parents[1]
@@ -191,7 +222,11 @@ def _cli_project(tmp_path: Path) -> tuple[Path, Path, Path]:
     (project / "docs").mkdir(parents=True)
     script = project / "scripts/generate_docs.py"
     source = project / "src/sc_neurocore/_native/learning_validation.py"
-    for relative in (script.relative_to(project), source.relative_to(project)):
+    for relative in (
+        script.relative_to(project),
+        source.relative_to(project),
+        Path("tools/header_year.py"),
+    ):
         destination = project / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes((repo / relative).read_bytes())
@@ -203,9 +238,9 @@ def _run_generator(script: Path, cwd: Path, *arguments: str) -> subprocess.Compl
 
     Parameters
     ----------
-    script : pathlib.Path
+    script : Path
         Unmodified production generator in its isolated project layout.
-    cwd : pathlib.Path
+    cwd : Path
         Unrelated working directory, which must not determine source or output.
     *arguments : str
         Public CLI arguments.

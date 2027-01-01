@@ -1,3 +1,13 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — API reference
+-->
+
 # SC-NeuroCore API Reference
 
 ## Module `_bit_correlation`
@@ -22445,7 +22455,12 @@ Generated MLIR file, optional lowered Verilog, and evidence manifest.
   - Return a JSON-serialisable manifest representation.
 
 ### Class `MLIREmitter`
-Translate sc-neurocore objects into MLIR text formatted for CIRCT.
+Build a stochastic circuit and translate its operations into MLIR for CIRCT.
+
+Parameters
+----------
+module_name : str, default="sc_neurocore_top"
+    Name of the top module and stem of the generated files.
 
 - **__init__**(module_name)
 - **get_wire**()
@@ -22466,14 +22481,34 @@ Translate sc-neurocore objects into MLIR text formatted for CIRCT.
 ### Function `generate_mlir_bundle(emitter, output_dir, *, circt_opt, run_circt)`
 Write a CIRCT-ready MLIR file, a manifest, and optionally lowered Verilog.
 
-A rejected hardware name leaves the destination directory untouched.
+Parameters
+----------
+emitter : MLIREmitter
+    Hardware graph to generate and count.
+output_dir : str | Path
+    Directory for the module and its manifest.
+circt_opt : str, default="circt-opt"
+    Tool name on PATH or path to the executable.
+run_circt : bool, default=False
+    Verify and export with CIRCT. The default only records tool availability.
 
-With ``run_circt=False`` (default) the bundle is evidence-first: it records
-whether ``circt-opt`` is available but does not execute it. With
-``run_circt=True`` it verifies the module and lowers it to Verilog through
-``circt-opt``, writing ``<module>.v`` and recording genuine execution
-evidence in the manifest; it raises :class:`SCCompilerError` if ``circt-opt``
-is missing or rejects the MLIR, rather than claiming an un-run lowering.
+Returns
+-------
+MLIRBundle
+    Paths and operation counts. Only a successful lowering includes a Verilog path.
+
+Notes
+-----
+Before writing, the emitter rejects an invalid name with ``ValueError``
+and an unsupported operation with ``SCCompilerError``. A directory in
+place of a required file raises ``IsADirectoryError``.
+
+If the requested tool is missing, refuses verification or export, or
+emits no Verilog module, the caller receives ``SCCompilerError``.
+With lowering disabled, two byte-identical files retain their timestamps.
+Requested verification and export always run.
+A first tool failure leaves the MLIR for diagnosis. A failed lowering
+preserves the previous source, Verilog and manifest.
 
 ---
 

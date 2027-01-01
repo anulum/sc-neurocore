@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for MLIR Emitter
@@ -11,11 +11,12 @@
 import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from sc_neurocore.compiler.mlir_emitter import MLIREmitter, generate_mlir_bundle
+from sc_neurocore.compiler.mlir_emitter import MLIREmitter, MLIRNode, generate_mlir_bundle
 from sc_neurocore.exceptions import SCCompilerError
 
 _CIRCT_OPT = shutil.which("circt-opt")
@@ -96,6 +97,36 @@ def test_mlir_bundle_writes_manifest(tmp_path: Path) -> None:
     assert manifest["claim_status"]["verilog_generated_from_mlir"] is False
 
 
+def test_unchanged_bundle_keeps_both_files_and_damaged_bytes_are_replaced(tmp_path: Path) -> None:
+    """Preserve both file dates on a repeat and compare the entire source and manifest."""
+    emitter = MLIREmitter("repeat_gate")
+    emitter.emit_and("%clk", "%rst")
+    bundle = emitter.write_bundle(tmp_path)
+    paths = (Path(bundle.mlir_path), Path(bundle.manifest_path))
+    expected = {path: path.read_bytes() for path in paths}
+    for path in paths:
+        os.utime(path, (1_600_000_000, 1_600_000_000))
+    stamps = [path.stat().st_mtime_ns for path in paths]
+
+    assert emitter.write_bundle(tmp_path) == bundle
+    assert [path.stat().st_mtime_ns for path in paths] == stamps
+    for path in paths:
+        path.write_bytes(expected[path] + b"\x00")
+        assert emitter.write_bundle(tmp_path) == bundle
+        assert {p: p.read_bytes() for p in paths} == expected
+
+
+def test_unhandled_operation_cannot_enter_the_manifest(tmp_path: Path) -> None:
+    """Refuse an unsupported intermediate node even if no output depends on it."""
+    emitter = MLIREmitter("unsupported")
+    emitter.nodes.append(MLIRNode("comb.or", ["%clk", "%rst"], emitter.get_wire(), {}))
+    emitter.emit_xor("%clk", "%rst")
+    out = tmp_path / "bundle"
+    with pytest.raises(SCCompilerError, match=r"Unsupported MLIR operation.*comb\.or"):
+        generate_mlir_bundle(emitter, out)
+    assert not out.exists()
+
+
 def test_mlir_bundle_rejects_unsafe_module_name(tmp_path: Path) -> None:
     """A name that no hardware language takes is refused."""
     emitter = MLIREmitter("native-sc/top")
@@ -112,95 +143,245 @@ def test_write_bundle_run_circt_without_tool_fails_closed(tmp_path: Path) -> Non
 
     with pytest.raises(SCCompilerError, match="requires .* on PATH"):
         emitter.write_bundle(tmp_path, circt_opt="no_such_circt_opt", run_circt=True)
+    assert [p.name for p in tmp_path.iterdir()] == ["safe_top.mlir"]
+    assert (tmp_path / "safe_top.mlir").read_text(encoding="utf-8") == emitter.generate() + "\n"
 
 
-def _tool(folder: Path, *, verify: int, export: int) -> str:
-    """Write a program that a host may have under the name of the CIRCT tool.
+def test_unavailable_tool_preserves_an_existing_bundle(tmp_path: Path) -> None:
+    """A missing executable leaves the previous source and metadata intact on every platform."""
+    emitter = MLIREmitter("reuse")
+    emitter.emit_and("%clk", "%rst")
+    emitter.write_bundle(tmp_path)
+    original = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+
+    emitter.emit_xor("%clk", "%rst")
+    with pytest.raises(SCCompilerError, match="requires .* on PATH"):
+        emitter.write_bundle(tmp_path, run_circt=True, circt_opt="no_such_circt_opt")
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == original
+
+
+@pytest.mark.parametrize("blocked", ["kept.mlir", "mlir_bundle_manifest.json"])
+def test_a_directory_in_place_of_a_file_preserves_the_other_files(
+    tmp_path: Path, blocked: str
+) -> None:
+    """Refuse a destination conflict before replacing any previous output."""
+    emitter = MLIREmitter("kept")
+    emitter.emit_and("%clk", "%rst")
+    emitter.write_bundle(tmp_path, run_circt=bool(_CIRCT_OPT))
+    target = tmp_path / blocked
+    target.unlink()
+    target.mkdir()
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+    with pytest.raises(IsADirectoryError):
+        emitter.write_bundle(tmp_path)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir() if p != target} == before
+    emitter.emit_xor("%clk", "%rst")
+    with pytest.raises(IsADirectoryError):
+        emitter.write_bundle(tmp_path, run_circt=bool(_CIRCT_OPT))
+    assert target.is_dir() and not list(target.iterdir())
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir() if p != target} == before
+
+
+def _check_unavailable_circt(emitter: MLIREmitter, output: Path) -> None:
+    """Require a diagnostic and the original files or the first failing input.
 
     Parameters
     ----------
-    folder : Path
-        An existing directory of the test.
-    verify : int
-        Exit status when it is asked to check a module.
-    export : int
-        Exit status when it is asked for Verilog.
-
-    Returns
-    -------
-    str
-        Its path. It prints one line of Verilog, and on the error stream what it was asked for.
-        It is a command file on Windows, which starts no shell script by its first line.
+    emitter : MLIREmitter
+        Circuit whose export requires the missing executable.
+    output : Path
+        Destination of a fresh export or an existing bundle.
     """
-    if os.name == "nt":
-        program = folder / "circt-opt.cmd"
-        program.write_text(
-            "@echo off\n"
-            "echo asked for %1>&2\n"
-            f'if "%1"=="--verify-diagnostics" exit /b {verify}\n'
-            "echo module from_the_tool;\n"
-            f"exit /b {export}\n",
-            encoding="utf-8",
-        )
+    assert os.environ.get("SC_NEUROCORE_REQUIRE_CIRCT") != "1", "This job requires circt-opt"
+    before = {p.name: p.read_bytes() for p in output.iterdir()} if output.is_dir() else {}
+    with pytest.raises(SCCompilerError, match="requires 'circt-opt' on PATH"):
+        emitter.write_bundle(output, run_circt=True)
+    if before:
+        assert {p.name: p.read_bytes() for p in output.iterdir()} == before
     else:
-        program = folder / "circt-opt"
-        program.write_text(
-            "#!/bin/sh\n"
-            'echo "asked for $1" >&2\n'
-            f'[ "$1" = --verify-diagnostics ] && exit {verify}\n'
-            "echo 'module from_the_tool;'\n"
-            f"exit {export}\n",
-            encoding="utf-8",
-        )
-        program.chmod(0o755)
-    return str(program)
+        source = output / f"{emitter.module_name}.mlir"
+        assert list(output.iterdir()) == [source]
+        assert source.read_text(encoding="utf-8") == emitter.generate() + "\n"
 
 
-@pytest.mark.parametrize(
-    ("verify", "export", "reason"),
-    [
-        (1, 0, "circt-opt --verify-diagnostics rejected the emitted MLIR:\nasked for --verify"),
-        (0, 1, "circt-opt --export-verilog failed:\nasked for --export-verilog"),
-    ],
-    ids=["verify", "export"],
-)
-def test_a_tool_that_refuses_the_module_leaves_no_verilog(
-    tmp_path: Path, verify: int, export: int, reason: str
-) -> None:
-    """The caller reads what the tool said, and no file claims a lowering."""
-    emitter = MLIREmitter("refused")
-    emitter.emit_xor("%a", "%b")
-    tool = _tool(tmp_path, verify=verify, export=export)
+class _PrivatePipeline(MLIREmitter):
+    """Run CIRCT dead-symbol elimination on an unreferenced private module."""
+
+    def generate(self) -> str:
+        """Eliminate the pipeline when it has no public top or users."""
+        assert _CIRCT_OPT is not None
+        private = super().generate().replace("hw.module @", "hw.module private @", 1)
+        return subprocess.run(
+            [_CIRCT_OPT, "--symbol-dce"],
+            input=private,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.rstrip("\n")
+
+
+def test_eliminated_top_never_counts_as_lowered_verilog(tmp_path: Path) -> None:
+    """CIRCT can finish normally with just a banner after eliminating the last symbol."""
+    emitter = (_PrivatePipeline if _CIRCT_OPT else MLIREmitter)("unused")
+    emitter.emit_xor("%clk", "%rst")
+    if _CIRCT_OPT is None:
+        _check_unavailable_circt(emitter, tmp_path)
+        return
+    with pytest.raises(SCCompilerError, match="no Verilog module"):
+        emitter.write_bundle(tmp_path, run_circt=True)
+    source = tmp_path / "unused.mlir"
+    assert list(tmp_path.iterdir()) == [source]
+    assert "hw.module" not in source.read_text(encoding="utf-8")
+    direct = subprocess.run(
+        [_CIRCT_OPT, "--export-verilog", source.name, "-o", os.devnull],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "module " not in direct.stdout
+
+
+class _ArithmeticPipeline(MLIREmitter):
+    """Convert the emitted hardware to arithmetic MLIR with a real CIRCT pass."""
+
+    def generate(self) -> str:
+        """Return a valid circuit that needs arithmetic lowering before Verilog export."""
+        assert _CIRCT_OPT is not None
+        return subprocess.run(
+            [_CIRCT_OPT, "--convert-comb-to-arith"],
+            input=super().generate(),
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.rstrip("\n")
+
+
+@pytest.mark.parametrize("stage", ["verify", "export"])
+def test_a_tool_that_refuses_the_module_leaves_no_verilog(tmp_path: Path, stage: str) -> None:
+    """Reproduce the failure with CIRCT on the retained source and compare diagnostics."""
+    if stage == "verify":
+        emitter = MLIREmitter("refused")
+        emitter.emit_xor("%clk", "%undeclared")
+        command = ["--verify-diagnostics"]
+        reason = "circt-opt --verify-diagnostics rejected the emitted MLIR"
+        diagnostic = "undeclared SSA value"
+    else:
+        emitter = (_ArithmeticPipeline if _CIRCT_OPT else MLIREmitter)("refused")
+        emitter.emit_xor("%clk", "%rst")
+        command = ["--export-verilog", "-o", os.devnull]
+        reason = "circt-opt --export-verilog failed"
+        diagnostic = "arith.xori"
+
+    out = tmp_path / "bundle with spaces"
+    if _CIRCT_OPT is None:
+        _check_unavailable_circt(emitter, out)
+        return
     with pytest.raises(SCCompilerError) as caught:
-        generate_mlir_bundle(emitter, tmp_path / "bundle", circt_opt=tool, run_circt=True)
-    assert str(caught.value).startswith(reason)
-    assert [path.name for path in (tmp_path / "bundle").iterdir()] == ["refused.mlir"]
+        generate_mlir_bundle(emitter, out, circt_opt=_CIRCT_OPT, run_circt=True)
+    source = out / "refused.mlir"
+    assert list(out.iterdir()) == [source]
+    assert source.read_text(encoding="utf-8") == emitter.generate() + "\n"
+    if stage == "export":
+        subprocess.run(
+            [_CIRCT_OPT, "--verify-diagnostics", source.name],
+            cwd=out,
+            capture_output=True,
+            check=True,
+        )
+    result = subprocess.run(
+        [_CIRCT_OPT, *command, source.name], cwd=out, capture_output=True, text=True, check=False
+    )
+    assert result.returncode != 0
+    assert diagnostic in result.stderr
+    assert str(caught.value) == f"{reason}:\n{result.stderr}"
 
 
 def test_the_verilog_of_the_bundle_is_what_the_tool_printed(tmp_path: Path) -> None:
-    """The bundle keeps the output unchanged and names the program that made it."""
+    """Compare every output with a fresh CIRCT export of the saved source."""
     emitter = MLIREmitter("kept")
-    emitter.emit_xor("%a", "%b")
-    tool = _tool(tmp_path, verify=0, export=0)
-    bundle = generate_mlir_bundle(emitter, tmp_path / "bundle", circt_opt=tool, run_circt=True)
-    assert bundle.verilog_path == str(tmp_path / "bundle" / "kept.v")
-    assert Path(bundle.verilog_path).read_text(encoding="utf-8") == "module from_the_tool;\n"
+    emitter.emit_xor("%clk", "%rst")
+    out = tmp_path / "bundle with spaces"
+    if _CIRCT_OPT is None:
+        _check_unavailable_circt(emitter, out)
+        return
+    bundle = generate_mlir_bundle(emitter, out, circt_opt=_CIRCT_OPT, run_circt=True)
+    assert {p.name for p in out.iterdir()} == {"kept.mlir", "kept.v", "mlir_bundle_manifest.json"}
+    source = out / "kept.mlir"
+    assert bundle.mlir_path == str(source)
+    assert source.read_text(encoding="utf-8") == emitter.generate() + "\n"
+    result = subprocess.run(
+        [_CIRCT_OPT, "--export-verilog", source.name, "-o", os.devnull],
+        cwd=out,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "module kept(" in result.stdout and "^" in result.stdout
+    assert bundle.verilog_path is not None
+    assert bundle.verilog_path == str(out / "kept.v")
+    assert Path(bundle.verilog_path).read_text(encoding="utf-8") == result.stdout
+    assert bundle.manifest_path == str(out / "mlir_bundle_manifest.json")
     manifest = json.loads(Path(bundle.manifest_path).read_text(encoding="utf-8"))
+    assert manifest["mlir_path"] == bundle.mlir_path
+    assert manifest["node_count"] == bundle.node_count == 1
+    assert manifest["op_counts"] == bundle.op_counts == {"comb.xor": 1}
     assert manifest["circt"] == {
-        "tool": tool,
-        "tool_path": tool,
+        "tool": _CIRCT_OPT,
+        "tool_path": _CIRCT_OPT,
         "available": True,
         "executed": True,
     }
+    assert manifest["claim_status"]["circt_lowering_executed"] is True
+    assert manifest["claim_status"]["verilog_generated_from_mlir"] is True
+
+    # A request to lower must run again even when the MLIR and manifest match.
+    verilog = Path(bundle.verilog_path)
+    verilog.unlink()
+    assert emitter.write_bundle(out, circt_opt=_CIRCT_OPT, run_circt=True) == bundle
+    assert verilog.read_text(encoding="utf-8") == result.stdout
 
 
-@pytest.mark.skipif(_CIRCT_OPT is None, reason="circt-opt not installed")
+def test_refused_rebuild_preserves_the_last_successful_lowering(tmp_path: Path) -> None:
+    """Keep all three files together across refusals and replace them on success."""
+    first = MLIREmitter("reuse")
+    first.emit_xor("%clk", "%rst")
+    first.write_bundle(tmp_path, run_circt=_CIRCT_OPT is not None)
+    invalid = MLIREmitter("reuse")
+    invalid.emit_xor("%clk", "%missing")
+    if _CIRCT_OPT is None:
+        assert {p.name for p in tmp_path.iterdir()} == {"reuse.mlir", "mlir_bundle_manifest.json"}
+        _check_unavailable_circt(invalid, tmp_path)
+        return
+    original = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    assert set(original) == {"reuse.mlir", "reuse.v", "mlir_bundle_manifest.json"}
+
+    unsupported = _ArithmeticPipeline("reuse")
+    unsupported.emit_and("%clk", "%rst")
+    for circuit, stage in [(invalid, "--verify-diagnostics"), (unsupported, "--export-verilog")]:
+        with pytest.raises(SCCompilerError, match=stage):
+            circuit.write_bundle(tmp_path, run_circt=True)
+        assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == original
+
+    next_design = MLIREmitter("reuse")
+    next_design.emit_and("%clk", "%rst")
+    bundle = next_design.write_bundle(tmp_path, run_circt=True)
+    assert "&" in (tmp_path / "reuse.v").read_text(encoding="utf-8")
+    assert "comb.and" in (tmp_path / "reuse.mlir").read_text(encoding="utf-8")
+    assert json.loads(Path(bundle.manifest_path).read_text(encoding="utf-8"))["op_counts"] == {
+        "comb.and": 1
+    }
+
+
 def test_bundle_run_circt_lowers_and_records_execution(tmp_path: Path) -> None:
     """``run_circt=True`` with circt-opt lowers to Verilog and records the run."""
     emitter = MLIREmitter("executed_top")
     lfsr_a = emitter.emit_lfsr(16, 0xACE1)
     lfsr_b = emitter.emit_lfsr(16, 0x1234)
     emitter.emit_and(lfsr_a, lfsr_b)
+    if _CIRCT_OPT is None:
+        _check_unavailable_circt(emitter, tmp_path)
+        return
 
     bundle = generate_mlir_bundle(emitter, tmp_path, run_circt=True)
 

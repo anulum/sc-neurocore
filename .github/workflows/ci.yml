@@ -1377,6 +1377,11 @@ jobs:
               --project=src/sc_neurocore/accel/julia/sc_compte_wm_network \
               -e 'using Pkg; Pkg.instantiate()'
 
+      - uses: ./.github/actions/setup-circt
+        with:
+          lane: ${{ matrix.python-minor }}
+          shard: ${{ matrix.shard-index }}/${{ env.SCN_CI_SHARD_COUNT }}
+
       # The native-safety crate tests build with `cargo build --offline
       # --locked`; fetch their locked dependencies once so offline means
       # "no network during the test", not "nothing to build with".
@@ -1784,19 +1789,14 @@ jobs:
         shell: bash
         run: |
           if [[ "${{ matrix.coverage }}" == "true" ]]; then
-            # The pinned omit rules of pyproject.toml start with this variable. Set to the
-            # checkout, each is one absolute path, which coverage compares from the first
-            # character in every process; unset, each starts with a wildcard, which cost
-            # 3 s per process. A wrong value omits nothing, so the union gate would fail.
+            # Absolute omit paths save 3 s per process over leading wildcards.
+            # A wrong root omits nothing and fails the coverage union.
             if [[ "$RUNNER_OS" == Linux ]]; then
               export SC_NEUROCORE_SOURCE_ROOT="$GITHUB_WORKSPACE"
             fi
-            # One shard of the instrumented suite; `coverage-union` gates the union.
             bash tools/run_full_cov.sh --batch-size=384 --shard="${{ matrix.shard-index }}/$SCN_CI_SHARD_COUNT" \
               --shard-plan="$RUNNER_TEMP/pytest-plan/plan.json" --lane="${{ matrix.python-minor }}"
           else
-            # Full behavioral compatibility matrix, without repeating
-            # coverage instrumentation on every Python interpreter.
             bash tools/run_full_cov.sh --batch-size=384 --no-cov ${RANDOM_ORDER:+"--random-order=$RANDOM_ORDER"} \
               --shard="${{ matrix.shard-index }}/$SCN_CI_SHARD_COUNT" \
               --shard-plan="$RUNNER_TEMP/pytest-plan/plan.json" --lane="${{ matrix.python-minor }}"

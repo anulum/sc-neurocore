@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — JSON writers of the package
@@ -51,7 +51,6 @@ WAITING = {
     "compiler/intelligence/optical_encoding.py",
     "compiler/intelligence/pqc_protection.py",
     "compiler/intelligence/provenance_chain.py",
-    "compiler/mlir_emitter.py",
     "compiler/wide_exponential_ranges.py",
     "ir/scnir_schema.py",
     "network/spike_recording_descriptor.py",

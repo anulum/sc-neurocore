@@ -11,9 +11,16 @@
 
 import argparse
 import ast
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TypedDict
+
+# The command is also run by filename from outside the checkout.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.header_year import present_year, settled_text, write_settled
 
 
 EXCLUDED_SOURCE_DIRS = frozenset(
@@ -106,14 +113,11 @@ def parse_file(filepath: str | Path) -> tuple[list[ClassDoc], list[FunctionDoc]]
         static methods retain all parameters. Defaults and annotations are
         omitted from the name-only reference.
 
-    Raises
-    ------
-    OSError
-        If the source file cannot be read.
-    UnicodeError
-        If the source file is not valid UTF-8.
-    SyntaxError
-        If the source file is not valid Python.
+    Notes
+    -----
+    File access errors propagate as ``OSError``. Invalid UTF-8 raises
+    ``UnicodeError``. The parser reports invalid Python as ``SyntaxError``
+    with the source path.
     """
     filepath = Path(filepath)
     tree = ast.parse(filepath.read_text(encoding="utf-8"), filename=str(filepath))
@@ -189,7 +193,20 @@ def build_markdown(src_dir: str | Path) -> str:
         The full Markdown document, terminated by a single trailing newline.
     """
     src_path = Path(src_dir)
-    md = "# SC-NeuroCore API Reference\n\n"
+    year = present_year()
+    md = f"""<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–{year} Miroslav Šotek. All rights reserved.
+© Code 2020–{year} Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — API reference
+-->
+
+# SC-NeuroCore API Reference
+
+"""
 
     for filepath in _iter_source_files(src_path):
         rel_path = filepath.relative_to(src_path)
@@ -226,9 +243,17 @@ def build_markdown(src_dir: str | Path) -> str:
 
 
 def generate_markdown(src_dir: str | Path, output_file: str | Path) -> None:
-    """Generate the Markdown API reference for a source directory."""
+    """Write the reference when the public API or its documentation has changed.
+
+    Parameters
+    ----------
+    src_dir : str | Path
+        Root of the package source tree.
+    output_file : str | Path
+        Destination in an existing directory. A page with identical content keeps its date.
+    """
     output_path = Path(output_file)
-    output_path.write_text(build_markdown(src_dir), encoding="utf-8")
+    write_settled(output_path, build_markdown(src_dir))
     print(f"Generated {output_path}")
 
 
@@ -240,7 +265,8 @@ def check_markdown(src_dir: str | Path, output_file: str | Path) -> bool:
     src_dir : str | Path
         Root of the ``sc_neurocore`` package source tree.
     output_file : str | Path
-        The committed Markdown API reference to compare against.
+        Committed page to check. A valid earlier header year is retained when the
+        rest of the generated document has not changed.
 
     Returns
     -------
@@ -251,7 +277,8 @@ def check_markdown(src_dir: str | Path, output_file: str | Path) -> bool:
     output_path = Path(output_file)
     if not output_path.exists():
         return False
-    return output_path.read_text(encoding="utf-8") == build_markdown(src_dir)
+    expected = settled_text(build_markdown(src_dir), output_path)
+    return output_path.read_text(encoding="utf-8") == expected
 
 
 def _default_paths() -> tuple[Path, Path]:

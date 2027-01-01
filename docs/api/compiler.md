@@ -1407,23 +1407,33 @@ PYTHONPATH=src .venv/bin/python -m mypy --strict \
 ```python
 from sc_neurocore.compiler import MLIREmitter, generate_mlir_bundle
 
-emitter = MLIREmitter("sc_native_top")
+emitter = MLIREmitter("sc_lfsr_pair")
 lhs = emitter.emit_lfsr(8, 0x5A)
 rhs = emitter.emit_lfsr(8, 0xC3)
 emitter.emit_and(lhs, rhs)
 
-bundle = generate_mlir_bundle(emitter, "build/mlir/sc_native_top")
+bundle = generate_mlir_bundle(emitter, "build/mlir/sc_lfsr_pair")
 print(bundle.mlir_path)
 print(bundle.manifest_path)
 ```
 
-The manifest records operation counts and whether `firtool` is available.
+The manifest records operation counts and whether the emitter found
+`circt-opt`. This call writes the MLIR and manifest without running the tool.
+If both files already match byte for byte, the emitter leaves them in place.
+A request to run CIRCT always verifies and exports the module again.
+
+Use a separate directory for each design. This example declares `sc_lfsr`
+as an external module. To simulate or synthesize the exported Verilog,
+supply its RTL with `WIDTH` and `SEED` parameters, `clk` and `rst` inputs,
+and a one-bit `out` port. The XOR example in section 5.3 is self-contained.
 
 Module names, instance names and parameter names follow the
 [HDL identifier rules](hdl_gen.md). Each instance has its own parameter
 bindings, so the emitter checks their names even when the module has
 already been declared. If a name is rejected, the exporter leaves the
-destination untouched.
+destination untouched. The emitter also rejects any operation it cannot
+translate before writing a file. This keeps the operation counts in the
+manifest consistent with the emitted graph.
 
 ### 4.3 Weight Quantiser
 
@@ -1829,13 +1839,28 @@ target of 12 MHz, as it does for this neuron, which computes a whole step in one
 from sc_neurocore.compiler import MLIREmitter, generate_mlir_bundle
 
 emitter = MLIREmitter("sc_native_top")
-# ... emit operations ...
-bundle = generate_mlir_bundle(emitter, "build/mlir/sc_native_top")
+emitter.emit_xor("%clk", "%rst")
+bundle = generate_mlir_bundle(emitter, "build/mlir/sc_native_top", run_circt=True)
+print(bundle.verilog_path)
 ```
 
-The MLIR backend generates `.mlir` files and `mlir_bundle_manifest.json`.
-The manifest records operation counts and does not claim CIRCT lowering
-unless a downstream tool execution record is attached.
+With `run_circt=True`, the emitter runs `circt-opt --verify-diagnostics`
+and then `circt-opt --export-verilog`. After both succeed, the directory
+contains `sc_native_top.mlir`, `sc_native_top.v` and
+`mlir_bundle_manifest.json`. The Verilog refers to the source by file name
+so the two files can travel together.
+
+If `circt-opt` is missing, either step fails, or the exporter emits no
+Verilog module, the caller receives an
+`SCCompilerError` identifying the failed step. A first failure leaves the
+input MLIR for diagnosis. If this module already has a bundle, a failed
+lowering leaves that bundle intact. Check the return value of this call
+before using existing files. For example, to reproduce a verifier error
+on the first attempt, run the following in the bundle directory.
+
+```bash
+circt-opt --verify-diagnostics sc_native_top.mlir
+```
 
 ---
 
@@ -2127,7 +2152,7 @@ freshness. Design correctness still requires simulation and timing checks.
 | Overflow in simulation | Guard bits insufficient | Increase data width |
 | Yosys synthesis fails | Unsupported Verilog construct | Check target compatibility |
 | Power estimate zero | Empty Verilog source | Verify compilation output |
-| MLIR bundle missing firtool | firtool not installed | Install CIRCT toolchain |
+| MLIR bundle cannot find `circt-opt` | Executable absent from PATH | Set `circt_opt` to the installed executable path |
 | Pipeline path rejected | Artefact path escapes `work_dir` | Write artefacts beneath the configured work directory |
 
 ---

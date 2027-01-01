@@ -1,29 +1,25 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — MLIR / CIRCT Emitter for Stochastic Computing pipelines
 
-"""
-MLIR / CIRCT Emitter for Stochastic Computing pipelines.
-
-This module provides the frontend to lower sc-neurocore's Python-based
-Stochastic IR into MLIR hardware dialects (HW, Seq, Comb) via CIRCT.
-This allows us to leverage LLVM's optimization passes directly for
-FPGA bitstream synthesis, skipping string-based Verilog generation.
-"""
+"""Emit hardware MLIR for stochastic circuits and optionally export Verilog with CIRCT."""
 
 import json
 import os
+import re
 import shutil
+import stat
 
 # External CIRCT tools are invoked with fixed argv lists and shell=False.
 import subprocess  # nosec B404
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, List
 
 from ..exceptions import SCCompilerError
@@ -59,9 +55,15 @@ class MLIRBundle:
 
 
 class MLIREmitter:
-    """Translate sc-neurocore objects into MLIR text formatted for CIRCT."""
+    """Build a stochastic circuit and translate its operations into MLIR for CIRCT.
 
-    def __init__(self, module_name: str = "sc_neurocore_top"):
+    Parameters
+    ----------
+    module_name : str, default="sc_neurocore_top"
+        Name of the top module and stem of the generated files.
+    """
+
+    def __init__(self, module_name: str = "sc_neurocore_top") -> None:
         self.module_name = module_name
         self.nodes: List[MLIRNode] = []
         self._wire_counter = 0
@@ -122,12 +124,20 @@ class MLIREmitter:
     def generate(self) -> str:
         """Generate CIRCT-consumable ``hw``/``comb`` dialect MLIR for the module.
 
-        The emitted text is valid, ``circt-opt``-verifiable MLIR: every
-        instantiated sub-module is declared as a parametric ``hw.module.extern``
-        before the top module, ``comb`` operations carry explicit ``i1`` types,
-        and each ``hw.instance`` names its result port and binds ``clk``/``rst``
-        plus its ``i32`` parameters. ``circt-opt --export-verilog`` lowers the
-        result directly to Verilog (see ``tests/test_mlir_circt_roundtrip.py``).
+        Each instantiated module has a parametric external declaration.
+        The operations take one-bit signals. CIRCT checks the wiring when
+        asked to verify the generated module. An invalid hardware name
+        raises ``ValueError`` during identifier validation.
+
+        Returns
+        -------
+        str
+            The external declarations and the hardware module in MLIR.
+
+        Raises
+        ------
+        SCCompilerError
+            The graph contains an operation the emitter cannot translate.
         """
         lines: list[str] = []
         safe_module_name = sanitize_ident(self.module_name, context="module name")
@@ -181,6 +191,8 @@ class MLIREmitter:
                     f'  {safe_output} = hw.instance "{sym_name}" @{module_name}{generic}'
                     "(clk: %clk: i1, rst: %rst: i1) -> (out: i1)"
                 )
+            else:
+                raise SCCompilerError(f"Unsupported MLIR operation: {node.op_type!r}")
 
         if self.nodes:
             last_wire = self._sanitize_ssa_name(self.nodes[-1].output, context="signal name")
@@ -219,9 +231,12 @@ def _lower_with_circt(circt_opt: str, mlir_path: Path, verilog_path: Path) -> No
     is discarded). Raises :class:`SCCompilerError` if either step fails, so a
     bundle never records a lowering that did not actually succeed.
     """
-    # circt_opt comes from shutil.which and every argument is literal or a local path.
+    # A relative source keeps diagnostic locations and Verilog comments valid
+    # after publication. Resolve the executable before changing the tool's cwd.
+    executable = os.path.abspath(circt_opt)
     verify = subprocess.run(  # nosec B603
-        [circt_opt, "--verify-diagnostics", str(mlir_path)],
+        [executable, "--verify-diagnostics", mlir_path.name],
+        cwd=mlir_path.parent,
         capture_output=True,
         text=True,
         check=False,
@@ -232,14 +247,77 @@ def _lower_with_circt(circt_opt: str, mlir_path: Path, verilog_path: Path) -> No
         )
     # The same resolved binary receives only literal flags and the local MLIR path.
     export = subprocess.run(  # nosec B603
-        [circt_opt, "--export-verilog", str(mlir_path), "-o", os.devnull],
+        [executable, "--export-verilog", mlir_path.name, "-o", os.devnull],
+        cwd=mlir_path.parent,
         capture_output=True,
         text=True,
         check=False,
     )
     if export.returncode != 0:
         raise SCCompilerError(f"circt-opt --export-verilog failed:\n{export.stderr}")
+    if not re.search(r"(?m)^[ \t]*module\s+", export.stdout):
+        raise SCCompilerError("circt-opt --export-verilog produced no Verilog module")
     verilog_path.write_text(export.stdout, encoding="utf-8")
+
+
+def _matches_text(path: Path, text: str) -> bool:
+    """Compare a regular file with the bytes the text writer would produce.
+
+    Parameters
+    ----------
+    path : Path
+        Bundle member to compare without following a symbolic link.
+    text : str
+        Proposed UTF-8 text before platform newline translation.
+
+    Returns
+    -------
+    bool
+        Whether the bytes match exactly. Read at most one byte beyond the expected end.
+    """
+    try:
+        if not stat.S_ISREG(path.lstat().st_mode):
+            return False
+        expected = text.replace("\n", os.linesep).encode("utf-8")
+        with path.open("rb") as stream:
+            return stream.read(len(expected) + 1) == expected
+    except FileNotFoundError:
+        return False
+
+
+def _write_bundle_files(bundle: MLIRBundle, text: str, tool: str, metadata: str) -> None:
+    """Prepare the complete bundle before replacing files, with the manifest last."""
+    source = Path(bundle.mlir_path)
+    manifest = Path(bundle.manifest_path)
+    destinations = [source, manifest]
+    if bundle.verilog_path is not None:
+        destinations.insert(0, Path(bundle.verilog_path))
+    for path in destinations:
+        if path.is_dir():
+            raise IsADirectoryError(path)
+
+    with TemporaryDirectory(dir=bundle.output_dir) as work:
+        draft = Path(work)
+        candidate = draft / source.name
+        candidate.write_text(text, encoding="utf-8")
+        if bundle.verilog_path is not None:
+            try:
+                if bundle.circt_opt_path is None:
+                    raise SCCompilerError(
+                        f"run_circt=True requires {tool!r} on PATH; refusing to "
+                        "record a CIRCT lowering that was never executed."
+                    )
+                _lower_with_circt(
+                    bundle.circt_opt_path, candidate, draft / Path(bundle.verilog_path).name
+                )
+            except SCCompilerError:
+                # Leave the first failing input for direct reproduction.
+                if not source.exists():
+                    candidate.replace(source)
+                raise
+        (draft / manifest.name).write_text(metadata, encoding="utf-8")
+        for destination in destinations:
+            (draft / destination.name).replace(destination)
 
 
 def generate_mlir_bundle(
@@ -251,36 +329,47 @@ def generate_mlir_bundle(
 ) -> MLIRBundle:
     """Write a CIRCT-ready MLIR file, a manifest, and optionally lowered Verilog.
 
-    A rejected hardware name leaves the destination directory untouched.
+    Parameters
+    ----------
+    emitter : MLIREmitter
+        Hardware graph to generate and count.
+    output_dir : str | Path
+        Directory for the module and its manifest.
+    circt_opt : str, default="circt-opt"
+        Tool name on PATH or path to the executable.
+    run_circt : bool, default=False
+        Verify and export with CIRCT. The default only records tool availability.
 
-    With ``run_circt=False`` (default) the bundle is evidence-first: it records
-    whether ``circt-opt`` is available but does not execute it. With
-    ``run_circt=True`` it verifies the module and lowers it to Verilog through
-    ``circt-opt``, writing ``<module>.v`` and recording genuine execution
-    evidence in the manifest; it raises :class:`SCCompilerError` if ``circt-opt``
-    is missing or rejects the MLIR, rather than claiming an un-run lowering.
+    Returns
+    -------
+    MLIRBundle
+        Paths and operation counts. Only a successful lowering includes a Verilog path.
+
+    Notes
+    -----
+    Before writing, the emitter rejects an invalid name with ``ValueError``
+    and an unsupported operation with ``SCCompilerError``. A directory in
+    place of a required file raises ``IsADirectoryError``.
+
+    If the requested tool is missing, refuses verification or export, or
+    emits no Verilog module, the caller receives ``SCCompilerError``.
+    With lowering disabled, two byte-identical files retain their timestamps.
+    Requested verification and export always run.
+    A first tool failure leaves the MLIR for diagnosis. A failed lowering
+    preserves the previous source, Verilog and manifest.
     """
     out = Path(output_dir).expanduser()
     safe_module_name = sanitize_ident(emitter.module_name, context="module name")
     mlir_path = out / f"{safe_module_name}.mlir"
     manifest_path = out / "mlir_bundle_manifest.json"
 
-    mlir_text = emitter.generate()
+    mlir_text = emitter.generate() + "\n"
     out.mkdir(parents=True, exist_ok=True)
-    mlir_path.write_text(mlir_text + "\n", encoding="utf-8")
 
     op_counts = dict(sorted(Counter(node.op_type for node in emitter.nodes).items()))
     circt_opt_path = shutil.which(circt_opt)
 
-    verilog_path: Path | None = None
-    if run_circt:
-        if circt_opt_path is None:
-            raise SCCompilerError(
-                f"run_circt=True requires {circt_opt!r} on PATH; refusing to "
-                "record a CIRCT lowering that was never executed."
-            )
-        verilog_path = out / f"{safe_module_name}.v"
-        _lower_with_circt(circt_opt_path, mlir_path, verilog_path)
+    verilog_path = out / f"{safe_module_name}.v" if run_circt else None
 
     executed = verilog_path is not None
     manifest = {
@@ -308,12 +397,7 @@ def generate_mlir_bundle(
             ),
         },
     }
-    manifest_path.write_text(
-        json.dumps(manifest, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-
-    return MLIRBundle(
+    bundle = MLIRBundle(
         output_dir=str(out),
         mlir_path=str(mlir_path),
         manifest_path=str(manifest_path),
@@ -323,3 +407,9 @@ def generate_mlir_bundle(
         circt_opt_path=circt_opt_path,
         verilog_path=str(verilog_path) if verilog_path is not None else None,
     )
+    metadata = json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    if run_circt or not (
+        _matches_text(mlir_path, mlir_text) and _matches_text(manifest_path, metadata)
+    ):
+        _write_bundle_files(bundle, mlir_text, circt_opt, metadata)
+    return bundle

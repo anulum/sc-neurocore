@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Every tool declaration answers the toolchain manifest
@@ -37,6 +37,7 @@ from tools.toolchain_manifest import (
 from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
+CIRCT_ACTION = ".github/actions/setup-circt/action.yml"
 COPIED = (
     ".github",
     "tools/toolchain_manifest.toml",
@@ -109,6 +110,7 @@ def test_the_scan_finds_every_kind_of_declaration() -> None:
     kinds = {declaration.tool for declaration in collect(ROOT)}
     expected = {"runner", "python", "go", "node", "julia", "pixi", "rust", "rust-stable", "mojo"}
     expected |= {"npm", "npm-sha256", "hdl-sdk", "apt:iverilog", "apt:cvc5", "choco:iverilog"}
+    expected |= {"circt", "circt-sha256"}
     assert expected <= kinds
 
 
@@ -177,6 +179,14 @@ def test_the_scan_finds_every_kind_of_declaration() -> None:
             "SCN_HDL_SDK_SHA256: 59a6",
             "hdl-sdk",
         ),
+        (
+            CIRCT_ACTION,
+            "release=firtool-1.162.0",
+            "release=firtool-1.161.0",
+            "circt '1.161.0'",
+        ),
+        (CIRCT_ACTION, "digest=6be4", "digest=7be4", "circt-sha256 '7be4"),
+        (CIRCT_ACTION, "digest=6be4", "removed=6be4", "circt-sha256 ''"),
         (
             ".github/actions/setup-npm/action.yml",
             "npm/-/npm-12.2.3.tgz",
@@ -403,7 +413,7 @@ def test_the_choco_version_is_read_in_either_spelling(
         A copy of the files the check reads.
     spelling : str
         The package and its version option.
-    problem : str or None
+    problem : str | None
         Text of the expected problem; ``None`` when the install agrees.
     """
     _edit(repo, ".github/workflows/v3-engine.yml", "iverilog --version=11.0", spelling)
@@ -438,6 +448,18 @@ def test_composite_action_setup_steps_are_checked(repo: Path, step: str, named: 
     """
     _edit(repo, ".github/actions/setup-npm/action.yml", "  steps:\n", "  steps:\n" + step)
     assert any(named in p for p in _problems(repo))
+
+
+def test_the_circt_installer_must_be_present(repo: Path) -> None:
+    """Refuse a checkout that lost its local tool installer.
+
+    Parameters
+    ----------
+    repo : Path
+        Copy of the files the manifest checks.
+    """
+    (repo / CIRCT_ACTION).unlink()
+    assert any("circt ''" in problem for problem in _problems(repo))
 
 
 def test_only_the_npm_action_holds_the_npm_digest(repo: Path) -> None:
@@ -592,7 +614,7 @@ def test_the_command_line_reports_each_outcome(
     ----------
     repo : Path
         A copy of the files the check reads.
-    capsys : pytest.CaptureFixture
+    capsys : pytest.CaptureFixture[str]
         Captured output.
     """
     assert main(["--check"], root=repo) == 0
@@ -716,7 +738,7 @@ def test_the_command_line_runs_the_host_check(
         Fresh directory for the tools.
     monkeypatch : pytest.MonkeyPatch
         Sets PATH to the tools only.
-    capsys : pytest.CaptureFixture
+    capsys : pytest.CaptureFixture[str]
         Captured output.
     """
     tools = tmp_path / "fake-bin"

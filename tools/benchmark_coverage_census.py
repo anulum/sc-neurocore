@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Which catalogue models have a benchmark measured
@@ -77,6 +77,10 @@ lane is built here today —
 exist, and this counts *how many models have any*. The two are different
 questions and neither substitutes for the other.
 
+Writing a census also writes its ownership file. Repeating the command
+with the same results preserves the dates of both files. The check reads
+both files and reports a missing or stale licence.
+
 Usage::
 
     python tools/benchmark_coverage_census.py --write
@@ -106,6 +110,7 @@ from tools.benchmark_evidence_gate import (
     current_source_hash_failures,
     tracked_files,
 )
+from tools.json_sidecar import sidecar_problems, write_with_sidecar
 from tools.source_change_reviews import Review, load_reviews, review_accepted
 
 #: Schema of the emitted census.
@@ -113,6 +118,9 @@ CENSUS_SCHEMA = "sc-neurocore.benchmark-coverage-census.v4"
 
 #: Where the census is committed.
 DEFAULT_OUTPUT = "docs/_generated/benchmark_coverage_census.json"
+
+#: Description on the licence file paired with the census.
+SIDECAR_SUBJECT = "the benchmark coverage census"
 
 #: Directory holding committed benchmark evidence.
 RESULTS_DIR = "benchmarks/results"
@@ -705,23 +713,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     Returns
     -------
     int
-        ``0`` on success, ``1`` when ``--check`` finds the file absent or stale.
+        ``0`` on success, ``1`` when the census or its licence is absent or stale.
     """
     parser = argparse.ArgumentParser(
         description="Count catalogue models with a benchmark measured."
     )
-    parser.add_argument("--write", action="store_true", help="write the census")
-    parser.add_argument("--check", action="store_true", help="fail when the file has drifted")
+    parser.add_argument("--write", action="store_true", help="write the census and its licence")
+    parser.add_argument("--check", action="store_true", help="check the census and its licence")
     parser.add_argument("--summary", action="store_true", help="print the census summary")
     parser.add_argument("--output", type=Path, default=REPO_ROOT / DEFAULT_OUTPUT)
     arguments = parser.parse_args(argv)
 
-    census = build_census()
-    encoded = encode(census)
     if arguments.check:
         if not arguments.output.is_file():
             print(f"{arguments.output} is absent; run --write.", file=sys.stderr)
             return 1
+        problems = sidecar_problems(arguments.output, SIDECAR_SUBJECT)
+        if problems:
+            print(f"{arguments.output}: {problems[0]}", file=sys.stderr)
+            return 1
+
+    census = build_census()
+    encoded = encode(census)
+    if arguments.check:
         if arguments.output.read_text(encoding="utf-8") != encoded:
             print(f"{arguments.output} has drifted; run --write.", file=sys.stderr)
             return 1
@@ -729,7 +743,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if arguments.write:
         arguments.output.parent.mkdir(parents=True, exist_ok=True)
-        arguments.output.write_text(encoded, encoding="utf-8")
+        write_with_sidecar(arguments.output, encoded, SIDECAR_SUBJECT)
         print(f"Wrote {arguments.output}")
     if arguments.summary or not (arguments.write or arguments.check):
         print(render_summary(census))

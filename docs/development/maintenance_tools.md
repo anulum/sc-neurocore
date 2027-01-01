@@ -1,3 +1,13 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — Maintenance tools
+-->
+
 # Maintenance Tools
 
 This page records repository maintenance tools that produce audit evidence but
@@ -483,9 +493,9 @@ generated inventory.
 `tools/toolchain_manifest.toml` gives one answer per tool for the hosted runs
 and for this host: the runner images, the Python, Rust (stable and a dated
 nightly), Go, Node, npm, pixi, Julia and Mojo versions, the Ubuntu packages
-whose version shapes a result, the Windows Icarus Verilog build, and the
-published HDL SDK archive. `python -m tools.toolchain_manifest` holds the
-repository to it:
+whose version shapes a result, the Windows Icarus Verilog build, the CIRCT
+version and Linux archive digest, and the published HDL SDK archive.
+Run `python -m tools.toolchain_manifest` to check the repository against it.
 
 ```bash
 python -m tools.toolchain_manifest --check       # workflows, actions and pins agree

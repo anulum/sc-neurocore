@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Ownership sidecars written and checked for generated JSON
@@ -258,6 +258,7 @@ def test_every_program_that_writes_a_record_with_a_sidecar_dates_it() -> None:
 @pytest.mark.parametrize(
     ("program", "record"),
     [
+        ("benchmark_coverage_census", "docs/_generated/benchmark_coverage_census.json"),
         ("mojo_lane_inventory", "docs/_generated/mojo_lane_inventory.json"),
         ("accel_stub_triage", "docs/_generated/accel_stub_triage.json"),
         ("generate_backend_speed_table", "src/sc_neurocore/accel/measured_backend_orders.json"),
@@ -278,6 +279,27 @@ def test_a_generator_dates_the_sidecar_of_a_record_it_changes(
     (year,) = end_years(dated)
     assert before <= year <= present_year()
     assert dated_text(dated, FIRST_END_YEAR) == dated_text(held, FIRST_END_YEAR)
+
+
+def test_census_check_refuses_a_missing_or_mismatched_licence_without_writing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A current census requires a matching licence, even if the numbers still agree."""
+    from tools.benchmark_coverage_census import DEFAULT_OUTPUT
+    from tools.benchmark_coverage_census import main as census
+
+    output = tmp_path / "census.json"
+    output.write_bytes((ROOT / DEFAULT_OUTPUT).read_bytes())
+    licence = sidecar_path(output)
+    check = ["--check", "--output", str(output)]
+    assert census(check) == 1
+    assert f"no ownership sidecar {licence.name}" in capsys.readouterr().err
+    assert not licence.exists()
+    write_sidecar(output, "a different report")
+    held = licence.read_bytes()
+    assert census(check) == 1
+    assert f"{licence.name} has drifted" in capsys.readouterr().err
+    assert licence.read_bytes() == held
 
 
 def test_the_committed_generated_reports_carry_the_sidecars_their_tools_write() -> None:

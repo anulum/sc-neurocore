@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — CIRCT for MLIR bundle and RTL tests
+
+name: Install verified CIRCT
+description: Install circt-opt for a dedicated job or the shard running the MLIR bundle tests.
+inputs:
+  lane:
+    description: Python minor version in the pytest plan. Leave both inputs empty for a dedicated job.
+    required: false
+    default: ""
+  shard:
+    description: One-based shard index and total, separated by a slash.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Verify and install circt-opt
+      shell: bash
+      env:
+        LANE: ${{ inputs.lane }}
+        SHARD: ${{ inputs.shard }}
+      run: |
+        set -euo pipefail
+        if [[ -n "$LANE$SHARD" ]]; then
+          selection="$(mktemp "$RUNNER_TEMP/circt-tests.XXXXXX")"
+          trap 'rm -f -- "$selection"' EXIT
+          python -m tools.pytest_shard_plan select --plan="$RUNNER_TEMP/pytest-plan/plan.json" \
+            --lane="$LANE" --shard="$SHARD" > "$selection"
+          if grep -Fxzq tests/test_mlir_emitter.py "$selection"; then
+            echo "Installing CIRCT for Python $LANE shard $SHARD"
+          else
+            status=$?
+            test "$status" -eq 1
+            exit 0
+          fi
+        fi
+
+        release=firtool-1.162.0
+        digest=6be43434f1fe1ed2f4438e820e3cd636fac551df7090d90db258f0ba223d1de9
+        directory="$(mktemp -d "$RUNNER_TEMP/circt.XXXXXX")"
+        archive="$directory/circt.tar.gz"
+        curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 3 \
+          --output "$archive" \
+          "https://github.com/llvm/circt/releases/download/$release/circt-full-shared-linux-x64.tar.gz"
+        printf '%s  %s\n' "$digest" "$archive" | sha256sum --check --strict
+        tar -xzf "$archive" -C "$directory" "$release/bin/circt-opt" "$release/lib"
+        rm -- "$archive"
+        "$directory/$release/bin/circt-opt" --version | grep -Fx "CIRCT $release"
+        echo "$directory/$release/bin" >> "$GITHUB_PATH"
+        echo "SC_NEUROCORE_REQUIRE_CIRCT=1" >> "$GITHUB_ENV"
