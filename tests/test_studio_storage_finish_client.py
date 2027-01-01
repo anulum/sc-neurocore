@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — API reading of a stopped worker's spool
@@ -282,21 +282,28 @@ def test_artefact_changing_while_read_is_refused(spool: tuple[Path, int]) -> Non
     assert result == {"grown": [True], "refused": "spool entry changed while it was read"}
 
 
-def test_payloads_must_match_the_manifest(spool: tuple[Path, int]) -> None:
-    """The exchange refuses before sending when bytes and manifest disagree."""
+@pytest.mark.parametrize("payloads", [(), (*FILES.values(), b"extra")], ids=["missing", "extra"])
+def test_payloads_must_match_the_manifest(
+    spool: tuple[Path, int], payloads: tuple[bytes, ...]
+) -> None:
+    """A count mismatch closes the single-use socket without writing a frame."""
     root, descriptor = spool
     _write(root, {"status": "completed", "artifacts": _manifest(FILES)}, FILES)
     request, _ = _read(descriptor)
     service, client = socket.socketpair()
-    with service, pytest.raises(ValueError, match="do not match the manifest"):
-        exchange_finish(
-            client,
-            request,
-            [],
-            expected_service_uid=os.getuid(),
-            max_bytes=4096,
-            deadline=time.monotonic() + time_limit(300),
-        )
+    with service, client:
+        with pytest.raises(ValueError, match="do not match the manifest"):
+            exchange_finish(
+                client,
+                request,
+                payloads,
+                expected_service_uid=os.getuid(),
+                max_bytes=4096,
+                deadline=time.monotonic() + time_limit(300),
+            )
+        assert client.fileno() == -1
+        service.setblocking(False)
+        assert service.recv(1) == b""
 
 
 RECORDING = b"spike-train-bin:" * 4

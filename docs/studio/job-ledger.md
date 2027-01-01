@@ -53,6 +53,11 @@ storage authority together: earlier finish versions are refused. A completed
 outcome carries neither message; unsuccessful retries must agree with the
 sealed diagnostics, public projection, result and artefacts.
 
+The finish client closes its connection after each attempt. If the number
+of payloads differs from the number of artefacts in the manifest, it closes
+the connection without sending a frame. The caller keeps any verified
+recording files open for retries and closes them after the last attempt.
+
 Version 7 adds a nullable, validated training configuration snapshot to the
 job row. Training start and weight-restore attach store the resolved
 `studio.training-config.v1` payload in the same transaction as admission.

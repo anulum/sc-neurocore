@@ -346,8 +346,6 @@ def exchange_finish(
     A called function raises ``TimeoutError`` or ``EOFError`` or ``OSError``: the exchange failed;
     whether the authority sealed is unknown.
     """
-    if len(payloads) != len(request.artifacts):
-        raise ValueError("artefact bytes do not match the manifest")
 
     def send(payload: bytes) -> None:
         write_verified_frame(
@@ -365,6 +363,8 @@ def exchange_finish(
         return decode_finish_response(reply, request=request, max_bytes=max_bytes)
 
     with channel:
+        if len(payloads) != len(request.artifacts):
+            raise ValueError("artefact bytes do not match the manifest")
         send(encode_finish_message(request))
         response = receive()
         if response.reply != "ready":
