@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Hardware abstraction API -->
@@ -20,6 +20,10 @@ from sc_neurocore.hardware import DeviceFamily, get_device
 spec = get_device(DeviceFamily.FPGA_GENERIC)
 print(spec.family.name)  # FPGA_GENERIC
 ```
+
+`input_axons` counts for every core the neurons that reach it. `Deployer` compares the largest
+count with `DeviceSpec.axons_per_core`: a mapping that needs more has `fits` set to `False` in its
+metadata, and `validate` refuses it. Another mapping of the same network can still fit.
 
 These are software abstractions and metadata. A target description or deployment
 package does not establish communication with a physical device, calibrated

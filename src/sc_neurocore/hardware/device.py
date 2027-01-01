@@ -47,7 +47,8 @@ class DeviceSpec:
     synapses_per_core : int
         Maximum synaptic connections per core.
     axons_per_core : int
-        Maximum input axons per core.
+        Maximum input axons per core. Each neuron that reaches a core needs one there,
+        however many targets it has on it.
     tick_ns : float
         Duration of one simulation tick in nanoseconds.
     precision_bits : int

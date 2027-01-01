@@ -30,8 +30,38 @@ class NeuronPlacement:
     local_id: int  # position within the core
 
 
+def input_axons(
+    adjacency: np.ndarray[Any, Any], placements: list[NeuronPlacement]
+) -> dict[int, int]:
+    """Count the input axons that each core needs.
+
+    Parameters
+    ----------
+    adjacency : np.ndarray[Any, Any]
+        Weights of shape (N, N), a row for each source; every entry other than 0 is a synapse.
+    placements : list[NeuronPlacement]
+        Core of each neuron. Neurons without a place are not counted as targets.
+
+    Returns
+    -------
+    dict[int, int]
+        For each used core the number of neurons, on any core, with a synapse to it.
+    """
+    targets: dict[int, list[int]] = {}
+    for placement in placements:
+        targets.setdefault(placement.core_id, []).append(placement.neuron_id)
+    return {
+        core: int(np.count_nonzero(np.any(adjacency[:, neurons] != 0, axis=1)))
+        for core, neurons in targets.items()
+    }
+
+
 class Mapper:
-    """Map neurons to cores using different strategies."""
+    """Map neurons to cores using different strategies.
+
+    A strategy fills cores up to their neurons. Whether each core also has enough input axons
+    depends on the connections; ``Deployer`` checks it for the finished mapping.
+    """
 
     @staticmethod
     def _dimensions(adjacency: np.ndarray[Any, Any], device: DeviceSpec) -> tuple[int, int]:

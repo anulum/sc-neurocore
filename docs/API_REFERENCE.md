@@ -36523,7 +36523,8 @@ neurons_per_core : int
 synapses_per_core : int
     Maximum synaptic connections per core.
 axons_per_core : int
-    Maximum input axons per core.
+    Maximum input axons per core. Each neuron that reaches a core needs one there,
+    however many targets it has on it.
 tick_ns : float
     Duration of one simulation tick in nanoseconds.
 precision_bits : int
@@ -36682,12 +36683,30 @@ Placement of a single neuron on hardware.
 ### Class `Mapper`
 Map neurons to cores using different strategies.
 
+A strategy fills cores up to their neurons. Whether each core also has enough input axons
+depends on the connections; ``Deployer`` checks it for the finished mapping.
+
 - **map_greedy**(adjacency, device)
   - Greedy sequential mapping: fill cores one by one.
 - **map_balanced**(adjacency, device)
   - Balanced mapping: distribute neurons evenly across cores.
 - **map_locality**(adjacency, device)
   - Locality-aware mapping: cluster connected neurons on same core.
+
+### Function `input_axons(adjacency, placements)`
+Count the input axons that each core needs.
+
+Parameters
+----------
+adjacency : np.ndarray&#91;Any, Any&#93;
+    Weights of shape (N, N), a row for each source; every entry other than 0 is a synapse.
+placements : list&#91;NeuronPlacement&#93;
+    Core of each neuron. Neurons without a place are not counted as targets.
+
+Returns
+-------
+dict&#91;int, int&#93;
+    For each used core the number of neurons, on any core, with a synapse to it.
 
 ---
 

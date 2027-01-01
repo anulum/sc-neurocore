@@ -65,7 +65,7 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `quantum/noise_models.py` | `HeronR2NoiseParams.t2_us`, `gate_time_1q_ns`, `gate_time_2q_ns` | Open |
 | `uvm_gen/_config.py` | `StimulusConfig.lfsr_seed_range`, `max_consecutive_ones`, `max_consecutive_zeros`; `CoverageSpec.formal_property_map`; `ScoreboardConfig.tolerance_bits`, `check_probability`, `golden_model_type` | Open |
 | `asic_flow/design.py`, `asic_flow/signoff.py` | `DesignParams.reset_active_low`, `aspect_ratio`, `io_margin_um`; `OCVConfig.clock_cell_early`, `clock_cell_late` | Open |
-| `hardware/device.py` | `DeviceSpec.axons_per_core` | Open |
+| `hardware/device.py` | `DeviceSpec.axons_per_core` | Repaired 2027-01-01: a mapping that needs more axons on a core does not fit |
 | `chiplet/hierarchical_boundary.py` | `BoundarySyncConfig.decorrelation_buffer_bits`, `sync_interval_timesteps` | Open |
 | `energy_accounting/` | `HardwareCostModel.memory_write_pj` | Repaired |
 | `energy_accounting/` | `DutyCycleConfig.bitstream_length_scale`, `pruning_fraction` | Open |

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6182
+    "test_files": 6183
   },
   "documentation": {
     "public_pages": [
@@ -5720,6 +5720,7 @@
       "tests/test_hardware_device_catalog.py",
       "tests/test_hardware_experiment.py",
       "tests/test_hardware_hardware_benchmark.py",
+      "tests/test_hardware_input_axons.py",
       "tests/test_hardware_interface.py",
       "tests/test_hardware_mapper.py",
       "tests/test_hardware_mapping_boundaries.py",

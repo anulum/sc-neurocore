@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware Deployment Package
@@ -21,7 +21,7 @@ from typing import Any
 import numpy as np
 
 from .device import DeviceSpec
-from .mapping import NeuronPlacement
+from .mapping import NeuronPlacement, input_axons
 
 #: Width of the signed weight code in each synapse entry of the configuration blob.
 SYNAPSE_WEIGHT_FIELD_BITS = 16
@@ -98,14 +98,18 @@ class Deployer:
         n_synapses = int(np.count_nonzero(w))
         n_cores = max((p.core_id for p in placements), default=-1) + 1
 
+        inside = [p for p in placements if p.neuron_id < n_neurons]
+        most_axons = max(input_axons(w, inside).values(), default=0)
+
         metadata = {
             "n_neurons": n_neurons,
             "n_synapses": n_synapses,
             "n_cores_used": n_cores,
+            "max_axons_used": most_axons,
             "device_family": device.family.name,
             "weight_bits": device.weight_bits,
             "weight_scale": weight_scale,
-            "fits": n_cores <= device.cores,
+            "fits": n_cores <= device.cores and most_axons <= device.axons_per_core,
         }
 
         return DeploymentPackage(
@@ -129,7 +133,8 @@ class Deployer:
             True if the blob is non-empty, neuron IDs are unique and non-negative,
             and each ``(core_id, local_id)`` pair is unique and within device limits.
             When supplied, ``n_neurons`` also requires the IDs to cover the range
-            from zero to ``n_neurons - 1``.
+            from zero to ``n_neurons - 1``, and ``max_axons_used`` must not exceed the
+            input axons of a core.
         """
         if not package.config_blob:
             return False
@@ -144,6 +149,14 @@ class Deployer:
             if sorted(neuron_ids) != list(range(n_neurons)):
                 return False  # a neuron unplaced, or an id outside the network
 
+        if package.metadata.get("max_axons_used", 0) > package.device.axons_per_core:
+            return False  # more sources reach one core than it has input axons
+
+        return self._slots_are_distinct(package)
+
+    @staticmethod
+    def _slots_are_distinct(package: DeploymentPackage) -> bool:
+        """Return whether each neuron has a slot of the device to itself."""
         occupied: set[tuple[int, int]] = set()
         for p in package.placements:
             if p.neuron_id < 0:
@@ -169,6 +182,7 @@ class Deployer:
             f"Neurons:     {m.get('n_neurons', 0)}",
             f"Synapses:    {m.get('n_synapses', 0)}",
             f"Cores used:  {m.get('n_cores_used', 0)} / {package.device.cores}",
+            f"Axons used:  {m.get('max_axons_used', 0)} / {package.device.axons_per_core}",
             f"Fits:        {'Yes' if m.get('fits') else 'No'}",
             f"Config size: {len(package.config_blob)} bytes",
             f"Weight bits: {m.get('weight_bits', 0)}",
