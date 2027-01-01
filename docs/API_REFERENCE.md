@@ -30520,8 +30520,9 @@ max_interval : int, default=10000
 ### Class `TemporalDistillationLoss`
 Temporal-aware distillation loss for SNN→SNN or ANN→SNN transfer.
 
-Matches per-timestep output distributions from teacher to student,
-with entropy regularization to prevent learning erroneous knowledge.
+Every step of the student is compared with the same part of the teacher's run, or with
+the one answer of a teacher without steps, and the divergences are averaged. An entropy
+term keeps the student from becoming too sure of knowledge that may be wrong.
 
 Parameters
 ----------
@@ -30540,7 +30541,8 @@ entropy_weight : float, default=0.1
 Self-distillation: use extended-T model as implicit teacher.
 
 Run the same model at T_teacher timesteps (more accurate) to
-generate soft targets for training at T_student timesteps (faster).
+generate soft targets for training at T_student timesteps (faster):
+:meth:`generate_targets` makes the first run and :meth:`student_loss` the second.
 
 Attributes
 ----------
@@ -30549,9 +30551,12 @@ T_teacher : int, default=32
 T_student : int, default=8
     Timesteps for student forward pass.
 temperature : float, default=3.0
+    Softmax temperature of both runs.
 
 - **generate_targets**(run_fn, inputs)
   - Run model at T_teacher steps to generate soft targets.
+- **student_loss**(run_fn, inputs, soft_targets)
+  - Run the model at T_student steps and compare it with soft targets.
 
 ---
 

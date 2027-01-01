@@ -10,7 +10,8 @@ Matches per-timestep output distributions from teacher to student, with entropy 
 
 Where:
 
-- `L_distill = T² * KL(teacher_soft || student_soft)` — temperature-softened KL divergence
+- `L_distill = T² * KL(teacher_soft || student_soft)` — temperature-softened KL divergence, averaged over the steps of the
+  student; each step is compared with the same part of the teacher's run
 - `L_task = CrossEntropy(student, targets)` — standard task loss (optional)
 - `L_entropy = -β * H(student_soft)` — entropy regularisation (prevents collapse)
 
@@ -24,7 +25,7 @@ Returns dict: `{'total_loss', 'distill_loss', 'task_loss', 'entropy_loss'}`.
 
 ## SelfDistiller — Implicit Teacher
 
-Uses the same model at extended timesteps as implicit teacher. Run model at T_teacher steps (more accurate, slower) to generate soft targets for training at T_student steps (faster, less accurate).
+Uses the same model at extended timesteps as implicit teacher. Run model at T_teacher steps (more accurate, slower) to generate soft targets for training at T_student steps (faster, less accurate). `generate_targets` runs the teacher, `student_loss` the student.
 
 | Parameter | Default | Meaning |
 |-----------|---------|---------|
@@ -59,7 +60,9 @@ def run(inputs, steps):
 
 
 sd = SelfDistiller(T_teacher=32, T_student=8)
-soft_targets = sd.generate_targets(run_fn=run, inputs=np.linspace(0.1, 0.9, 10))
+rates = np.linspace(0.1, 0.9, 10)
+soft_targets = sd.generate_targets(run_fn=run, inputs=rates)
+loss = sd.student_loss(run_fn=run, inputs=rates, soft_targets=soft_targets)
 ```
 
 **Reference:** CVPR 2025 — temporal separation + entropy regularization.

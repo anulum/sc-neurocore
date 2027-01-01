@@ -11,21 +11,16 @@ SNN accuracy scales with timesteps T: more timesteps = more spikes =
 better temporal integration = higher accuracy. But hardware deployment
 needs small T for low latency.
 
-| Timesteps | Accuracy (MNIST) | Latency | Hardware Cost |
-|-----------|-----------------|---------|---------------|
-| T=32 | 97.2% | 3.2 ms | 32× compute |
-| T=8 | 95.1% | 0.8 ms | 8× compute |
-| T=4 | 92.8% | 0.4 ms | 4× compute |
-| T=4 + distillation | **95.8%** | 0.4 ms | 4× compute |
-
-Distillation recovers ~3% accuracy at the small T — getting T=32
-quality at T=4 latency.
+The work of a network grows with T, so four steps cost an eighth of 32. Distillation trains the
+network with few steps on the answers of one with many. How much accuracy that brings back depends
+on the task and has to be measured on it.
 
 ## Temporal Distillation Loss
 
-Standard KD matches output distributions. Temporal distillation also
-matches per-timestep spike rate trajectories — the teacher's temporal
-dynamics guide the student:
+Standard KD matches one output distribution. Temporal distillation
+matches the distribution of every step — the teacher's temporal
+dynamics guide the student. Here the teacher has 32 steps and the student
+four, so each student step follows the mean of eight teacher steps:
 
 ```python
 import numpy as np
@@ -34,7 +29,7 @@ from sc_neurocore.distillation import TemporalDistillationLoss
 loss_fn = TemporalDistillationLoss(
     temperature=3.0,      # softens teacher output distribution
     alpha=0.5,            # balance: 0=task only, 1=distillation only
-    entropy_weight=0.1,   # spike entropy regularisation
+    entropy_weight=0.1,   # entropy of the student's answer
 )
 
 # Teacher output: 32 timesteps, 10 classes
@@ -59,8 +54,8 @@ print(f"Entropy loss:      {result['entropy_loss']:.4f}")
 1. **Task loss:** Cross-entropy between student output and ground truth
 2. **Distillation loss:** KL divergence between softened teacher and
    student output distributions (per-timestep, then aggregated)
-3. **Entropy loss:** Encourages spike diversity — prevents the student
-   from collapsing to always-fire or never-fire
+3. **Entropy loss:** Rewards an undecided answer — keeps the student
+   from becoming sure of a mistake of the teacher
 
 The `alpha` parameter controls the balance. Start at 0.5 (equal weight),
 increase to 0.7-0.9 when the teacher is significantly better.
@@ -90,6 +85,9 @@ inputs = np.random.randn(784).astype(np.float32)
 soft_targets = distiller.generate_targets(run_model, inputs=inputs)
 print(f"Soft target shape: {soft_targets.shape}")  # (10,)
 print(f"Soft target entropy: {-np.sum(soft_targets * np.log(soft_targets + 1e-8)):.3f}")
+
+# Run it at T=8 and compare
+print(f"Loss of the student: {distiller.student_loss(run_model, inputs, soft_targets):.3f}")
 ```
 
 Self-distillation is cheaper than training a separate teacher and works

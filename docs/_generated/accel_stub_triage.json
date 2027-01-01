@@ -2732,7 +2732,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 14,
+        "operators": 13,
         "basis": "a"
       },
       "stubs": [
@@ -2740,7 +2740,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/distill.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "13/31",
+          "verbatim_line_share": "9/31",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2749,7 +2749,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/distillation/distill.jl",
           "rule": "header",
-          "verbatim_line_share": "10/52",
+          "verbatim_line_share": "9/52",
           "loaders": [],
           "named_by": [],
           "declared": null
