@@ -771,17 +771,41 @@ class MuMax3ScriptGenerator:
     """Generates MuMax3 (.mx3) scripts for micromagnetic co-simulation."""
 
     @staticmethod
+    def _film(device: SpintronicDeviceConfig, nx: int, ny: int, length_nm: float) -> str:
+        """Return the grid over a film of ``length_nm`` and the material of the device."""
+        m = device.material
+        x, y, z = length_nm / nx, device.width_nm / ny, device.thickness_nm
+        return f"""\
+SetGridSize({nx}, {ny}, 1)
+SetCellSize({x:.6g}e-9, {y:.6g}e-9, {z:.6g}e-9)
+
+Msat  = {m.saturation_magnetisation_a_m:.1f}
+Aex   = {m.exchange_stiffness_j_m:.2e}
+Ku1   = {m.perpendicular_anisotropy_j_m3:.2e}
+AnisU = vector(0, 0, 1)
+Dind  = {m.dmi_strength_j_m2:.2e}
+alpha = {m.damping_alpha:.4f}
+"""
+
+    @staticmethod
     def generate_switching(
         device: SpintronicDeviceConfig,
         current_density_a_m2: float = 1e12,
         duration_ns: float = 5.0,
+        spin_hall_angle: float = 0.3,
     ) -> str:
-        """Return a MuMax3 script that drives a current through the device's free layer.
+        """Return a MuMax3 script that drives a current through the device.
 
-        The script sets a 128 × 32 × 1 grid over the device's width, length and
-        thickness, the material's parameters and temperature, a uniform +z
-        start, a current density along x with ``xi`` 0.05 and ``Pol`` 0.56,
-        runs for the duration and saves the final magnetisation.
+        The film is relaxed first, then current and temperature act for the duration. The
+        table gets the average magnetisation every 10 ps, which
+        :meth:`MuMax3OutputParser.parse_table` reads. What the current does depends on the
+        technology:
+
+        - STT-MTJ: it crosses the junction, and its spins turn the free layer from +z to -z;
+        - SOT-MRAM: it flows below the free layer and sends spins along y into it. A field of
+          50 mT along the current decides between the two directions;
+        - domain wall and skyrmion: it flows through the film and pushes the wall or the
+          skyrmion.
 
         Parameters
         ----------
@@ -791,36 +815,37 @@ class MuMax3ScriptGenerator:
             Current density in A/m².
         duration_ns : float, default=5.0
             Simulated time in nanoseconds.
+        spin_hall_angle : float, default=0.3
+            Spins per charge that the heavy metal of a SOT-MRAM gives.
 
         Returns
         -------
         str
             The script's text.
         """
-        m = device.material
+        start = {
+            SpintronicTech.DOMAIN_WALL: "TwoDomain(0, 0, 1, 1, 0, 0, 0, 0, -1)",
+            SpintronicTech.SKYRMION: "NeelSkyrmion(1, -1)",
+        }.get(device.tech, "uniform(0, 0, 1)")
+        across = f"J = vector(0, 0, {current_density_a_m2:.2e})\nLambda = 1\nEpsilonPrime = 0"
+        drive = {
+            SpintronicTech.STT_MTJ: f"FixedLayer = vector(0, 0, -1)\nPol = 0.56\n{across}",
+            SpintronicTech.SOT_MRAM: f"FixedLayer = vector(0, 1, 0)\nPol = {spin_hall_angle:.4g}\n"
+            f"{across}\nB_ext = vector(0.05, 0, 0)",
+        }.get(device.tech, f"J = vector({current_density_a_m2:.2e}, 0, 0)\nxi = 0.05\nPol = 0.56")
         return f"""\
-// SC-NeuroCore MuMax3 Co-Simulation — SOT Switching
+// SC-NeuroCore MuMax3 Co-Simulation — Current-Driven Switching
 // Tech: {device.tech.value}
 
-SetGridSize(128, 32, 1)
-SetCellSize({device.width_nm / 128:.2f}e-9, {device.length_nm / 32:.2f}e-9, {device.thickness_nm:.1f}e-9)
+{MuMax3ScriptGenerator._film(device, 128, 32, device.length_nm)}
+m = {start}
+Relax()
 
-Msat  = {m.saturation_magnetisation_a_m:.1f}
-Aex   = {m.exchange_stiffness_j_m:.2e}
-Ku1   = {m.perpendicular_anisotropy_j_m3:.2e}
-AnisU = vector(0, 0, 1)
-Dind  = {m.dmi_strength_j_m2:.2e}
-alpha = {m.damping_alpha:.4f}
+Temp = {device.material.temperature_k:.0f}
+{drive}
 
-Temp = {m.temperature_k:.0f}
-
-m = uniform(0, 0, 1)
-
-J = vector({current_density_a_m2:.2e}, 0, 0)
-xi = 0.05
-Pol = 0.56
-
-Run({duration_ns:.1f}e-9)
+TableAutoSave(1e-11)
+Run({duration_ns:.6g}e-9)
 
 SaveAs(m, "final_state")
 """
@@ -831,11 +856,8 @@ SaveAs(m, "final_state")
     ) -> str:
         """Return a MuMax3 script that relaxes one Néel skyrmion in the device.
 
-        The script sets a 256 × 256 × 1 grid whose cells are width / 256 in
-        both in-plane directions (a square of the device's width), the
-        material's parameters and temperature, a uniform +z state with a
-        Néel skyrmion placed in region 0, relaxes it and saves the ground
-        state.
+        The film is a square of the device's width with 256 × 256 cells. The script places a
+        Néel skyrmion, relaxes it without temperature and saves the ground state.
 
         Parameters
         ----------
@@ -847,23 +869,10 @@ SaveAs(m, "final_state")
         str
             The script's text.
         """
-        m = device.material
         return f"""\
 // SC-NeuroCore MuMax3 — Skyrmion Nucleation
-SetGridSize(256, 256, 1)
-SetCellSize({device.width_nm / 256:.2f}e-9, {device.width_nm / 256:.2f}e-9, {device.thickness_nm:.1f}e-9)
-
-Msat  = {m.saturation_magnetisation_a_m:.1f}
-Aex   = {m.exchange_stiffness_j_m:.2e}
-Ku1   = {m.perpendicular_anisotropy_j_m3:.2e}
-AnisU = vector(0, 0, 1)
-Dind  = {m.dmi_strength_j_m2:.2e}
-alpha = {m.damping_alpha:.4f}
-
-Temp = {m.temperature_k:.0f}
-
-m = uniform(0, 0, 1)
-m.SetRegion(0, NeelSkyrmion(1, -1))
+{MuMax3ScriptGenerator._film(device, 256, 256, device.width_nm)}
+m = NeelSkyrmion(1, -1)
 
 Relax()
 SaveAs(m, "skyrmion_ground_state")

@@ -63769,8 +63769,8 @@ rng : np.random.Generator
 ### Class `MuMax3ScriptGenerator`
 Generates MuMax3 (.mx3) scripts for micromagnetic co-simulation.
 
-- **generate_switching**(device, current_density_a_m2, duration_ns)
-  - Return a MuMax3 script that drives a current through the device's free layer.
+- **generate_switching**(device, current_density_a_m2, duration_ns, spin_hall_angle)
+  - Return a MuMax3 script that drives a current through the device.
 - **generate_skyrmion**(device)
   - Return a MuMax3 script that relaxes one Néel skyrmion in the device.
 
