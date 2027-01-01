@@ -56,7 +56,7 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `bridges/dna_simulation.py` | `NoiseModel(temperature_std_c)`; only the concentrations vary | Open |
 | `compiler/intelligence/optical_encoding.py` | `encode_mzi_weights(mesh_type)` | Open |
 | `compiler/intelligence/ucie_partitioning.py` | `advise_ucie_partition(connectivity, ucie_lane_gbps)` | Open |
-| `hypervisor/hypervisor.py`, `hypervisor/tenant.py` | `admission_check(existing_tenants)`, `HypervisorConfig.migration_cooldown_ns` | Open |
+| `hypervisor/hypervisor.py`, `hypervisor/tenant.py` | `admission_check(existing_tenants)`, `HypervisorConfig.migration_cooldown_ns` | Repaired |
 | `debug/analyzer.py` | `causal_chain` listed every earlier spike, because the trace held no connectivity | Repaired |
 | `layers/recurrent.py` | `SCRecurrentLayer(spectral_radius, feedback_strength)` had no effect on the weights | Repaired |
 | `layers/recurrent.py` | `SCRecurrentLayer` builds state and input encoders and computes with floating-point rates, so `length` has no effect | Open |

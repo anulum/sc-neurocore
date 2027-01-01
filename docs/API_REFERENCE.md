@@ -38280,6 +38280,19 @@ Structured, append-only audit trail for compliance.
 ### Class `HypervisorConfig`
 Hypervisor configuration.
 
+Attributes
+----------
+max_tenants : int, default=16
+    Most tenants that may be registered.
+scheduling_policy : SchedulingPolicy, default=SchedulingPolicy.PRIORITY
+    How the cycles are divided.
+time_quantum_cycles : int, default=10000
+    Length of a turn of the policies that hand out turns.
+migration_cooldown_ns : int, default=1_000_000_000
+    Time after a migration in which the tenant is not moved again; 0 allows every move.
+enable_firewall : bool, default=True
+    Whether a tenant reaches only the addresses of its region.
+
 
 ### Class `Hypervisor`
 Multi-tenant neuromorphic hypervisor.
@@ -38331,6 +38344,26 @@ Rate-limits migration requests to prevent storms.
 
 ### Function `admission_check(tenant, regions, existing_tenants)`
 Check if a new tenant can be admitted without overcommitting.
+
+Parameters
+----------
+tenant : Tenant
+    The tenant that asks to come in.
+regions : Dict&#91;int, HWRegion&#93;
+    Regions of the fabric.
+existing_tenants : Dict&#91;str, Tenant&#93;
+    Tenants that are registered. Those without a region, new or pushed out, wait for one.
+
+Returns
+-------
+Tuple&#91;bool, str&#93;
+    Whether the tenant can be admitted, and the reason.
+
+Notes
+-----
+A tenant is refused when its id is in use, when the least compute shares of all tenants
+would exceed the whole, when no free region has its neurons and synapses, and when its
+region would be missing for a tenant that already waits.
 
 ---
 

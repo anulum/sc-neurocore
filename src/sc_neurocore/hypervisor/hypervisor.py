@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Neuromorphic Hypervisor (Multi-Tenant FPGA/ASIC Scheduler)
@@ -46,7 +46,9 @@ Compatible with:
 
 from __future__ import annotations
 
+import math
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -101,7 +103,21 @@ from sc_neurocore.hypervisor.tenant import (
 
 @dataclass
 class HypervisorConfig:
-    """Hypervisor configuration."""
+    """Hypervisor configuration.
+
+    Attributes
+    ----------
+    max_tenants : int, default=16
+        Most tenants that may be registered.
+    scheduling_policy : SchedulingPolicy, default=SchedulingPolicy.PRIORITY
+        How the cycles are divided.
+    time_quantum_cycles : int, default=10000
+        Length of a turn of the policies that hand out turns.
+    migration_cooldown_ns : int, default=1_000_000_000
+        Time after a migration in which the tenant is not moved again; 0 allows every move.
+    enable_firewall : bool, default=True
+        Whether a tenant reaches only the addresses of its region.
+    """
 
     max_tenants: int = 16
     scheduling_policy: SchedulingPolicy = SchedulingPolicy.PRIORITY
@@ -127,6 +143,7 @@ class Hypervisor:
         self.migration_engine = MigrationEngine()
         self.preemption = PreemptionManager()
         self.uptime_ns: int = 0
+        self._moved_ns: Dict[str, int] = {}
 
     def add_region(self, region: HWRegion) -> None:
         """Register a hardware region, or put a new one in the place of one that nobody holds.
@@ -247,6 +264,7 @@ class Hypervisor:
         self.firewall.remove_tenant_rules(tenant_id)
         self.preemption.forget(tenant_id)
         self.scheduler.forget(tenant_id)
+        self._moved_ns.pop(tenant_id, None)
         return self.tenants.pop(tenant_id, None) is not None
 
     def preempt(self, victim_id: str, preemptor_id: str, cycle: int) -> Optional[PreemptionEvent]:
@@ -287,7 +305,21 @@ class Hypervisor:
         return self.scheduler.generate_schedule(active, num_cycles)
 
     def migrate(self, tenant_id: str, target_region_id: int) -> MigrationResult:
-        """Migrate a tenant to a different region."""
+        """Migrate a tenant to a different region.
+
+        Parameters
+        ----------
+        tenant_id : str
+            The tenant to move.
+        target_region_id : int
+            Number of the region it goes to.
+
+        Returns
+        -------
+        MigrationResult
+            The migration, or the reason of a refusal. ``cooldown`` means that the tenant moved
+            less than ``migration_cooldown_ns`` ago.
+        """
         tenant = self.tenants.get(tenant_id)
         if tenant is None or tenant.region_id is None:
             return MigrationResult(False, tenant_id or "", -1, target_region_id, reason="not_found")
@@ -296,9 +328,17 @@ class Hypervisor:
         target = self.regions.get(target_region_id)
         if source is None or target is None:
             return MigrationResult(False, tenant_id, -1, target_region_id, reason="invalid_region")
+        moved = self._moved_ns.get(tenant_id)
+        if moved is not None and time.monotonic_ns() - moved < self.config.migration_cooldown_ns:
+            return MigrationResult(
+                False, tenant_id, source.region_id, target_region_id, reason="cooldown"
+            )
 
         firewall = self.firewall if self.config.enable_firewall else None
-        return self.migration_engine.migrate(tenant, source, target, firewall)
+        result = self.migration_engine.migrate(tenant, source, target, firewall)
+        if result.success:
+            self._moved_ns[tenant_id] = time.monotonic_ns()
+        return result
 
     def check_access(self, tenant_id: str, addr: int, is_write: bool = False) -> bool:
         """Check if a tenant can access an address (firewall)."""
@@ -377,22 +417,69 @@ class Hypervisor:
 # ── Admission Control (Gap 6) ───────────────────────────────────────
 
 
+def _all_placed(policies: Sequence[QoSPolicy], regions: Sequence[HWRegion]) -> bool:
+    """Return whether every policy can have a region of its own that fits it."""
+    holder: Dict[int, int] = {}
+
+    def place(number: int, tried: set[int]) -> bool:
+        """Find a region for a policy, and move an earlier one to another if needed."""
+        for index, region in enumerate(regions):
+            if index not in tried and region.fits(policies[number]):
+                tried.add(index)
+                if index not in holder or place(holder[index], tried):
+                    holder[index] = number
+                    return True
+        return False
+
+    return all(place(number, set()) for number in range(len(policies)))
+
+
 def admission_check(
     tenant: Tenant,
     regions: Dict[int, HWRegion],
     existing_tenants: Dict[str, Tenant],
 ) -> Tuple[bool, str]:
-    """Check if a new tenant can be admitted without overcommitting."""
-    required = tenant.qos.max_neurons
-    free_capacity = sum(r.num_neurons for r in regions.values() if r.is_free)
+    """Check if a new tenant can be admitted without overcommitting.
 
+    Parameters
+    ----------
+    tenant : Tenant
+        The tenant that asks to come in.
+    regions : Dict[int, HWRegion]
+        Regions of the fabric.
+    existing_tenants : Dict[str, Tenant]
+        Tenants that are registered. Those without a region, new or pushed out, wait for one.
+
+    Returns
+    -------
+    Tuple[bool, str]
+        Whether the tenant can be admitted, and the reason.
+
+    Notes
+    -----
+    A tenant is refused when its id is in use, when the least compute shares of all tenants
+    would exceed the whole, when no free region has its neurons and synapses, and when its
+    region would be missing for a tenant that already waits.
+    """
+    if tenant.tenant_id in existing_tenants:
+        return False, "tenant_id_in_use"
+    taken = math.fsum(t.qos.min_compute_share for t in existing_tenants.values())
+    if taken + tenant.qos.min_compute_share > 1.0 + 1e-9:
+        return False, f"insufficient_compute_share: need={tenant.qos.min_compute_share}"
+
+    required = tenant.qos.max_neurons
+    free = [region for region in regions.values() if region.is_free]
+    free_capacity = sum(r.num_neurons for r in free)
     if required > free_capacity:
         return False, f"insufficient_neurons: need={required}, free={free_capacity}"
+    if not any(region.fits(tenant.qos) for region in free):
+        return False, "no_single_region_large_enough"
 
-    if any(r.num_neurons >= required for r in regions.values() if r.is_free):
-        return True, "admitted"
-
-    return False, "no_single_region_large_enough"
+    waiting = [t.qos for t in existing_tenants.values() if t.region_id is None]
+    placeable = [qos for qos in waiting if any(region.fits(qos) for region in free)]
+    if not _all_placed([*placeable, tenant.qos], free):
+        return False, "regions_needed_by_waiting_tenants"
+    return True, "admitted"
 
 
 # ── Migration Throttle (Gap 10) ─────────────────────────────────────

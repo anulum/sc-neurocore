@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hypervisor: tenants, regions, firewall and migration
@@ -121,6 +121,26 @@ class TestHypervisor:
         result = hv.migrate("t0", free_rid)
         assert result.success is True
         assert hv.tenants["t0"].region_id == free_rid
+
+    def test_a_tenant_rests_after_a_migration(self) -> None:
+        """Within the cooldown it stays; without one, or as a new tenant, it moves."""
+        hv = self._setup()
+        hv.register_tenant(_tenant("t0"))
+        home = hv.allocate("t0")
+        assert home is not None
+        away = next(number for number, region in hv.regions.items() if region.is_free)
+        hv.config.migration_cooldown_ns = 3_600 * 10**9
+        assert hv.migrate("t0", home).reason == "same_region"  # A refusal starts no rest.
+        assert hv.migrate("t0", away).success is True
+        resting = hv.migrate("t0", home)
+        assert (resting.success, resting.reason) == (False, "cooldown")
+        assert hv.tenants["t0"].region_id == away
+        assert hv.remove_tenant("t0")
+        assert hv.register_tenant(_tenant("t0"))
+        assert hv.allocate("t0") == home
+        assert hv.migrate("t0", away).success is True
+        hv.config.migration_cooldown_ns = 0
+        assert hv.migrate("t0", home).success is True
 
     def test_status(self) -> None:
         """The status counts regions, active tenants and free regions."""

@@ -50,6 +50,13 @@ from sc_neurocore.hypervisor.hypervisor import (
   the tenant's QoS (`HWRegion.fits`); allocation and migration both use it.
   `migrate` refuses a busy target, a target too small and the tenant's own
   region, before anything moves.
+- `Hypervisor.migrate` moves a tenant again only after
+  `HypervisorConfig.migration_cooldown_ns`, one second unless set otherwise. The
+  reason is then `cooldown`. Zero allows every move.
+- `admission_check(tenant, regions, existing_tenants)` says before the
+  registration whether a tenant can be served. It refuses an id in use, least
+  compute shares of more than the whole, a tenant that no free region fits, and
+  one whose region a registered tenant without a region still needs.
 - `BandwidthMeter.throughput` is spikes per cycle over `window_cycles`: the
   spikes of the samples after the window's base, over the cycles from the base
   to the last sample; 0.0 with one sample or no span. `throughput_mbps` and
