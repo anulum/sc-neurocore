@@ -111,12 +111,25 @@ def test_the_scan_finds_every_kind_of_declaration() -> None:
     expected = {"runner", "python", "go", "node", "julia", "pixi", "rust", "rust-stable", "mojo"}
     expected |= {"npm", "npm-sha256", "hdl-sdk", "apt:iverilog", "apt:cvc5", "choco:iverilog"}
     expected |= {"circt", "circt-sha256"}
+    expected |= {"UVM_VERILATOR_BUILD", "UVM_VERILATOR_SHA256", "UVM_LIBRARY_COMMIT"}
     assert expected <= kinds
 
 
 @pytest.mark.parametrize(
     ("rel", "old", "new", "named"),
     [
+        (
+            ".github/workflows/uvm-bench.yml",
+            "UVM_LIBRARY_COMMIT: 78c06547",
+            "UVM_LIBRARY_COMMIT: 88c06547",
+            "uvm-bench.yml: UVM_LIBRARY_COMMIT '88c06547",
+        ),
+        (
+            ".github/workflows/uvm-bench.yml",
+            "      UVM_VERILATOR_SHA256: ",
+            "      UVM_VERILATOR_MD5: ",
+            "uvm-bench.yml: UVM_VERILATOR_SHA256 ''",
+        ),
         (
             ".github/workflows/stale.yml",
             "runs-on: ubuntu-24.04",

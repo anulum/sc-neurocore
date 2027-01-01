@@ -109,6 +109,15 @@ iverilog = "11.0"
 # restores; its solver binaries are the ones the formal receipts bind.
 archive_sha256 = "49a65847681b69ae5a42f2801562d464f7d9d52af6c87e7744c180a6a70668c3"
 
+[uvm_bench]
+# What .github/workflows/uvm-bench.yml brings for its one job: Verilator as
+# conda-forge built it, by the digest of the archive, and the UVM library
+# 2020.3.1 of Accellera, by its commit. The Verilator of the runner's system,
+# listed under [apt], cannot compile that library.
+verilator_build = "verilator-5.054-py313pl5321h6885913_0"
+verilator_sha256 = "9a8161ccb28e663b40d177a375f09630d8ed373dd1ce66276d2c837c5758a611"
+library_commit = "78c06547a2a0a29b3dc9dcafae62b75b2ff61544"
+
 # `--check-host` derives the expected line of python, rustc, go, node, npm,
 # julia and mojo from the versions above; these tools state theirs here. A
 # tool passes when one line of its output starts with `line`.

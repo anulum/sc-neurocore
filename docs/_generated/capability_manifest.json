@@ -980,7 +980,7 @@
     ]
   },
   "counts": {
-    "github_workflows": 34,
+    "github_workflows": 35,
     "model_documentation_pages": 203,
     "optional_extras": 33,
     "public_api_exports": 45,
@@ -3399,6 +3399,7 @@
       ".github/workflows/studio-desktop-bundle.yml",
       ".github/workflows/studio-desktop-installation.yml",
       ".github/workflows/studio-desktop-runtime.yml",
+      ".github/workflows/uvm-bench.yml",
       ".github/workflows/v3-engine.yml",
       ".github/workflows/v3-wheels.yml",
       ".github/workflows/yosys-synth.yml"

@@ -12,7 +12,7 @@ SC-NeuroCore — CI/CD workflows
 
 This text was part of the repository README until the README became a short landing page.
 
-34 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
+35 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
 
 | Workflow | Purpose |
 |----------|---------|
@@ -48,6 +48,7 @@ This text was part of the repository README until the README became a short land
 | **studio-desktop-installation.yml** | Studio Linux installation acceptance on two complete bundles prepared elsewhere, by hand |
 | **studio-desktop-runtime.yml** | Shared pinned inputs and standalone runtime assembly checks, required by CI |
 | **studio-desktop-bundle.yml** | Two complete bundles of this source with every delivery and installer test, called by the runtime workflow |
+| **uvm-bench.yml** | Compiles two generated UVM benches with Verilator 5.054 and the UVM library 2020.3.1 and runs their tests, weekly and after each change of the generator |
 | **yosys-synth.yml** | Maps 50 Xilinx designs across eight jobs and checks the combined Yosys report. A manual run can also run and time every SymbiYosys job. |
 | **stale.yml** | Auto-label and close stale issues |
 

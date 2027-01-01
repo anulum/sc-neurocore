@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Compile and run a generated UVM bench
+
+name: UVM bench
+
+# The other runs read the text of a generated bench. This one compiles two benches with Verilator
+# and the reference UVM library and runs each of their tests. The Verilator of the runner's system
+# cannot compile the library, so the job brings a newer one.
+on:
+  schedule:
+    - cron: "15 4 * * 3" # Wednesdays 04:15 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/sc_neurocore/uvm_gen/**"
+      - "tests/test_uvm_gen/test_uvm_gen_simulation.py"
+      - "requirements/wheels-test.txt"
+      - ".github/scripts/install_uvm_bench.sh"
+      - ".github/workflows/uvm-bench.yml"
+  pull_request:
+    paths:
+      - "src/sc_neurocore/uvm_gen/**"
+      - "tests/test_uvm_gen/test_uvm_gen_simulation.py"
+      - "requirements/wheels-test.txt"
+      - ".github/scripts/install_uvm_bench.sh"
+      - ".github/workflows/uvm-bench.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uvm-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  uvm-bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      UVM_VERILATOR_BUILD: verilator-5.054-py313pl5321h6885913_0
+      UVM_VERILATOR_SHA256: 9a8161ccb28e663b40d177a375f09630d8ed373dd1ce66276d2c837c5758a611
+      UVM_LIBRARY_COMMIT: 78c06547a2a0a29b3dc9dcafae62b75b2ff61544
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+          cache: pip
+          cache-dependency-path: requirements/wheels-test.txt
+
+      - name: Install the hash-pinned test packages
+        run: >-
+          python -m pip install --require-hashes --only-binary :all:
+          -r requirements/wheels-test.txt
+
+      - name: Install the solver that chooses the random words
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+
+      - name: Install Verilator and the UVM library
+        run: .github/scripts/install_uvm_bench.sh "$RUNNER_TEMP/uvm-bench"
+
+      # A skipped test is no result here, so the count of passed tests is asked for.
+      - name: Compile the benches and run their tests
+        env:
+          PYTHONPATH: src
+          UVM_HOME: ${{ runner.temp }}/uvm-bench/uvm
+          VERILATOR_ROOT: ${{ runner.temp }}/uvm-bench/verilator/share/verilator
+          VERILATOR_SOLVER: z3 --in
+        run: |
+          export PATH="$RUNNER_TEMP/uvm-bench/verilator/bin:$PATH"
+          verilator --version
+          python -m pytest -p no:cacheprovider tests/test_uvm_gen/test_uvm_gen_simulation.py \
+            | tee "$RUNNER_TEMP/uvm-bench.txt"
+          grep -q "6 passed in" "$RUNNER_TEMP/uvm-bench.txt"

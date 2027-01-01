@@ -79,6 +79,13 @@ RUST_TOOLCHAIN_FILE = "engine/rust-toolchain.toml"
 MOJO_PIXI = "src/sc_neurocore/accel/mojo/pixi.toml"
 REQUIREMENTS_DEV = "requirements-dev.txt"
 HDL_TOOLCHAIN = ".github/workflows/hdl-toolchain.yml"
+UVM_BENCH = ".github/workflows/uvm-bench.yml"
+#: What that workflow states, and the key of the manifest that answers it.
+UVM_BENCH_KEYS = {
+    "UVM_VERILATOR_BUILD": "verilator_build",
+    "UVM_VERILATOR_SHA256": "verilator_sha256",
+    "UVM_LIBRARY_COMMIT": "library_commit",
+}
 
 
 class ManifestError(ValueError):
@@ -130,6 +137,7 @@ class Manifest:
     apt: Mapping[str, str]
     choco: Mapping[str, str]
     sdk_sha256: str
+    uvm_bench: Mapping[str, str]
     host_tools: tuple[HostTool, ...]
 
 
@@ -222,6 +230,9 @@ def load_manifest(path: Path) -> Manifest:
         apt=dict(apt),
         choco=dict(choco),
         sdk_sha256=_string(_table(data, "hdl_sdk"), "archive_sha256"),
+        uvm_bench={
+            name: _string(_table(data, "uvm_bench"), key) for name, key in UVM_BENCH_KEYS.items()
+        },
         host_tools=tuple(host_tools),
     )
     if manifest.python_main not in manifest.python:
@@ -472,6 +483,13 @@ def _circt_declarations(root: Path) -> Iterator[Declaration]:
         yield Declaration(rel, "circt-sha256", digest)
 
 
+def _uvm_bench_declarations(root: Path) -> list[Declaration]:
+    """Return what the workflow of the UVM bench states, with an empty value for what it lacks."""
+    text = (root / UVM_BENCH).read_text(encoding="utf-8")
+    stated = dict(re.findall(r"(?m)^ +([A-Z0-9_]+): (\S+)$", text))
+    return [Declaration(UVM_BENCH, name, stated.get(name, "")) for name in UVM_BENCH_KEYS]
+
+
 def collect(root: Path) -> list[Declaration]:
     """Return every declaration of every scanned file.
 
@@ -525,6 +543,7 @@ def collect(root: Path) -> list[Declaration]:
         r"SCN_HDL_SDK_SHA256: ([0-9a-f]{64})", (root / HDL_TOOLCHAIN).read_text(encoding="utf-8")
     )
     found.append(Declaration(HDL_TOOLCHAIN, "hdl-sdk", sdk.group(1) if sdk else ""))
+    found.extend(_uvm_bench_declarations(root))
     return found
 
 
@@ -552,6 +571,7 @@ def check(root: Path, manifest: Manifest) -> list[str]:
         "circt": manifest.circt,
         "circt-sha256": manifest.circt_sha256,
         "hdl-sdk": manifest.sdk_sha256,
+        **manifest.uvm_bench,
     }
     for declaration in collect(root):
         if declaration.tool in fixed:

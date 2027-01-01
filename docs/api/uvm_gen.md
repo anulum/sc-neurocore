@@ -66,8 +66,9 @@ faulty copies, which it must refuse.
     On 1 January 2027 the benches of a module with registers and of one without were compiled and
     run with Verilator 5.054 and the UVM library 2020.3.1 of Accellera, each with all three tests.
     The corner case found a fault that had been put into one of the modules. The commands for VCS,
-    Questa and Xcelium come from the tools' documentation and were not run. Tests of this repository
-    repeat the run with Verilator where `UVM_HOME` names the folder of the library; Verilator 5.020,
+    Questa and Xcelium come from the tools' documentation and were not run. The workflow
+    `uvm-bench.yml` repeats the run with Verilator every week and after each change of the generator,
+    and so do the tests wherever `UVM_HOME` names the folder of the library. Verilator 5.020,
     which many distributions carry, cannot compile it. The Rust file named after this generator is a
     placeholder and generates nothing.
 
