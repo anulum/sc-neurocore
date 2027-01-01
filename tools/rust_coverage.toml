@@ -9,7 +9,7 @@
 # Exact covered and total line counts from the pinned Linux test commands.
 "engine:avx2" = [55222, 70863]
 "engine:avx512" = [55379, 70863]
-"src/sc_neurocore/accel/rust" = [31838, 40002]
+"src/sc_neurocore/accel/rust" = [31855, 40018]
 "src/sc_neurocore/accel/rust/safety/dvs_native" = [296, 622]
 "src/sc_neurocore/accel/rust/safety/if_native" = [260, 414]
 "src/sc_neurocore/accel/rust/safety/nmnist_native" = [70, 106]

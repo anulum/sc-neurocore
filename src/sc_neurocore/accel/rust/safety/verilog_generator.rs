@@ -1172,6 +1172,22 @@ mod tests {
     }
 
     #[test]
+    fn test_verilog_generator_takes_no_seed_for_the_halton_source() {
+        let with_seed = |seed| {
+            let mut generator = VerilogGenerator::new();
+            generator
+                .add_stochastic_source("rng_halton", StochasticSourceKind::Halton16, seed)
+                .unwrap();
+            generator.generate("sync")
+        };
+        assert!(with_seed(0).unwrap().contains("module rng_halton"));
+        assert_eq!(
+            with_seed(5).unwrap_err(),
+            "the Halton source has no seed; leave it at 0 or use Sobol"
+        );
+    }
+
+    #[test]
     fn test_verilog_generator_rejects_unsupported_modes_and_layers() {
         let mut generator = VerilogGenerator::new();
         generator
