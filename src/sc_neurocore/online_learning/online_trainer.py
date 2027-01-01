@@ -74,10 +74,9 @@ class OnlineLIFLayer:
         current = self.W @ x
         self._v = alpha * self._v + (1 - alpha) * current
         self._spikes = (self._v >= self.threshold).astype(np.float64)
-        self._v -= self._spikes * self.threshold
-
-        # Update eligibility trace
+        # Distance from the threshold when the neuron decided, before the reset moves it.
         pseudo = 1.0 / (1.0 + np.abs(self._v - self.threshold) * 5) ** 2
+        self._v -= self._spikes * self.threshold
         self._trace = 0.95 * self._trace + np.outer(pseudo, x)
         spikes: np.ndarray[Any, Any] = self._spikes
         return spikes
@@ -168,8 +167,10 @@ class OnlineTrainer:
             # Propagate learning signal backward through layers
             signal = error
             for layer in reversed(self.layers):
+                # The layer below is judged by the weights that made this answer.
+                below = layer.W.T @ signal
                 layer.apply_learning_signal(signal)
-                signal = layer.W.T @ signal  # project to previous layer
+                signal = below
 
         return result
 

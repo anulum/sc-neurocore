@@ -7048,7 +7048,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/online_trainer.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "16/38",
+          "verbatim_line_share": "14/38",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7057,7 +7057,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/online_learning/online_trainer.jl",
           "rule": "header",
-          "verbatim_line_share": "16/77",
+          "verbatim_line_share": "15/77",
           "loaders": [],
           "named_by": [],
           "declared": null

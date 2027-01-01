@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestOnlineLIFLayer from former test_online_learning.py
@@ -41,3 +41,12 @@ class TestOnlineLIFLayer:
         w_before = layer.W.copy()
         layer.apply_learning_signal(np.ones(8))
         assert not np.allclose(layer.W, w_before)
+
+    def test_a_neuron_that_fires_learns_from_the_voltage_that_made_it_fire(self) -> None:
+        """The distance from the threshold is the one before the reset."""
+        layer = OnlineLIFLayer(n_inputs=2, n_neurons=1, lr=1.0)
+        layer.W[:] = 1.0 / (1.0 - np.exp(-1.0 / 20.0))
+        before = layer.W.copy()
+        np.testing.assert_array_equal(layer.step(np.array([1.0, 0.0])), [1.0])
+        layer.apply_learning_signal(np.array([0.5]))
+        np.testing.assert_allclose(before - layer.W, [[0.5, 0.0]], atol=1e-12)

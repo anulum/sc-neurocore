@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestOnlineTrainer from former test_online_learning.py
@@ -69,3 +69,19 @@ class TestOnlineTrainer:
         assert ot.n_layers == 3
         result = ot.step(np.random.rand(8))
         assert result["output"].shape == (4,)
+
+    def test_lower_layers_are_judged_by_the_weights_that_answered(self) -> None:
+        """The error goes back through the weights of the forward pass, not the changed ones."""
+        x, target = np.ones(4), np.array([1.0, 0.0])
+        trainer = OnlineTrainer(layer_sizes=[4, 6, 2], lr=0.5)
+        lower, upper = trainer.layers
+        lower.W *= 30.0
+        upper.W *= 30.0
+        expected = OnlineTrainer(layer_sizes=[4, 6, 2], lr=0.5).layers[0]
+        expected.W[:] = lower.W
+        weights = upper.W.copy()
+        error = trainer.step(x, target)["output"] - target
+        expected.step(x)
+        expected.apply_learning_signal(weights.T @ error)
+        assert np.any(error) and not np.array_equal(upper.W, weights)
+        np.testing.assert_allclose(lower.W, expected.W)
