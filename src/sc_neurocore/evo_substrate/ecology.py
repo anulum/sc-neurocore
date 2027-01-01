@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Evolutionary population ecology
@@ -13,11 +13,16 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 
 from sc_neurocore.evo_substrate.organism import Organism
+
+
+def _fitness_of(organism: Organism) -> float:
+    """Rank organisms; one that is not evaluated stands below all others."""
+    return organism.fitness.composite if organism.fitness else float("-inf")
 
 
 @dataclass
@@ -26,7 +31,17 @@ class Island:
 
     island_id: int
     population: List[Organism] = field(default_factory=list)
-    best_fitness: float = 0.0
+
+    @property
+    def best(self) -> Optional[Organism]:
+        """The fittest organism, the first one while none is evaluated, or None on an empty island."""
+        return max(self.population, key=_fitness_of, default=None)
+
+    @property
+    def best_fitness(self) -> float:
+        """Fitness of the best evaluated organism, or zero without one."""
+        best = self.best
+        return best.fitness.composite if best is not None and best.fitness else 0.0
 
 
 class IslandModel:
@@ -42,7 +57,18 @@ class IslandModel:
         self.islands[island_id].population.append(organism)
 
     def migrate(self, rng: np.random.Generator) -> int:
-        """Migrate best organisms between random island pairs."""
+        """Send copies of the best organisms to other islands.
+
+        Parameters
+        ----------
+        rng : np.random.Generator
+            Draws which islands send and where to.
+
+        Returns
+        -------
+        int
+            Number of copies sent. An island passes the draw with ``migration_rate``.
+        """
         ids = list(self.islands.keys())
         if len(ids) < 2:
             return 0
@@ -51,9 +77,8 @@ class IslandModel:
             if rng.random() < self.migration_rate:
                 dst_id = int(rng.choice([i for i in ids if i != src_id]))
                 src = self.islands[src_id]
-                if src.population:
-                    migrant = copy.deepcopy(src.population[0])
-                    self.islands[dst_id].population.append(migrant)
+                if src.best is not None:
+                    self.islands[dst_id].population.append(copy.deepcopy(src.best))
                     migrations += 1
         self.total_migrations += migrations
         return migrations

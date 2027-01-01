@@ -310,9 +310,9 @@ the same identifier twice.
 
 :class:`IslandModel` holds separate populations. The caller supplies the
 random generator and decides when to call `migrate`. Each nonempty
-source that passes the migration draw sends a copy of its first organism
-to a randomly chosen different island. Sort by fitness before migration
-if the first organism should be the best one.
+source that passes the migration draw sends a copy of its fittest organism
+to a randomly chosen different island, and of its first one while none is
+evaluated.
 
 ---
 

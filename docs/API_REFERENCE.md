@@ -32052,6 +32052,10 @@ Compositional Pattern Producing Network for developmental encoding.
 ### Class `Island`
 One sub-population (deme) in an island model.
 
+- **best**()
+  - The fittest organism, the first one while none is evaluated, or None on an empty island.
+- **best_fitness**()
+  - Fitness of the best evaluated organism, or zero without one.
 
 ### Class `IslandModel`
 Multi-deme evolution with periodic migration.
@@ -32060,7 +32064,7 @@ Multi-deme evolution with periodic migration.
 - **add_organism**(island_id, organism)
   - Append an organism to the selected island population.
 - **migrate**(rng)
-  - Migrate best organisms between random island pairs.
+  - Send copies of the best organisms to other islands.
 - **total_population**()
   - Return the number of organisms across every island.
 

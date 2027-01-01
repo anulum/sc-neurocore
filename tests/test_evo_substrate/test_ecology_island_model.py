@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestIslandModel from former test_ecology.py
@@ -13,6 +13,9 @@ from __future__ import annotations
 import numpy as np
 from sc_neurocore.evo_substrate.ecology import (
     IslandModel,
+)
+from sc_neurocore.evo_substrate.fitness import (
+    FitnessResult,
 )
 from sc_neurocore.evo_substrate.genome import (
     Genome,
@@ -67,3 +70,16 @@ class TestIslandModel:
 
         assert im.migrate(np.random.default_rng(42)) == 0
         assert im.total_population == 0
+
+    def test_the_fittest_organism_migrates(self) -> None:
+        """The order of the population plays no part, and a copy is sent."""
+        im = IslandModel(num_islands=2, migration_rate=1.0)
+        for fitness in (None, 0.2, 0.9, 0.4):
+            result = None if fitness is None else FitnessResult("g", composite=fitness)
+            im.add_organism(0, Organism(Genome(), fitness=result))
+        assert im.islands[0].best_fitness == 0.9
+        assert im.islands[1].best_fitness == 0.0
+        im.migrate(np.random.default_rng(42))
+        migrant = im.islands[1].population[0]
+        assert migrant.fitness == FitnessResult("g", composite=0.9)
+        assert migrant is not im.islands[0].best
