@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7449
+expected_file_count = 7450
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -1647,6 +1647,10 @@ rationale = "Holds the check of names and texts to whole and damaged files of ev
 [[file]]
 path = "tests/test_nir_bridge/test_file_newer_indexes.py"
 rationale = "Real files of the newer layouts, whole and with changed headers whose checksums are right."
+
+[[file]]
+path = "tests/test_notebooks/test_formal_snn_verification_standard_notebook.py"
+rationale = "Tests of the notebook on the formal verification standard."
 
 [[file]]
 path = "tests/test_online_o1_learning.py"
