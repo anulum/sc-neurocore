@@ -2900,7 +2900,7 @@
       "markers": {
         "app": [],
         "numeric": [],
-        "operators": 4,
+        "operators": 5,
         "basis": null
       },
       "stubs": [
@@ -2917,7 +2917,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/edge/neuron.jl",
           "rule": "header",
-          "verbatim_line_share": "6/64",
+          "verbatim_line_share": "5/64",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

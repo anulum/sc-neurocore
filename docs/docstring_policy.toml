@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7380
+expected_file_count = 7381
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -679,6 +679,10 @@ rationale = "Deploy stochastic networks to small devices."
 [[file]]
 path = "src/sc_neurocore/edge/lfsr.py"
 rationale = "Deterministic LFSR-16 encoder for tinysc_riscv::edge::Lfsr16."
+
+[[file]]
+path = "src/sc_neurocore/edge/neuron.py"
+rationale = "Integer neurons of the edge runtime: LIF and Izhikevich."
 
 [[file]]
 path = "src/sc_neurocore/edge/power_estimator.py"

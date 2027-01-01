@@ -30756,6 +30756,7 @@ Fires when potential exceeds threshold.
 - **tick**(input_words)
   - Process one timestep, return True if spike fired.
 - **reset**()
+  - Empty the membrane and count from 0.
 
 ### Class `IzhikevichNeuron`
 Izhikevich neuron with integer SC-domain dynamics.
@@ -30763,13 +30764,24 @@ Izhikevich neuron with integer SC-domain dynamics.
 Uses fixed-point arithmetic (Q16.16) to avoid floating-point.
 Supports regular spiking, fast spiking, chattering, and intrinsic burst.
 
+One tick is an explicit Euler step of 1/256 ms of the published model,
+dv/dt = 0.04 v^2 + 5 v + 140 - u + I and du/dt = a (b v - u), and both
+changes are rounded to the nearest Q16.16 number. The state is held in
+signed 32-bit numbers that stop at their limits. The struct of the same
+name in ``crates/tinysc_riscv`` takes the same steps on a device.
+
 - **tick**(input_current_q16)
-  - Process one timestep. Returns True on spike.
+  - Advance the neuron by 1/256 ms and return True on a spike.
 - **reset**()
+  - Return to the reset potential and the first recovery value, and count from 0.
 - **regular_spiking**()
+  - Return a neuron with a = 0.02, b = 0.2, c = -65 and d = 8.
 - **fast_spiking**()
+  - Return a neuron with a = 0.1, b = 0.2, c = -65 and d = 2.
 - **chattering**()
+  - Return a neuron with a = 0.02, b = 0.2, c = -50 and d = 2.
 - **intrinsic_burst**()
+  - Return a neuron with a = 0.02, b = 0.2, c = -55 and d = 4.
 
 ---
 

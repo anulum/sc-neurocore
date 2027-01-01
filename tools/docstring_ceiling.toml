@@ -206,7 +206,6 @@
 "src/sc_neurocore/debug/hil_client.py" = { DOC602 = 1, DOC603 = 1 }
 "src/sc_neurocore/debug/sc_scope.py" = { DOC602 = 2, DOC603 = 2 }
 "src/sc_neurocore/digital_twin/twinsync.py" = { DOC602 = 2, DOC603 = 2 }
-"src/sc_neurocore/edge/neuron.py" = { D102 = 6 }
 "src/sc_neurocore/edge/sobol.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/edge/telemetry.py" = { D102 = 11 }
 "src/sc_neurocore/energy_accounting/sustainability_profiler.py" = { D101 = 2, D102 = 13, D105 = 2 }

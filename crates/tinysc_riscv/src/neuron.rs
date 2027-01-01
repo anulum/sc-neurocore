@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — tinySC Spiking Neuron Models (no_std)
@@ -71,65 +71,77 @@ impl LifNeuron {
     }
 }
 
-/// Izhikevich neuron (fixed-point SC domain).
+/// The factor 0.04 of the quadratic term, with 18 fractional bits.
+const QUADRATIC_Q18: i64 = 10_486;
+
+/// The nearest `i32`.
+fn saturate(value: i64) -> i32 {
+    value.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+}
+
+/// Izhikevich neuron in Q16.16 fixed-point arithmetic, no FPU required.
 ///
-/// Uses Q8.8 fixed-point arithmetic (i16) for membrane voltage and
-/// recovery variable — no FPU required.
+/// One tick is an explicit Euler step of 1/256 ms of the published model,
+/// `dv/dt = 0.04 v^2 + 5 v + 140 - u + I` and `du/dt = a (b v - u)`, and
+/// both changes are rounded to the nearest Q16.16 number. Products need 64
+/// bits; the state stops at the limits of an `i32`. The Python class
+/// `sc_neurocore.edge.IzhikevichNeuron` takes the same steps.
 pub struct IzhikevichNeuron {
-    pub v: i16,         // Q8.8 membrane voltage
-    pub u: i16,         // Q8.8 recovery variable
-    pub a: i16,         // Q8.8 time scale of u
-    pub b: i16,         // Q8.8 sensitivity of u to v
-    pub c: i16,         // Q8.8 after-spike reset of v
-    pub d: i16,         // Q8.8 after-spike reset of u
-    pub threshold: i16, // Q8.8 spike threshold
+    pub v: i32,         // Q16.16 membrane voltage in millivolts
+    pub u: i32,         // Q16.16 recovery variable
+    pub a: i32,         // Q16.16 time scale of u
+    pub b: i32,         // Q16.16 sensitivity of u to v
+    pub c: i32,         // Q16.16 after-spike reset of v
+    pub d: i32,         // Q16.16 after-spike step of u
+    pub threshold: i32, // Q16.16 spike threshold
 }
 
 impl IzhikevichNeuron {
-    /// Regular spiking (RS) preset.
-    pub const fn regular_spiking() -> Self {
+    /// Recovery variable of a new neuron, -14.0.
+    const FIRST_U: i32 = -14 << 16;
+
+    const fn preset(a: i32, c: i32, d: i32) -> Self {
         Self {
-            v: -65 * 256, // -65.0 in Q8.8
-            u: -13 * 256, // b * v
-            a: 5,         // 0.02 in Q8.8
-            b: 51,        // 0.2 in Q8.8
-            c: -65 * 256,
-            d: 2 * 256, // 8.0 in Q8.8 (actually d=8 → 2048)
-            threshold: 30 * 256,
+            v: -65 << 16,
+            u: Self::FIRST_U,
+            a,
+            b: 13_107, // 0.2
+            c: c << 16,
+            d: d << 16,
+            threshold: 30 << 16,
         }
     }
 
-    /// Fast spiking (FS) preset.
+    /// Regular spiking (RS) preset: a = 0.02, b = 0.2, c = -65, d = 8.
+    pub const fn regular_spiking() -> Self {
+        Self::preset(1_311, -65, 8)
+    }
+
+    /// Fast spiking (FS) preset: a = 0.1, b = 0.2, c = -65, d = 2.
     pub const fn fast_spiking() -> Self {
-        Self {
-            v: -65 * 256,
-            u: -13 * 256,
-            a: 26, // 0.1 in Q8.8
-            b: 51,
-            c: -65 * 256,
-            d: 512, // 2.0 in Q8.8
-            threshold: 30 * 256,
-        }
+        Self::preset(6_554, -65, 2)
     }
 
     /// Step the neuron with SC-domain input (popcount as current).
     ///
-    /// `input_popcount`: popcount of the incoming bitstream tick.
-    /// Returns `true` on spike.
+    /// `input_popcount`: popcount of the incoming bitstream tick; a current
+    /// above 32,767 counts as 32,767. Returns `true` on spike.
     #[inline]
     pub fn tick(&mut self, input_popcount: u32) -> bool {
-        let i_q88 = (input_popcount as i16).saturating_mul(256);
+        self.tick_current((input_popcount.min(32_767) << 16) as i32)
+    }
 
-        // dv = 0.04*v² + 5*v + 140 - u + I (simplified Q8.8)
-        let v_sq = ((self.v as i32) * (self.v as i32)) >> 8;
-        let dv =
-            ((v_sq >> 3) + (self.v as i32) * 5 + 140 * 256 - self.u as i32 + i_q88 as i32) >> 4;
-        self.v = self.v.saturating_add(dv as i16);
+    /// Step the neuron by 1/256 ms with a current in Q16.16. Returns `true` on spike.
+    #[inline]
+    pub fn tick_current(&mut self, current: i32) -> bool {
+        let (v, u) = (i64::from(self.v), i64::from(self.u));
 
-        // du = a * (b*v - u)
-        let bv = ((self.b as i32) * (self.v as i32)) >> 8;
-        let du = ((self.a as i32) * (bv - self.u as i32)) >> 8;
-        self.u = self.u.saturating_add(du as i16);
+        let quadratic = (((v * v) >> 16) * QUADRATIC_Q18) >> 18;
+        let dv = quadratic + 5 * v + (140 << 16) - u + i64::from(current);
+        // A product beyond 64 bits stays at the limit, as the state after it does.
+        let du = i64::from(self.a).saturating_mul(((i64::from(self.b) * v) >> 16) - u);
+        self.v = saturate(v + ((dv + (1 << 7)) >> 8));
+        self.u = saturate(u + (du.saturating_add(1 << 23) >> 24));
 
         if self.v >= self.threshold {
             self.v = self.c;
@@ -140,10 +152,10 @@ impl IzhikevichNeuron {
         }
     }
 
-    /// Reset to initial state.
+    /// Return to the reset potential and the first recovery value.
     pub fn reset(&mut self) {
-        self.v = -65 * 256;
-        self.u = ((self.b as i32 * self.v as i32) >> 8) as i16;
+        self.v = self.c;
+        self.u = Self::FIRST_U;
     }
 }
 
@@ -201,8 +213,8 @@ mod tests {
     #[test]
     fn test_izh_regular_spiking_creation() {
         let n = IzhikevichNeuron::regular_spiking();
-        assert_eq!(n.v, -65 * 256);
-        assert!(n.threshold > 0);
+        assert_eq!((n.v, n.c, n.d), (-65 << 16, -65 << 16, 8 << 16));
+        assert_eq!(n.threshold, 30 << 16);
     }
 
     #[test]
@@ -228,7 +240,41 @@ mod tests {
     fn test_izh_reset() {
         let mut n = IzhikevichNeuron::regular_spiking();
         n.v = 1000;
+        n.u = 1000;
         n.reset();
-        assert_eq!(n.v, -65 * 256);
+        assert_eq!((n.v, n.u), (-65 << 16, -14 << 16));
+    }
+
+    /// Without a current the neuron settles at the stable point of the model, v = -70 and u = -14.
+    #[test]
+    fn izhikevich_rests_without_input() {
+        for mut n in [
+            IzhikevichNeuron::regular_spiking(),
+            IzhikevichNeuron::fast_spiking(),
+        ] {
+            assert!((0..256 * 300).all(|_| !n.tick(0)));
+            assert!((n.v - (-70 << 16)).abs() < 1 << 13, "v = {}", n.v);
+            assert!((n.u - (-14 << 16)).abs() < 1 << 13, "u = {}", n.u);
+        }
+    }
+
+    /// The largest currents end at the limits of the state instead of a wrapped number.
+    #[test]
+    fn izhikevich_state_stops_at_its_limits() {
+        let mut n = IzhikevichNeuron::regular_spiking();
+        assert!(
+            n.tick(u32::MAX),
+            "the largest current adds 128 mV in one tick"
+        );
+        n.v = i32::MAX - 1;
+        n.u = i32::MAX - 1;
+        assert!(n.tick_current(i32::MAX));
+        assert_eq!((n.v, n.u), (n.c, i32::MAX));
+        n.v = -100 << 16;
+        n.u = i32::MIN;
+        n.a = i32::MAX;
+        n.b = i32::MAX;
+        n.tick_current(i32::MIN);
+        assert_eq!(n.u, i32::MIN);
     }
 }

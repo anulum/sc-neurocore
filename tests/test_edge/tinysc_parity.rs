@@ -1,18 +1,48 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Host caller for Python edge parity
 
 //! Run the bare-metal crate on the same inputs as the Python edge tests.
 use std::io::{self, Read, Write};
-use tinysc_riscv::{bitstream, edge, weights::WEIGHT_MAGIC};
+use tinysc_riscv::{bitstream, edge, neuron::IzhikevichNeuron, weights::WEIGHT_MAGIC};
+
+/// Run a neuron on currents from the input and return its spike and state after each tick.
+///
+/// The input begins with the seven fields of the neuron; all numbers are Q16.16.
+fn izhikevich() -> Vec<u8> {
+    let mut data = Vec::new();
+    io::stdin().read_to_end(&mut data).unwrap();
+    let mut numbers = data
+        .chunks_exact(4)
+        .map(|bytes| i32::from_le_bytes(bytes.try_into().unwrap()));
+    let mut next = || numbers.next().unwrap();
+    let mut neuron = IzhikevichNeuron {
+        v: next(),
+        u: next(),
+        a: next(),
+        b: next(),
+        c: next(),
+        d: next(),
+        threshold: next(),
+    };
+    let mut output = Vec::new();
+    for current in numbers {
+        output.extend(i32::from(neuron.tick_current(current)).to_le_bytes());
+        output.extend(neuron.v.to_le_bytes());
+        output.extend(neuron.u.to_le_bytes());
+    }
+    output
+}
 
 fn main() {
     let mut output = Vec::new();
-    if let Some(seed) = std::env::args().nth(1) {
+    if std::env::args().nth(1).as_deref() == Some("izhikevich") {
+        output = izhikevich();
+    } else if let Some(seed) = std::env::args().nth(1) {
         let mut encoder = edge::Lfsr16::new(seed.parse().unwrap());
         let length: usize = std::env::args().nth(2).unwrap().parse().unwrap();
         let mut encode = |threshold| {

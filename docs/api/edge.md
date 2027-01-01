@@ -4,6 +4,9 @@ Python edge tools provide packed stochastic inference and an AER mesh
 router. For byte-compatible packed weights and streams on a bare-metal
 target, use the Rust crate's `tinysc_riscv::edge` module. The native Q8.8
 weight format and the encoder in `tinysc_riscv::lfsr` have different semantics.
+So has `tinysc_riscv::neuron::LifNeuron`: each tick divides its whole potential
+by a power of two, and it can rest after a spike. The Izhikevich neurons of both
+sides take the same steps.
 
 ```python
 from sc_neurocore.edge import (
@@ -169,17 +172,19 @@ hit target precision with $L$ up to 4× shorter.
 right-shift leak:
 
 $$
-V_{t+1} = V_{t} + \mathrm{popcount}(I_{t}) - (V_{t} \gg s), \qquad
+W_{t} = V_{t} + \mathrm{popcount}(I_{t}), \qquad
+V_{t+1} = W_{t} - (W_{t} \gg s), \qquad
 V_{t+1} \geq \Theta \;\Rightarrow\; \text{spike},\;\; V_{t+1} \leftarrow 0,
 $$
 
-where $s$ is the leak-shift (typical $s=3$ gives $\tau_{\text{leak}} =
-1/(1 - 2^{-3}) \approx 8$ ticks). No multiplier, no FPU needed.
+where $s$ is the leak-shift. One tick keeps the share $1 - 2^{-s}$, so the
+typical $s=3$ gives a time constant of $-1/\ln(1 - 2^{-3}) \approx 7.5$
+ticks. No multiplier, no FPU needed.
 
 ### 1.7 Izhikevich in Q16.16
 
-:class:`IzhikevichNeuron` runs Izhikevich's 2003 two-variable model
-entirely in 32-bit integer Q16.16:
+:class:`IzhikevichNeuron` runs Izhikevich's 2003 two-variable model on a
+state of signed 32-bit Q16.16 integers; its products need 64 bits:
 
 $$
 \dot{V} = 0.04 V^{2} + 5 V + 140 - U + I,
@@ -188,7 +193,8 @@ $$
 $$
 
 with reset $(V \geq 30 \Rightarrow V \leftarrow c,\; U \leftarrow U + d)$.
-Q16.16 gives $\Delta = 2^{-16} \approx 1.5 \cdot 10^{-5}$ resolution on
+One tick is an explicit Euler step of 1/256 ms, and both changes are
+rounded to the nearest Q16.16 number. Q16.16 gives $\Delta = 2^{-16} \approx 1.5 \cdot 10^{-5}$ resolution on
 $V$; the four presets (regular spiking, fast spiking, chattering,
 intrinsic burst) match the published $(a,b,c,d)$ tuples exactly.
 
@@ -520,7 +526,8 @@ timings from `benchmarks/bench_edge.py` and the measured record is
 
 The network benchmark uses the per-input connection masks and exact
 spike counts described above. The timings describe this workload on
-the shared host.
+the shared host. The row of `IzhikevichNeuron.tick` was measured before
+January 2027, when its arithmetic was repaired.
 
 ---
 
@@ -558,11 +565,12 @@ the shared host.
   drop-in replacements in a u32-word pipeline. Pick one per layer.
 - **`SCLayer.forward` has no bias term.** Dense layers are weight-only;
   the bias must be folded into the threshold at quantisation time.
-- **Integer Izhikevich is a best-effort Q16.16 discretisation.** The
-  quadratic term `v*v >> 14` rounds differently from a floating-point
-  reference; results match the published spike trains qualitatively
-  (regular / fast / chattering / burst) but not bit-for-bit against a
-  double-precision Izhikevich simulator.
+- **Integer Izhikevich is a Q16.16 discretisation.** It does not match
+  a double-precision simulator bit for bit. The tests compare it with the
+  same Euler steps in double precision: for constant currents of 5, 10 and
+  20, every preset gives the same number of spikes in 300 ms, each within
+  0.5 ms. Near the smallest current that makes it fire, the times differ
+  more.
 - **AER router is IPv4 UDP only.** IPv6 and unix-domain sockets are
   not supported; on a Linux host with `net.ipv6.bindv6only=1` the
   router will fail to bind without explicit IPv4 address.

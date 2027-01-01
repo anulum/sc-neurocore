@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Cross-language TinySC packed data tests
@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import random
 import struct
 import subprocess
 import sys
@@ -18,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.edge import (
+    IzhikevichNeuron,
     Lfsr16,
     SCLayer,
     SCNetwork,
@@ -79,6 +81,48 @@ def test_shared_stream_and_packed_operators(tinysc: Path, seed: int, length: int
     expected.extend(struct.pack("<H", encoder.step()))
     actual = subprocess.check_output([str(tinysc), str(seed), str(length)])
     assert actual == expected
+
+
+_INT32 = (-(1 << 31), (1 << 31) - 1)
+
+
+def _izhikevich_in_rust(
+    tinysc: Path, neuron: IzhikevichNeuron, currents: list[int]
+) -> list[tuple[int, int, int]]:
+    """Return spike, v and u of the Rust neuron after each current."""
+    fields = (neuron.v_q16, neuron.u_q16, neuron.a_q16, neuron.b_q16, neuron.c_q16, neuron.d_q16)
+    words = [*fields, 30 << 16, *currents]
+    answer = subprocess.check_output(
+        [str(tinysc), "izhikevich"], input=struct.pack(f"<{len(words)}i", *words)
+    )
+    return list(struct.iter_unpack("<3i", answer))
+
+
+@pytest.mark.parametrize(
+    "preset", ["regular_spiking", "fast_spiking", "chattering", "intrinsic_burst"]
+)
+def test_izhikevich_neuron_takes_the_same_steps(tinysc: Path, preset: str) -> None:
+    """Every spike and every state of a preset agrees with the crate over 100 ms."""
+    neuron: IzhikevichNeuron = getattr(IzhikevichNeuron, preset)()
+    draw = random.Random(7)
+    currents = [round(draw.uniform(-5.0, 25.0) * 65536) for _ in range(256 * 100)]
+    expected = _izhikevich_in_rust(tinysc, neuron, currents)
+    assert [(neuron.tick(i), neuron.v_q16, neuron.u_q16) for i in currents] == expected
+    assert neuron.spike_count > 0
+
+
+def test_izhikevich_neuron_stops_at_the_same_limits(tinysc: Path) -> None:
+    """Fields and currents from the whole range of 32 bits give the same numbers."""
+    draw = random.Random(11)
+    limits = 0
+    for _ in range(40):
+        fields = [draw.choice((*_INT32, draw.randint(*_INT32))) for _ in range(6)]
+        neuron = IzhikevichNeuron(*fields)
+        currents = [draw.choice((*_INT32, draw.randint(*_INT32))) for _ in range(50)]
+        expected = _izhikevich_in_rust(tinysc, neuron, currents)
+        assert [(neuron.tick(i), neuron.v_q16, neuron.u_q16) for i in currents] == expected
+        limits += sum(u in _INT32 for _, _, u in expected)
+    assert limits > 0
 
 
 def test_exported_network_through_rust(tinysc: Path) -> None:
