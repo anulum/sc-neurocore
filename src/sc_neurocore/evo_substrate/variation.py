@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Evolutionary mutation and crossover operators
@@ -136,6 +136,7 @@ class CrossoverEngine:
         child_v = np.where(mask, va, vb)
         child = Genome.from_vector(child_v, max(parent_a.generation, parent_b.generation) + 1)
         child.parent_id = f"{parent_a.genome_id}x{parent_b.genome_id}"
+        child.weight_seed = parent_a.weight_seed
         child.compute_id()
         return child
 
