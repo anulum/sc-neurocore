@@ -1,20 +1,21 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Ordered projection admission and dense DVS replay
 
 """Exercise public camera batch admission and the actual dataset command."""
 
+import contextlib
 import errno
 import json
 import os
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
-from typing import BinaryIO, cast
+from typing import cast
 
 import numpy as np
 import pytest
@@ -28,6 +29,7 @@ from sc_neurocore.datasets.dvs_projection_receipt import (
     DvsProjectionLimits,
     verify_projection_receipt,
 )
+from tests.another_actor import another_actor
 from tests.cli_test_support import run_cli
 
 _DEFAULT = DvsProjectionLimits(1 << 20)
@@ -281,24 +283,18 @@ def test_projection_requires_a_private_directory_parent(recording: _Recording) -
         )
 
 
-def test_receipt_replacement_between_stat_and_open(
-    recording: _Recording, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_receipt_replacement_between_stat_and_open(recording: _Recording) -> None:
     """Refuse a different inode even when the replaced receipt has identical bytes."""
     pin = recording.pin()
     selected = recording.root / "projection.json"
     replacement = recording.root / "replacement.json"
     replacement.write_bytes(selected.read_bytes())
-    original_open = os.open
-
-    def open_after_replacement(path: str | os.PathLike[str], flags: int) -> int:
-        if path == selected:
-            replacement.replace(selected)
-        return original_open(path, flags)
-
-    monkeypatch.setattr(os, "open", open_after_replacement)
-    with pytest.raises(ValueError, match="changed during acquisition"):
+    with (
+        another_actor(lambda: replacement.replace(selected), at=os.open),
+        pytest.raises(ValueError, match="changed during acquisition"),
+    ):
         recording.open(pin)
+    assert not replacement.exists()
 
 
 def test_public_receipt_byte_limit_is_checked_before_json() -> None:
@@ -319,46 +315,42 @@ def test_backend_value_is_refused_at_the_open_boundary(recording: _Recording) ->
         )
 
 
-def test_raw_descriptor_is_closed_if_stream_wrapping_fails(
-    recording: _Recording, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The raw descriptor remains owned until Python wraps it as a stream."""
-    selected: list[int] = []
+def test_raw_descriptor_is_closed_if_stream_wrapping_fails(recording: _Recording) -> None:
+    """The raw descriptor remains owned until Python wraps it as a stream.
 
-    def refuse_wrap(fd: int, mode: str) -> BinaryIO:
-        selected.append(fd)
-        raise OSError("stream wrapping refused")
-
+    Somebody puts a directory behind the descriptor of the receipt, which no stream can read.
+    """
     pin = recording.pin()
-    with monkeypatch.context() as patch:
-        patch.setattr(os, "fdopen", refuse_wrap)
-        with pytest.raises(OSError, match="stream wrapping refused"):
-            recording.open(pin)
-    (fd,) = selected
+    selected = str(recording.root / "projection.json")
+    turned: list[int] = []
+
+    def put_a_directory_behind_it() -> None:
+        """Find the descriptor of the receipt and let it name its directory."""
+        for name in os.listdir("/proc/self/fd"):
+            with contextlib.suppress(FileNotFoundError):
+                if os.readlink(f"/proc/self/fd/{name}") == selected:
+                    turned.append(int(name))
+        directory = os.open(recording.root, os.O_RDONLY)
+        os.dup2(directory, turned[0])
+        os.close(directory)
+
+    with (
+        another_actor(put_a_directory_behind_it, at=os.fdopen),
+        pytest.raises(IsADirectoryError),
+    ):
+        recording.open(pin)
+    (fd,) = turned
     with pytest.raises(OSError) as closed:
         os.fstat(fd)
     assert closed.value.errno == errno.EBADF
 
 
-def test_receipt_truncation_after_open_is_refused(
-    recording: _Recording, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_receipt_truncation_after_open_is_refused(recording: _Recording) -> None:
     """Detect a receipt reduced after acquiring its descriptor and declared extent."""
     pin = recording.pin()
     selected = recording.root / "projection.json"
-    target = selected.stat()
-    real_fstat = os.fstat
-    observed = 0
-
-    def truncate_after_stat(fd: int) -> os.stat_result:
-        nonlocal observed
-        current = real_fstat(fd)
-        if os.path.samestat(target, current):
-            observed += 1
-            if observed == 2:
-                os.truncate(selected, 1)
-        return current
-
-    monkeypatch.setattr(os, "fstat", truncate_after_stat)
-    with pytest.raises(ValueError, match="receipt changed during acquisition"):
+    with (
+        another_actor(lambda: os.truncate(selected, 1), at=os.fstat, after=True, call=2),
+        pytest.raises(ValueError, match="receipt changed during acquisition"),
+    ):
         recording.open(pin)

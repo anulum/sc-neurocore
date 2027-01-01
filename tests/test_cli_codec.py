@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Codec console integration
@@ -14,8 +14,6 @@ import hashlib
 import json
 import subprocess
 import sys
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -24,8 +22,9 @@ import pytest
 
 import sc_neurocore
 from sc_neurocore.cli import main
-from sc_neurocore.cli.codec import samples
+from sc_neurocore.cli.codec import recording
 from sc_neurocore.spike_codec import list_codec_descriptors, probe_codec
+from tests.another_actor import another_actor
 from tools.installed_codec_cases import acquisition
 from tools.host_limits import time_limit
 
@@ -152,7 +151,6 @@ def test_console_matched_benchmark(tmp_path: Path, capsys: pytest.CaptureFixture
 def test_benchmark_refuses_input_changes_between_passes(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
     reshape_data: bool,
     reason: str,
 ) -> None:
@@ -160,44 +158,29 @@ def test_benchmark_refuses_input_changes_between_passes(
     raster, _, _ = acquisition(None)
     source = tmp_path / "raster.npy"
     np.save(source, raster, allow_pickle=False)
-    open_samples = samples.open_sample_input
-    opened = 0
 
-    @contextmanager
-    def change_between_passes(
-        path: Path,
-        rate: int | None,
-        *,
-        event_rows: int | None,
-        event_channels: int | None,
-    ) -> Iterator[samples.SampleInput]:
-        nonlocal opened
-        opened += 1
-        if opened == 2:
-            if reshape_data:
-                np.save(path, 1 - raster, allow_pickle=False)
-            else:
-                with path.open("ab") as stream:
-                    stream.write(b"additional trailing recording metadata")
-        with open_samples(
-            path, rate, event_rows=event_rows, event_channels=event_channels
-        ) as actual:
-            yield actual
+    def change_the_input() -> None:
+        """Turn every sample over, or append what no sample reads."""
+        if reshape_data:
+            np.save(source, 1 - raster, allow_pickle=False)
+        else:
+            with source.open("ab") as stream:
+                stream.write(b"additional trailing recording metadata")
 
-    monkeypatch.setattr(samples, "open_sample_input", change_between_passes)
-    rc = main(
-        [
-            "codec",
-            "benchmark",
-            str(source),
-            "--codec",
-            "isi",
-            "--backend",
-            "python",
-            "--repetitions",
-            "2",
-        ]
-    )
+    with another_actor(change_the_input, at=recording.open_recording_source, call=2):
+        rc = main(
+            [
+                "codec",
+                "benchmark",
+                str(source),
+                "--codec",
+                "isi",
+                "--backend",
+                "python",
+                "--repetitions",
+                "2",
+            ]
+        )
     assert rc == 1
     status = capsys.readouterr()
     assert not status.out

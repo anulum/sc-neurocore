@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7357
+expected_file_count = 7358
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -27067,6 +27067,10 @@ rationale = "Runs the MPI backend on real ranks and compares it with the Python 
 [[file]]
 path = "tests/_mpi_helpers/network_ranks.py"
 rationale = "Networks that the tests of the MPI backend run on every rank."
+
+[[file]]
+path = "tests/another_actor.py"
+rationale = "Changes the world at a chosen moment of a real call and replaces nothing."
 
 [[file]]
 path = "src/sc_neurocore/network/population_transfer.py"
