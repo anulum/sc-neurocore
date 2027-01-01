@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from fractions import Fraction
 
 import pytest
 
@@ -162,6 +163,56 @@ def test_integer_transitions_use_the_exact_distance(threshold: float) -> None:
         assert spikes.dtype == torch.float32
         assert spikes[0].tolist() == [0.0] * len(pairs)
         assert spikes[1].tolist() == [float(abs(a - b) > threshold) for a, b in pairs]
+
+
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16, torch.float32, torch.float64])
+@pytest.mark.parametrize(
+    "threshold",
+    [
+        0.0,
+        0.1,
+        math.nextafter(1.0, 0.0),
+        1.0,
+        math.nextafter(1.0 + 2.0**-25, 1.0),
+        1.0 + 2.0**-25,
+        math.nextafter(1.0 + 2.0**-25, 2.0),
+        2.0**128,
+        2.0**129,
+    ],
+)
+def test_floating_changes_respect_the_strict_threshold(
+    dtype: torch.dtype, threshold: float
+) -> None:
+    """Use exact fractions of the recorded samples, including rounding ties and both signs."""
+    largest = torch.finfo(dtype).max
+    samples = torch.tensor(
+        [
+            [0.0, 0.0, 1.0, 1.0, 1.0, largest, -largest, -0.5],
+            [1.0, 0.1, -(2.0**-25), -(2.0**-54), 2.0**-54, -largest, 0.0, -0.25],
+        ],
+        dtype=dtype,
+    )
+    signal = torch.cat((samples, samples[:1]))
+    left, right = samples.tolist()
+    expected = [
+        float(abs(Fraction(a) - Fraction(b)) > Fraction(threshold))
+        for a, b in zip(left, right, strict=True)
+    ]
+
+    spikes = delta_encode(signal, threshold=threshold)
+
+    assert spikes.dtype == torch.float32
+    assert spikes.shape == signal.shape
+    assert not spikes[0].any()
+    assert spikes[1].tolist() == spikes[2].tolist() == expected
+
+
+@pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float32, torch.float64])
+def test_whole_threshold_keeps_the_last_count_beyond_double_precision(dtype: torch.dtype) -> None:
+    """A threshold ending in one lies strictly between two consecutive distance limits."""
+    samples = torch.tensor([[2**53] * 3, [-0.5, -1.0, -1.5]], dtype=dtype)
+    spikes = delta_encode(samples, threshold=2**53 + 1)
+    assert spikes[1].tolist() == [0.0, 0.0, 1.0]
 
 
 def test_integer_events_keep_empty_and_single_step_batches() -> None:

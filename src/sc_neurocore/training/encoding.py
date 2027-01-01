@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import torch
 
 
@@ -121,6 +122,49 @@ def _integer_spikes(x: torch.Tensor, threshold: float) -> torch.Tensor:
     return torch.cat((first, (upper > cutoff).float()))
 
 
+def _floating_changes(x: torch.Tensor, threshold: float) -> torch.Tensor:
+    """Test the rounding remainder only if a change lands on the threshold."""
+    values = x.to(torch.promote_types(x.dtype, torch.float32))
+    largest = int(torch.finfo(values.dtype).max)
+    if threshold >= 2 * largest:
+        return torch.zeros_like(values, dtype=torch.float32)
+    # Only opposite signs can exceed the type's range. Halve both sides to keep them in range.
+    divisor = 2 if threshold > largest else 1
+    if divisor == 2:
+        values = values * 0.5
+
+    cast = float if values.dtype == torch.float64 else np.float32
+    limit = float(cast(threshold / divisor))
+    distance = (values[1:] - values[:-1]).abs_()
+    spikes = distance > limit
+    tied = distance == limit
+    if limit and tied.any():
+        # Keep an integer threshold's last count even when the leading part needs over 53 bits.
+        head = int(limit) if isinstance(threshold, int) else limit
+        tail = threshold - head * divisor
+        rounded = float(cast(tail / divisor))
+        error = _distance_remainder(values, distance)
+        # If rounding moves the boundary up, equality to that neighbour already exceeds it.
+        beyond = error >= rounded if rounded * divisor > tail else error > rounded
+        spikes |= tied & beyond
+    result = torch.empty_like(values, dtype=torch.float32)
+    result[:1].zero_()
+    result[1:].copy_(spikes)
+    return result
+
+
+def _distance_remainder(values: torch.Tensor, distance: torch.Tensor) -> torch.Tensor:
+    """Recover the part of a finite absolute difference lost to rounding."""
+    # TwoSum on upper and -lower, Ogita, Rump and Oishi (2005), algorithm 3.1,
+    # doi:10.1137/030601818. This avoids ordering the samples by magnitude.
+    upper = torch.maximum(values[1:], values[:-1])
+    lower = torch.minimum(values[1:], values[:-1])
+    partial = distance - upper
+    upper.sub_(distance - partial)
+    lower.add_(partial)
+    return upper.sub_(lower)
+
+
 def delta_encode(x: torch.Tensor, threshold: float = 0.1) -> torch.Tensor:
     """Spike where a signal changes by more than a threshold from one step to the next.
 
@@ -129,7 +173,9 @@ def delta_encode(x: torch.Tensor, threshold: float = 0.1) -> torch.Tensor:
     x : torch.Tensor
         Finite signal, shape ``(T, *batch)``. Integer and Boolean samples
         are compared exactly even when their distance exceeds the
-        largest signed 64-bit value.
+        largest signed 64-bit value. For floating inputs the comparison
+        uses the stored samples and retains the rounding remainder of
+        their difference at the threshold.
     threshold : float, default=0.1
         Change that must be exceeded, in either direction; finite and not negative.
 
@@ -149,4 +195,4 @@ def delta_encode(x: torch.Tensor, threshold: float = 0.1) -> torch.Tensor:
         raise ValueError("x must hold finite values only")
     if not x.is_floating_point():
         return _integer_spikes(x, threshold)
-    return (torch.diff(x, dim=0, prepend=x[:1]).abs() > threshold).float()
+    return _floating_changes(x, threshold)

@@ -693,6 +693,14 @@ produce a spike only when their absolute difference exceeds the threshold.
 A transition between the extremes of a 64-bit word retains its full
 distance in either direction. The first step never spikes.
 
+For a floating signal the stored samples determine the distance.
+For example, the nearest single-precision sample to `0.1` is just above
+the Python value `0.1`. A rise from zero to that sample crosses this
+threshold. A rise to exactly the threshold does not. The encoder
+keeps the rounding remainder when subtracting two samples, so a
+small change beside a large one can still decide a tie. A threshold
+given as a whole number also retains its last count, even above `2**53`.
+
 ```python
 from sc_neurocore.training import delta_encode
 

@@ -86605,7 +86605,9 @@ Parameters
 x : torch.Tensor
     Finite signal, shape ``(T, *batch)``. Integer and Boolean samples
     are compared exactly even when their distance exceeds the
-    largest signed 64-bit value.
+    largest signed 64-bit value. For floating inputs the comparison
+    uses the stored samples and retains the rounding remainder of
+    their difference at the threshold.
 threshold : float, default=0.1
     Change that must be exceeded, in either direction; finite and not negative.
 
