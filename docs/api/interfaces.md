@@ -1,3 +1,13 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — Interfaces and CCW audio controls
+-->
+
 # Interfaces
 
 Use a source checkout for the brain-computer interfaces, CCW audio bridge
@@ -33,6 +43,26 @@ in-process implant emulator. Physical PYNQ use still requires the external
 bitstream and an explicit hardware feedback sink.
 
 ## CCW Bridge
+
+Pass the dictionary from `get_global_metrics(layers)` to
+`CCWBridge.scpn_metrics_to_ccw`. A descriptive key takes precedence over
+the short layer name if both occur. Each control uses the mean *m* of its
+last ten observations, or all observations so far if fewer. An absent
+layer contributes no value and its control takes the default for this call.
+
+| Layer | Descriptive key | Control | Value |
+| --- | --- | --- | --- |
+| `l1` | `l1_quantum_coherence` | `modulation_depth` | 0.3 + 0.5 × *m* |
+| `l2` | `l2_neurochemical_activity` | `carrier_blend` | *m* |
+| `l4` | `l4_cellular_sync` | `binaural_offset` | (4 + 36 × *m*) Hz |
+| `l5` | `l5_organismal_coherence` | `amplitude` | 0.3 + 0.7 × *m* |
+| `l6` | `l6_planetary_coherence` | `schumann_blend` | *m* |
+| `l7` | `l7_symbolic_health` | `sacred_geometry_intensity` | *m* |
+
+The local stereo generator applies the amplitude and modulation depth to
+both channels. It adds the offset to the carrier frequency on the right.
+The two blend values and the geometry intensity travel in the dictionary
+for the application. Changing them alone leaves the local samples unchanged.
 
 ::: sc_neurocore.interfaces.ccw_bridge
 

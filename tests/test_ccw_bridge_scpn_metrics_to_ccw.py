@@ -1,19 +1,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestScpnMetricsToCcw from former test_ccw_bridge.py
+# SC-NeuroCore — Global layer metrics and CCW audio parameters
 
-"""Focused suite: TestScpnMetricsToCcw from former test_ccw_bridge.py."""
+"""Check how SCPN layer values control the CCW audio parameters."""
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
-from sc_neurocore.interfaces.ccw_bridge import (
-    create_bridge,
-)
+
+from sc_neurocore.interfaces.ccw_bridge import create_bridge
+from sc_neurocore.scpn.layers import create_full_stack, get_global_metrics, run_integrated_step
 
 
 class TestScpnMetricsToCcw:
@@ -66,3 +67,37 @@ class TestScpnMetricsToCcw:
         params = bridge.scpn_metrics_to_ccw({"l6_planetary_coherence": 1.0})
         # schumann_blend in [0, 1]; smoothed mean of {0.0, 1.0} = 0.5.
         assert params["schumann_blend"] == pytest.approx(0.5)
+
+    def test_global_metrics_reach_both_channels(self) -> None:
+        """Compare the first audio block with the six controls of the same layer stack."""
+        layers = create_full_stack()
+        run_integrated_step(layers, dt=0.01)
+        metrics = get_global_metrics(layers)
+        bridge = create_bridge()
+        controls = bridge.scpn_metrics_to_ccw(metrics)
+
+        depth = 0.3 + 0.5 * metrics["l1"]
+        offset = 4.0 + 36.0 * metrics["l4"]
+        amplitude = 0.3 + 0.7 * metrics["l5"]
+        assert controls["modulation_depth"] == pytest.approx(depth)
+        assert controls["carrier_blend"] == pytest.approx(metrics["l2"])
+        assert controls["binaural_offset"] == pytest.approx(offset)
+        assert controls["amplitude"] == pytest.approx(amplitude)
+        assert controls["schumann_blend"] == pytest.approx(metrics["l6"])
+        assert controls["sacred_geometry_intensity"] == pytest.approx(metrics["l7"])
+
+        left, right = bridge.generate_binaural_sample(controls, 128)
+        phase = 2 * np.pi * np.arange(1, 129) / bridge.params.sample_rate
+        envelope = amplitude * (1 - depth * (1 + np.sin(phase * 7.83)) / 2)
+        np.testing.assert_allclose(left, envelope * np.sin(phase * 432.0), rtol=0, atol=1e-13)
+        np.testing.assert_allclose(
+            right, envelope * np.sin(phase * (432.0 + offset)), rtol=0, atol=1e-13
+        )
+
+    def test_explicit_metric_and_layer_share_one_window(self) -> None:
+        """An explicit metric wins a tie and contributes only once to the moving mean."""
+        bridge = create_bridge()
+        bridge.scpn_metrics_to_ccw({"l4": 0.25})
+        controls = bridge.scpn_metrics_to_ccw({"l4": 1.0, "l4_cellular_sync": 0.75})
+        assert controls["binaural_offset"] == pytest.approx(22.0)
+        assert bridge.metric_history == {"l4_cellular_sync": [0.25, 0.75]}

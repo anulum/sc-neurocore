@@ -128,12 +128,16 @@ class CCWBridge:
         Parameters
         ----------
         metrics : Dict[str, float]
-            Dict from get_global_metrics() of SCPN layers.
+            Normalised values from ``get_global_metrics()`` or descriptive
+            keys from ``METRIC_MAPPINGS``. If both name the same layer,
+            the descriptive key takes precedence.
 
         Returns
         -------
         Dict[str, float]
-            Dict of CCW-compatible audio parameters.
+            Audio controls and application metadata. Each control uses
+            the mean of its last ten observations. Missing layers keep
+            their defaults for this call and add no observation.
         """
         ccw_params = {
             "base_frequency": self.params.base_frequency,
@@ -147,18 +151,15 @@ class CCWBridge:
         }
 
         for metric_name, (param_name, min_val, max_val) in self.METRIC_MAPPINGS.items():
-            if metric_name in metrics:
-                value = metrics[metric_name]
-                # Smooth the value
-                if metric_name not in self.metric_history:
-                    self.metric_history[metric_name] = []
-                self.metric_history[metric_name].append(value)
-                if len(self.metric_history[metric_name]) > self.smoothing_window:
-                    self.metric_history[metric_name].pop(0)
-                smoothed = np.mean(self.metric_history[metric_name])
-
-                # Map to parameter range
-                ccw_params[param_name] = min_val + smoothed * (max_val - min_val)
+            layer = metric_name.partition("_")[0]
+            value = metrics.get(metric_name, metrics.get(layer))
+            if value is None:
+                continue
+            history = self.metric_history.setdefault(metric_name, [])
+            history.append(value)
+            if len(history) > self.smoothing_window:
+                history.pop(0)
+            ccw_params[param_name] = min_val + float(np.mean(history)) * (max_val - min_val)
 
         return ccw_params
 
