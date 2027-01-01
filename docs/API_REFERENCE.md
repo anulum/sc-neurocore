@@ -13336,6 +13336,19 @@ Compute read-only halo vertices required by each partition.
 ### Class `BoundarySyncConfig`
 Configuration for decorrelated boundary synchronisation.
 
+Attributes
+----------
+decorrelation_buffer_bits : int, default=32
+    Bits that the buffer of one boundary edge holds. A stream is put in a random order
+    within pieces of this length, so a longer buffer removes correlation over a longer time.
+sync_interval_timesteps : int, default=1
+    Timesteps from one exchange to the next. Between two exchanges a partition goes on
+    with the streams that it received last.
+max_boundary_scc_budget : float, default=0.1
+    Largest absolute correlation that a boundary edge may have.
+
+- **__post_init__**()
+  - Refuse a buffer without a bit and an interval without a timestep.
 
 ### Class `BoundarySyncProtocol`
 Manage decorrelation seeds and SCC-budget violations at boundaries.
@@ -13344,6 +13357,8 @@ Manage decorrelation seeds and SCC-budget violations at boundaries.
   - Initialise empty buffers and violation state.
 - **init_buffers**(graph, partitions, seeds)
   - Initialise a non-zero XOR-derived seed for every boundary edge.
+- **exchange**(timestep, streams)
+  - Pass the bitstream of every boundary edge to the partition that reads it.
 - **check_scc_budget**(graph, partitions)
   - Return boundary edges whose absolute SCC exceeds the budget.
 - **num_buffers**()

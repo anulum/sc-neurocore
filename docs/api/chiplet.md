@@ -232,6 +232,32 @@ acyclic implementation modules own one responsibility each:
 | `hierarchical_balancing` | Runtime load metrics, migrations, and MPI rank mapping |
 | `hierarchical_reporting` | Stable report model and deterministic report composition |
 
+`BoundarySyncProtocol` holds one buffer for each connection between two partitions.
+`exchange` passes the bitstreams of these connections on. It puts the bits in a random order
+within pieces of `decorrelation_buffer_bits`, which keeps the number of ones, and reads new
+streams only at every `sync_interval_timesteps`-th timestep:
+
+```python
+import numpy as np
+
+from sc_neurocore.chiplet import (
+    BoundarySyncConfig,
+    BoundarySyncProtocol,
+    CorrelationAwareGraph,
+    CorrelationEdge,
+)
+
+graph = CorrelationAwareGraph(num_vertices=4, edges=[CorrelationEdge(1, 2)])
+sync = BoundarySyncProtocol(
+    BoundarySyncConfig(decorrelation_buffer_bits=16, sync_interval_timesteps=2)
+)
+sync.init_buffers(graph, [[0, 1], [2, 3]], seeds=[3, 5])
+sent = np.repeat([1, 0], 32)
+received = sync.exchange(0, {(1, 2): sent})
+later = sync.exchange(1, {(1, 2): 1 - sent})
+print(received[(1, 2)].sum(), np.array_equal(later[(1, 2)], received[(1, 2)]))  # 32 True
+```
+
 The KL refinement has real Rust, Julia, Go, Mojo, and Python implementations
 behind a shared CSR-flat ABI. Backend output must decode to one complete,
 duplicate-free partition map before it can replace the Python result. Auto

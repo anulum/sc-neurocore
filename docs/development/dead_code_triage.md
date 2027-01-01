@@ -66,7 +66,7 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `uvm_gen/_config.py` | `StimulusConfig.lfsr_seed_range`, `max_consecutive_ones`, `max_consecutive_zeros`; `CoverageSpec.formal_property_map`; `ScoreboardConfig.tolerance_bits`, `check_probability`, `golden_model_type` | Repaired 2027-01-01: the first three limit what the bench sends, the tolerance and the probability act in the scoreboard; a property map and another kind of reference are refused |
 | `asic_flow/design.py`, `asic_flow/signoff.py` | `DesignParams.reset_active_low`, `aspect_ratio`, `io_margin_um`; `OCVConfig.clock_cell_early`, `clock_cell_late` | Open |
 | `hardware/device.py` | `DeviceSpec.axons_per_core` | Repaired 2027-01-01: a mapping that needs more axons on a core does not fit |
-| `chiplet/hierarchical_boundary.py` | `BoundarySyncConfig.decorrelation_buffer_bits`, `sync_interval_timesteps` | Open |
+| `chiplet/hierarchical_boundary.py` | `BoundarySyncConfig.decorrelation_buffer_bits`, `sync_interval_timesteps` | Repaired 2027-01-01: `BoundarySyncProtocol.exchange` uses both |
 | `energy_accounting/` | `HardwareCostModel.memory_write_pj` | Repaired |
 | `energy_accounting/` | `DutyCycleConfig.bitstream_length_scale`, `pruning_fraction` | Open |
 | `debug/sc_scope.py` | `TransportConfig.baud_rate`, `dma_base_addr`, `dma_length`, `timeout_ms`; the triggers for correlation and error budget | Repaired: a hardware source does not connect without the class of a deployment, for which the fields are; both triggers fire |

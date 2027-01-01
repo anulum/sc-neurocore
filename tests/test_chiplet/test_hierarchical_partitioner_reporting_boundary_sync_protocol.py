@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+import numpy as np
+import pytest
+
 from sc_neurocore.chiplet import (
     BoundarySyncConfig,
     BoundarySyncProtocol,
@@ -90,3 +93,69 @@ class TestBoundarySyncProtocol:
         assert sync.init_buffers(g, [[0], [1]], [3, 5]) == 2
 
         assert sync.boundary_buffers == {(0, 1): 3 ^ 5}
+
+
+def _chain(**settings: int) -> BoundarySyncProtocol:
+    """Return the protocol of a chain of six vertices in three parts: two boundary edges."""
+    sync = BoundarySyncProtocol(BoundarySyncConfig(**settings))
+    sync.init_buffers(_make_chain_graph(6), [[0, 1], [2, 3], [4, 5]], [3, 5, 9])
+    return sync
+
+
+STREAMS = {
+    (1, 2): np.repeat([1, 0], 64).astype(np.uint8),
+    (3, 4): np.tile([1, 1, 0, 0], 32).astype(np.uint8),
+    (0, 1): np.ones(128, dtype=np.uint8),
+}
+
+
+class TestBoundaryExchange:
+    """What a partition receives, and when."""
+
+    @pytest.mark.parametrize("bits", [1, 8, 32])
+    def test_bits_move_only_within_one_buffer(self, bits: int) -> None:
+        """Each piece of the length of the buffer keeps its ones; a longer one moves more."""
+        received = _chain(decorrelation_buffer_bits=bits).exchange(0, STREAMS)
+        assert set(received) == {(1, 2), (3, 4)}
+        for edge, stream in received.items():
+            pieces = stream.reshape(-1, bits).sum(axis=1)
+            assert pieces.tolist() == STREAMS[edge].reshape(-1, bits).sum(axis=1).tolist()
+        moved = received[(3, 4)].tolist() != STREAMS[(3, 4)].tolist()
+        assert moved is (bits > 1)
+
+    def test_between_two_exchanges_the_last_streams_stay(self) -> None:
+        """With an interval of 3 only the timesteps 0 and 3 read what is sent."""
+        sync = _chain(decorrelation_buffer_bits=1, sync_interval_timesteps=3)
+        sent = [{edge: np.full(4, step) for edge in STREAMS} for step in range(5)]
+        received = [sync.exchange(step, sent[step])[(1, 2)][0] for step in range(5)]
+        assert received == [0, 0, 0, 3, 3]
+
+    def test_the_first_exchange_reads_at_any_timestep(self) -> None:
+        """A run that starts later has nothing older to go on with, before and after a new partition."""
+        sync = _chain(sync_interval_timesteps=4)
+        for _ in range(2):
+            assert sync.exchange(2, STREAMS)[(1, 2)].sum() == 64
+            sync.init_buffers(_make_chain_graph(6), [[0, 1], [2, 3], [4, 5]], [3, 5, 9])
+
+    def test_the_same_seeds_give_the_same_streams(self) -> None:
+        """Two protocols agree, and the two edges of one do not share their order."""
+        first, second = (_chain().exchange(0, STREAMS) for _ in range(2))
+        assert all(np.array_equal(first[edge], second[edge]) for edge in first)
+        same = dict.fromkeys(STREAMS, STREAMS[(3, 4)])
+        received = _chain().exchange(0, same)
+        assert received[(1, 2)].tolist() != received[(3, 4)].tolist()
+
+    def test_an_edge_without_a_stream_is_named(self) -> None:
+        """A missing stream and one with two dimensions are refused, and so is a negative time."""
+        with pytest.raises(ValueError, match=r"boundary edges \[\(3, 4\)\]"):
+            _chain().exchange(0, {(1, 2): STREAMS[(1, 2)]})
+        with pytest.raises(ValueError, match=r"boundary edges \[\(1, 2\)\]"):
+            _chain().exchange(0, STREAMS | {(1, 2): np.ones((2, 2))})
+        with pytest.raises(ValueError, match="timestep must not be negative"):
+            _chain().exchange(-1, STREAMS)
+
+    @pytest.mark.parametrize("name", ["decorrelation_buffer_bits", "sync_interval_timesteps"])
+    def test_a_setting_below_one_is_refused(self, name: str) -> None:
+        """There is neither a buffer without a bit nor an interval without a timestep."""
+        with pytest.raises(ValueError, match=f"{name} must be at least 1, got 0"):
+            BoundarySyncConfig(**{name: 0})

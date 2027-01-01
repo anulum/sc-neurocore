@@ -1,8 +1,8 @@
 {
   "all_record_currency_totals": {
     "current": 34,
-    "outdated": 136,
-    "reviewed": 15,
+    "outdated": 137,
+    "reviewed": 14,
     "unbound": 176
   },
   "all_records": 361,
@@ -2566,7 +2566,10 @@
       "name": "bench_hdl_gen.json"
     },
     {
-      "currency": "reviewed",
+      "changed": [
+        "src/sc_neurocore/chiplet/hierarchical_boundary.py"
+      ],
+      "currency": "outdated",
       "name": "bench_kl_refine.json",
       "reviewed": [
         "src/sc_neurocore/accel/go/partition/partition.go"
