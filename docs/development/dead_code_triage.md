@@ -59,7 +59,7 @@ which is to implement the input or to refuse it. None may be deleted silently, b
 | `hypervisor/hypervisor.py`, `hypervisor/tenant.py` | `admission_check(existing_tenants)`, `HypervisorConfig.migration_cooldown_ns` | Repaired |
 | `debug/analyzer.py` | `causal_chain` listed every earlier spike, because the trace held no connectivity | Repaired |
 | `layers/recurrent.py` | `SCRecurrentLayer(spectral_radius, feedback_strength)` had no effect on the weights | Repaired |
-| `layers/recurrent.py` | `SCRecurrentLayer` builds state and input encoders and computes with floating-point rates, so `length` has no effect | Open |
+| `layers/recurrent.py` | `SCRecurrentLayer` builds state and input encoders and computes with floating-point rates, so `length` has no effect | Repaired: with `sampled=True` a step draws the bitstreams |
 | `neurons/models/brunel_wang.py` | `tau_nmda_rise`, `tau_nmda_decay` | Open |
 | `neurons/models/direction_selective_rgc.py` | `direction_pref` | Open |
 | `quantum/noise_models.py` | `HeronR2NoiseParams.t2_us`, `gate_time_1q_ns`, `gate_time_2q_ns` | Repaired |

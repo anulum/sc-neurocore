@@ -18,7 +18,9 @@ naturally to hardware.
 
 *Correction, 26 December 2026.* `SCRecurrentLayer` computes with
 floating-point rates. It draws no bitstreams, so it adds no noise, and
-`length` does not change its state. This page said the opposite before. In
+`length` does not change its state. This page said the opposite before.
+With `sampled=True` the layer draws the bitstreams of its inputs and its
+state, and their noise falls with `length`. In
 releases up to 4.3.0 the layer also ignored `spectral_radius` and
 `feedback_strength`: every neuron of this example stood at the upper limit,
 and the prediction of section 5 was no better than the mean of the series

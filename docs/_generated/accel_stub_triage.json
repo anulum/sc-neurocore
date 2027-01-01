@@ -4955,7 +4955,7 @@
           "numpy calls",
           "pure numeric calls with multiplicative operators"
         ],
-        "operators": 3,
+        "operators": 4,
         "basis": "a"
       },
       "stubs": [

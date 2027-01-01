@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC recurrent / reservoir layer (echo state network)
@@ -30,9 +30,11 @@ from ..utils.bitstreams import BitstreamEncoder
 class SCRecurrentLayer:
     """Stochastic-computing recurrent reservoir layer (echo state network).
 
-    A step computes ``clip(W_in u + W_rec x, 0, 1)`` with floating-point rates; it draws no
-    bitstreams, so ``length`` has no effect on the state. The recurrent weights are scaled
-    to ``feedback_strength * spectral_radius``, as in Jaeger, GMD Report 148, 2001. Below a
+    A step computes ``clip(W_in u + W_rec x, 0, 1)`` with floating-point rates. With
+    ``sampled`` it sees the input ``u`` and the state ``x`` as a circuit does, each as the
+    share of ones in a bitstream of ``length`` bits; the sum has then the variance of these
+    shares, which falls with the length. The recurrent weights are scaled to
+    ``feedback_strength * spectral_radius``, as in Jaeger, GMD Report 148, 2001. Below a
     product of 1 the state forgets its start.
 
     Attributes
@@ -48,9 +50,11 @@ class SCRecurrentLayer:
     spectral_radius : float, default=RESERVOIR_SPECTRAL_RADIUS
         Spectral radius of the recurrent weights before the gain, finite and not negative.
     length : int, default=LAYER_DEFAULT_LENGTH
-        Positive bitstream length of the encoders.
+        Positive bitstream length of the encoders, used with ``sampled``.
     seed : Optional[int], default=None
-        Seed of the weights.
+        Seed of the weights and the bitstreams.
+    sampled : bool, default=False
+        Whether a step draws the bitstreams of the inputs and the state.
     """
 
     n_inputs: int
@@ -60,6 +64,7 @@ class SCRecurrentLayer:
     spectral_radius: float = RESERVOIR_SPECTRAL_RADIUS
     length: int = LAYER_DEFAULT_LENGTH
     seed: Optional[int] = None
+    sampled: bool = False
 
     def __post_init__(self) -> None:
         """Validate configuration parameters and initialise reservoir weights and encoders."""
@@ -90,13 +95,13 @@ class SCRecurrentLayer:
         ]
         self.state = np.zeros(self.n_neurons)
 
-        self.state_encoders = [
-            BitstreamEncoder(x_min=0.0, x_max=1.0, length=self.length)
-            for _ in range(self.n_neurons)
-        ]
-        self.input_encoders = [
-            BitstreamEncoder(x_min=0.0, x_max=1.0, length=self.length) for _ in range(self.n_inputs)
-        ]
+        streams: list[int | None] = [None] * (self.n_neurons + self.n_inputs)
+        if self.seed is not None:
+            words = np.random.SeedSequence(self.seed).generate_state(len(streams))
+            streams = [int(word) for word in words]
+        encoders = [BitstreamEncoder(0.0, 1.0, self.length, seed) for seed in streams]
+        self.state_encoders = encoders[: self.n_neurons]
+        self.input_encoders = encoders[self.n_neurons :]
 
     def step(self, input_vector: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Advance the reservoir by one timestep on a validated finite input vector.
@@ -104,7 +109,7 @@ class SCRecurrentLayer:
         Parameters
         ----------
         input_vector : np.ndarray[Any, Any]
-            Finite 1-D input array of shape ``(n_inputs,)``.
+            Finite 1-D input array of shape ``(n_inputs,)``, within [0, 1] with ``sampled``.
 
         Returns
         -------
@@ -114,8 +119,9 @@ class SCRecurrentLayer:
         Raises
         ------
         ValueError
-            If ``input_vector`` does not have shape ``(n_inputs,)`` or contains
-            non-finite entries; ``self.state`` remains unchanged.
+            If ``input_vector`` does not have shape ``(n_inputs,)``, contains
+            non-finite entries or holds a value that no bitstream can carry;
+            ``self.state`` remains unchanged.
         """
         vec = np.asarray(input_vector, dtype=np.float64)
         if vec.shape != (self.n_inputs,):
@@ -123,10 +129,25 @@ class SCRecurrentLayer:
         if not np.all(np.isfinite(vec)):
             raise ValueError("input_vector must contain only finite values.")
 
-        currents = np.dot(self.W_in, vec) + np.dot(self.W_rec, self.state)
+        state = self.state
+        if self.sampled:
+            if np.any((vec < 0.0) | (vec > 1.0)):
+                raise ValueError("a sampled input_vector must be within [0, 1].")
+            vec = self._shares(self.input_encoders, vec)
+            state = self._shares(self.state_encoders, state)
+
+        currents = np.dot(self.W_in, vec) + np.dot(self.W_rec, state)
         new_rates: np.ndarray[Any, Any] = np.clip(currents, 0.0, 1.0)
         self.state = new_rates
         return self.state
+
+    @staticmethod
+    def _shares(
+        encoders: list[BitstreamEncoder], values: np.ndarray[Any, Any]
+    ) -> np.ndarray[Any, Any]:
+        """Return the share of ones in a bitstream of each value."""
+        pairs = zip(encoders, values, strict=True)
+        return np.array([encoder.encode(float(value)).mean() for encoder, value in pairs])
 
     def reset(self) -> None:
         """Reset the reservoir state vector to zeros."""

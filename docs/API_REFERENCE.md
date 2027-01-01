@@ -39773,9 +39773,11 @@ dt : float, default=1.0
 ### Class `SCRecurrentLayer`
 Stochastic-computing recurrent reservoir layer (echo state network).
 
-A step computes ``clip(W_in u + W_rec x, 0, 1)`` with floating-point rates; it draws no
-bitstreams, so ``length`` has no effect on the state. The recurrent weights are scaled
-to ``feedback_strength * spectral_radius``, as in Jaeger, GMD Report 148, 2001. Below a
+A step computes ``clip(W_in u + W_rec x, 0, 1)`` with floating-point rates. With
+``sampled`` it sees the input ``u`` and the state ``x`` as a circuit does, each as the
+share of ones in a bitstream of ``length`` bits; the sum has then the variance of these
+shares, which falls with the length. The recurrent weights are scaled to
+``feedback_strength * spectral_radius``, as in Jaeger, GMD Report 148, 2001. Below a
 product of 1 the state forgets its start.
 
 Attributes
@@ -39791,9 +39793,11 @@ input_strength : float, default=RESERVOIR_INPUT_STRENGTH
 spectral_radius : float, default=RESERVOIR_SPECTRAL_RADIUS
     Spectral radius of the recurrent weights before the gain, finite and not negative.
 length : int, default=LAYER_DEFAULT_LENGTH
-    Positive bitstream length of the encoders.
+    Positive bitstream length of the encoders, used with ``sampled``.
 seed : Optional&#91;int&#93;, default=None
-    Seed of the weights.
+    Seed of the weights and the bitstreams.
+sampled : bool, default=False
+    Whether a step draws the bitstreams of the inputs and the state.
 
 - **__post_init__**()
   - Validate configuration parameters and initialise reservoir weights and encoders.

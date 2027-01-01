@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests for SCRecurrentLayer state updates and initialization
@@ -176,3 +176,50 @@ def test_recurrent_perf_small() -> None:
         observed_per_second=1.0 / elapsed,
         strict_minimum_per_second=1.0 / 3.0,
     )
+
+
+def test_sampled_steps_scatter_about_the_rates_as_bitstreams_do() -> None:
+    """The mean is that of the rates, and the variance p (1 - p) / length of every stream."""
+    inputs, state = np.array([0.2, 0.7]), np.array([0.1, 0.5, 0.9])
+    exact = SCRecurrentLayer(2, 3, seed=21)
+    exact.state = state
+    expected = exact.step(inputs)
+    for length in (32, 512):
+        layer = SCRecurrentLayer(2, 3, length=length, seed=21, sampled=True)
+        draws = []
+        for _ in range(4000):
+            layer.state = state
+            draws.append(layer.step(inputs))
+        variance = (layer.W_in**2 @ (inputs * (1 - inputs))) + layer.W_rec**2 @ (
+            state * (1 - state)
+        )
+        np.testing.assert_allclose(np.var(draws, axis=0), variance / length, rtol=0.12)
+        tolerance = 5.0 * float(np.sqrt(variance.max() / length / 4000))
+        np.testing.assert_allclose(np.mean(draws, axis=0), expected, atol=tolerance)
+
+
+def test_sampled_runs_repeat_with_their_seed() -> None:
+    """Two layers of one seed agree, two of another do not, and no two streams are alike."""
+    drive = np.linspace(0.0, 1.0, 20)
+
+    def run(seed: int) -> np.ndarray:
+        """Give the states of a run."""
+        layer = SCRecurrentLayer(1, 4, length=64, seed=seed, sampled=True)
+        return np.array([layer.step(np.array([value])) for value in drive])
+
+    np.testing.assert_array_equal(run(3), run(3))
+    assert not np.array_equal(run(3), run(4))
+    layer = SCRecurrentLayer(2, 2, length=64, seed=3, sampled=True)
+    streams = [tuple(e.encode(0.5)) for e in layer.input_encoders + layer.state_encoders]
+    assert len(set(streams)) == 4
+
+
+@pytest.mark.parametrize("value", [-0.1, 1.1])
+def test_a_sampled_layer_refuses_what_no_bitstream_carries(value: float) -> None:
+    """The encoder would clamp the value; the layer raises and keeps its state."""
+    layer = SCRecurrentLayer(1, 2, seed=1, sampled=True)
+    layer.step(np.array([0.5]))
+    before = layer.state.copy()
+    with pytest.raises(ValueError, match="within"):
+        layer.step(np.array([value]))
+    np.testing.assert_array_equal(layer.state, before)
