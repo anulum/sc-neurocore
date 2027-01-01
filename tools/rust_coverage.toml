@@ -7,8 +7,8 @@
 # SC-NeuroCore — Rust source line coverage
 
 # Exact covered and total line counts from the pinned Linux test commands.
-"engine:avx2" = [55222, 70863]
-"engine:avx512" = [55379, 70863]
+"engine:avx2" = [55246, 70887]
+"engine:avx512" = [55403, 70887]
 "src/sc_neurocore/accel/rust" = [31855, 40018]
 "src/sc_neurocore/accel/rust/safety/dvs_native" = [296, 622]
 "src/sc_neurocore/accel/rust/safety/if_native" = [260, 414]
