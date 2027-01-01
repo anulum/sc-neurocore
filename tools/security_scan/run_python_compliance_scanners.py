@@ -70,10 +70,15 @@ def _normalise_output(stdout: str, stderr: str) -> Any:
 
 
 def _resolve_tool(name: str) -> str:
+    """Return the tool on PATH, else beside the running interpreter, else its bare name.
+
+    The interpreter of a virtual environment is a link to the one it was made from. The tools of
+    the environment stand beside the link, so the link is not followed.
+    """
     resolved = shutil.which(name)
     if resolved is not None:
         return resolved
-    sibling = Path(sys.executable).resolve().parent / name
+    sibling = Path(sys.executable).parent / name
     if sibling.exists():
         return str(sibling)
     return name

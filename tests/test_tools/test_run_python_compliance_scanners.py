@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Python compliance scanner lane
@@ -12,11 +12,17 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
+
+from tests.studio_reduced_interpreter import reduced_interpreter
+from tools.host_limits import time_limit
 
 
 def test_real_missing_repository_records_reuse_execution_error(tmp_path: Path) -> None:
@@ -123,20 +129,30 @@ def test_real_reuse_failure_blocks_the_lane(tmp_path: Path) -> None:
     assert summary["passed"] is False
 
 
-def test_runner_resolves_tools_next_to_active_python(tmp_path: Path, monkeypatch: Any) -> None:
-    """A scanner installed next to the active interpreter is used when PATH has none."""
-    tool = _load_tool()
-    fake_python = tmp_path / "venv" / "bin" / "python"
-    fake_tool = tmp_path / "venv" / "bin" / "pip-audit"
-    fake_tool.parent.mkdir(parents=True)
-    fake_tool.write_text("#!/bin/sh\n", encoding="utf-8")
-    fake_tool.chmod(0o755)
-    monkeypatch.setattr(tool.sys, "executable", str(fake_python))
-    monkeypatch.setattr(tool.shutil, "which", lambda _name: None)
+def test_a_scanner_of_the_environment_is_used_where_the_path_has_none(tmp_path: Path) -> None:
+    """The scanner beside the interpreter of a virtual environment runs when PATH has none.
 
-    resolved = tool._resolve_tool("pip-audit")
-
-    assert resolved == str(fake_tool)
+    The interpreter of the environment is a link to another folder, which has no scanner.
+    """
+    installed = shutil.which("reuse") or str(Path(sys.executable).parent / "reuse")
+    python = reduced_interpreter(tmp_path / "environment", withheld=[])
+    (python.parent / "reuse").symlink_to(installed)
+    repo = tmp_path / "repository"
+    repo.mkdir()
+    (repo / "module.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (tmp_path / "empty").mkdir()
+    packet = tmp_path / "packet"
+    completed = subprocess.run(
+        [str(python), _load_tool().__file__, "--repo-root", str(repo), "--output-dir", str(packet)],
+        env={**os.environ, "PATH": str(tmp_path / "empty")},
+        capture_output=True,
+        text=True,
+        timeout=time_limit(600),
+        check=False,
+    )
+    assert completed.returncode == 1, completed.stdout + completed.stderr
+    report = json.loads((packet / "security/reuse.json").read_text(encoding="utf-8"))
+    assert report["non_compliant"]["missing_licensing_info"] == ["module.py"]
 
 
 def test_a_file_without_licensing_information_fails_the_lane(tmp_path: Path) -> None:
