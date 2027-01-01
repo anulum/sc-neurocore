@@ -13965,7 +13965,7 @@ Read the bounded metadata and retain its exact bytes for verification.
 Yield bounded frames and verify the file digest and end of input.
 
 ### Function `write_codec_file(stream, header, packets)`
-Write framed packets and return the digest covering metadata and payload.
+Write framed packets with strict JSON metadata and return the metadata and payload digest.
 
 ### Function `atomic_codec_output(path, source, overwrite)`
 Stage a complete sibling file and publish atomically after successful work.
@@ -14007,18 +14007,22 @@ Select a codec and describe acquisition geometry.
 
 Attributes
 ----------
-codec, variant
-    Catalogue name and optional named variant.
-frame_rows
+codec : str
+    Catalogue name.
+variant : str | None, default=None
+    Named variant or the default for this codec.
+frame_rows : int | None, default=None
     Maximum number of source rows per packet. The default is bounded by
     the source channel count.
-sample_rate_hz
+sample_rate_hz : int | None, default=None
     Acquisition rate in Hz. A WAV header supplies its own rate.
-rows, channels
-    Total declared geometry for sorted event CSV or legacy BCI RLE.
-codec_options
+rows : int | None, default=None
+    Declared time steps for sorted event CSV or legacy BCI RLE.
+channels : int | None, default=None
+    Declared channel count for sorted event CSV or legacy BCI RLE.
+codec_options : Mapping&#91;str, str | int&#93;, default=field(default_factory=dict)
     Settings to store in the packet file and validate against the codec.
-legacy_rle
+legacy_rle : bool, default=False
     Interpret the source as explicitly selected legacy BCI raster data.
 
 
@@ -14041,19 +14045,22 @@ Encode bounded source windows and publish the complete packet file.
 
 Parameters
 ----------
-source, destination
-    Input acquisition and distinct output file on the local filesystem.
-options
+source : Path
+    Input acquisition on the local filesystem.
+destination : Path
+    Output packet file distinct from the input.
+options : RecordingOptions
     Codec, variant and source geometry.
-backend
+backend : str, default="auto"
     Runtime backend selector supported by the selected codec and direction.
-overwrite
+overwrite : bool, default=False
     Permit atomic replacement of an existing destination after success.
-progress
+progress : Progress | None, default=None
     Optional callback with processed and total input rows, called after
     each window is encoded. Raising abandons the pending destination.
-max_output_bytes
-    Optional total file limit, including frame lengths, header and digest.
+max_output_bytes : int | None, default=None
+    Optional positive limit on the complete encoded file in bytes,
+    including frame lengths, header and digest. Equality is allowed.
 
 Returns
 -------
@@ -14097,14 +14104,16 @@ RecordingRefusal
 ValueError
     The codec options violate it.
 
-### Function `decode_recording(source, destination, *, backend, field_name, overwrite, progress, preview)`
+### Function `decode_recording(source, destination, *, backend, field_name, overwrite, progress, preview, max_decoded_bytes)`
 Verify every packet and optionally export decoded fields atomically.
 
 Parameters
 ----------
-source, destination
-    Framed packet file and optional NPY or NPZ output. Omit the output
-    to verify the file without writing an export.
+source : Path
+    Framed packet file to verify.
+destination : Path | None, default=None
+    Optional NPY or NPZ output. Omit it to verify without exporting.
+    An unavailable field or incompatible export format raises ``ValueError``.
 backend : str, default="auto"
     Runtime backend selector for decoding.
 field_name : str, default="all"
@@ -14118,6 +14127,13 @@ preview : Preview | None, default=None
     the decoded fields. Collect only the preview needed. The file is
     unverified until this function returns. Raising in either callback
     abandons the export.
+max_decoded_bytes : int | None, default=None
+    Optional positive limit on the combined bytes of all decoded arrays.
+    Verification and single-field exports count every field. Archive
+    headers, temporary storage and decoder working memory are separate.
+    An invalid limit raises ``ValueError``. If the arrays exceed the limit,
+    the reader raises ``RecordingRefusal`` with reason ``decoded_limit``
+    before the first packet, callback or pending export.
 
 Returns
 -------
@@ -14133,7 +14149,19 @@ Selected encoder and callable for the next source window.
 
 
 ### Class `FileDecoder`
-Selected decoder and callable for the next packet and its source rows.
+Decode successive packets with a known output layout.
+
+Attributes
+----------
+backend : str
+    Selected implementation.
+native_scope : str
+    Part of decoding performed by the native implementation.
+decode : Callable&#91;&#91;bytes, int&#93;, dict&#91;str, Samples&#93;&#93;
+    Decode a packet with the specified number of source rows.
+fields : tuple&#91;OutputField, ...&#93;, default=()
+    Complete recording layout from ``make_file_decoder``. The empty
+    default keeps direct construction without a file header available.
 
 
 ### Function `check_file_options(header)`
@@ -14142,11 +14170,50 @@ Reject unsupported or incompatible settings before constructing any codec.
 ### Function `make_file_encoder(header, backend)`
 Create an encoder that retains stream state only for stateful families.
 
-### Function `make_file_decoder(header, backend)`
-Create a file decoder and match decoded window dimensions to metadata.
+### Function `make_file_decoder(header, backend, *, max_decoded_bytes)`
+Select a decoder and retain the complete layout checked for export.
+
+Parameters
+----------
+header : CodecFileHeader
+    Dimensions, variant and options read from the recording.
+backend : str
+    Requested packet decoder or ``auto``.
+max_decoded_bytes : int | None, default=None
+    Optional positive byte limit across all fields. Invalid limits
+    raise ``ValueError``. An oversized recording causes a
+    ``RecordingRefusal`` before the backend is selected.
+
+Returns
+-------
+FileDecoder
+    Packet decoder with the layout of the full recording in ``fields``.
 
 ### Function `decoded_fields(header)`
 Describe all decoded fields using file geometries and canonical output dtypes.
+
+### Function `check_decoded_limit(header, max_decoded_bytes)`
+Check the combined array size before constructing a decoder.
+
+Parameters
+----------
+header : CodecFileHeader
+    Recording dimensions, variant and options from the source.
+max_decoded_bytes : int
+    Inclusive byte limit for all decoded values over the full recording,
+    even when the caller exports only one field.
+
+Returns
+-------
+tuple&#91;OutputField, ...&#93;
+    The exact layout used to calculate the combined byte count.
+
+Raises
+------
+ValueError
+    If the limit is not a positive integer.
+RecordingRefusal
+    If the codec or options are invalid or the fields exceed the limit.
 
 ---
 
@@ -43454,7 +43521,7 @@ exact Python float used by the simulation. mpi_rank is zero for a
 distributed aggregate and None for a local capture.
 
 - **descriptor_bytes**()
-  - Serialise the bounded, versioned metadata without machine-local paths.
+  - Write bounded, versioned JSON without nonfinite numbers or machine-local paths.
 
 ### Function `integer_sample_rate(step_seconds)`
 Return an integral sample rate that reproduces the represented step duration.
@@ -43465,9 +43532,11 @@ Reject incompatible and lossy parameters for an observed simulation.
 ### Function `verify_simulation_recording(descriptor)`
 Verify metadata and complete framing before handing the file to a decoder.
 
+An ``OSError`` propagates if either the descriptor or the codec file cannot be read.
+
 Parameters
 ----------
-descriptor
+descriptor : Path
     JSON descriptor placed beside its content-addressed codec file.
 
 Returns
@@ -43480,8 +43549,6 @@ Raises
 ValueError
     The metadata, file length, digest, packet framing or declared
     geometry is invalid or inconsistent.
-OSError
-    The descriptor or its codec file cannot be opened.
 
 ---
 

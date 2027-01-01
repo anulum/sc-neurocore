@@ -39,7 +39,6 @@ max_complexity = 10
 "src/sc_neurocore/bridges/local_llm.py::LocalLLMBridge.chat" = 11
 "src/sc_neurocore/chip_compiler/compiler.py::compile_for_chip" = 11
 "src/sc_neurocore/chiplet/rtl.py::_validate_inputs" = 15
-"src/sc_neurocore/cli/codec/recording.py::decode_recording" = 12
 "src/sc_neurocore/cli/codec/routes.py::check_file_options" = 11
 "src/sc_neurocore/cli/commands/compile.py::compile_loaded_nir_network" = 15
 "src/sc_neurocore/cli/commands/deploy.py::_deploy_model" = 14

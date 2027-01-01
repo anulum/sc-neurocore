@@ -41,8 +41,6 @@ SOURCE = Path(__file__).resolve().parents[1] / "src" / "sc_neurocore"
 WAITING = {
     "asic_flow/flow.py",
     "bridges/dna_io.py",
-    "cli/codec/file.py",
-    "cli/commands/codec.py",
     "compiler/compiler_impl.py",
     "compiler/formal_evidence.py",
     "compiler/guarantee_summary.py",
@@ -54,7 +52,6 @@ WAITING = {
     "compiler/intelligence/provenance_chain.py",
     "compiler/wide_exponential_ranges.py",
     "ir/scnir_schema.py",
-    "network/spike_recording_descriptor.py",
     "neurons/evidence_references.py",
     "neurons/universal_dsl.py",
     "nir_bridge/graph_identity.py",

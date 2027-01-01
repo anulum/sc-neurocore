@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Recording benchmark packet identities
@@ -14,12 +14,64 @@ import hashlib
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 from benchmarks.bench_codec_cli import CLI_SOURCES, Comparison, Reference, expected_content
-from benchmarks.bench_codec_file_workflows import FILE_SOURCES
+from benchmarks.bench_codec_file_workflows import FILE_SOURCES, CommandLimits
 from tools.installed_codec_acceptance import codec_source_hashes
 
 from sc_neurocore.cli import main
+
+
+def test_file_workflow_limits_reach_the_measured_commands(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Make each stage reject one byte too few and admit the exact measured size.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Area for the input, calibration file, measured packet file and export.
+    capsys : pytest.CaptureFixture[str]
+        Verification receipts and diagnostics from the recording commands.
+    """
+    values = np.arange(32, dtype=np.int8).reshape(8, 4) % 2
+    source, packet, export = tmp_path / "a.npy", tmp_path / "b.sc-codec", tmp_path / "c.npz"
+    np.save(source, values, allow_pickle=False)
+    encode = ["codec", "encode", str(source), str(packet), "--codec", "aer", "--backend", "python"]
+    decode = ["codec", "decode", str(packet), str(export), "--backend", "python"]
+    unlimited = CommandLimits()
+    assert main([*encode, *unlimited.encode_arguments()]) == 0
+    size = packet.stat().st_size
+    assert json.loads(capsys.readouterr().out)["bytes"] == size
+    assert main([*decode, *unlimited.decode_arguments()]) == 0
+    assert json.loads(capsys.readouterr().out)["verified"]
+    with np.load(export, allow_pickle=False) as fields:
+        np.testing.assert_array_equal(fields["raster"], values)
+    packet.unlink()
+    export.unlink()
+
+    short = CommandLimits(size - 1, values.nbytes - 1)
+    exact = CommandLimits(size, values.nbytes)
+    assert main([*encode, *short.encode_arguments()]) == 1
+    assert "encoded recording exceeds" in json.loads(capsys.readouterr().err)["error"]
+    assert not packet.exists()
+    assert main([*encode, *exact.encode_arguments()]) == 0
+    assert main([*decode, *short.decode_arguments()]) == 1
+    assert "decoded recording needs" in json.loads(capsys.readouterr().err)["error"]
+    assert not export.exists()
+    assert main([*decode, *exact.decode_arguments()]) == 0
+    with np.load(export, allow_pickle=False) as fields:
+        np.testing.assert_array_equal(fields["raster"], values)
+
+
+def test_invalid_file_workflow_limits_fail_before_measurement() -> None:
+    """Refuse a nonpositive or boolean byte limit for either command."""
+    for limit in (0, -1, True):
+        with pytest.raises(ValueError, match="positive integers"):
+            CommandLimits(max_output_bytes=limit)
+        with pytest.raises(ValueError, match="positive integers"):
+            CommandLimits(max_decoded_bytes=limit)
 
 
 @pytest.mark.parametrize("variant", ["full", "waveform", "spike"])

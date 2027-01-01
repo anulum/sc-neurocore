@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Spike codec library -->
@@ -16,6 +16,22 @@ For NPY recording files, `open_recording_source` and `encode_recording`
 check that the file contains exactly the declared array before mapping
 samples. A short payload raises `ValueError` with both byte counts before
 the first progress callback. The destination remains unchanged.
+
+To cap an encoded file, pass `max_output_bytes` to `encode_recording` or
+`encode_recording_windows`. To cap the arrays represented by a packet file,
+pass `max_decoded_bytes` to `decode_recording` in
+`sc_neurocore.cli.codec.recording`. Both limits take positive integers,
+accept equality and default to `None`. Verification and single-field export
+count the full recording. If it is too large, the reader raises
+`RecordingRefusal` with reason `decoded_limit` before decoding packets or
+calling preview or progress callbacks. The writer uses reason `output_limit`
+for an oversized encoded file. See the [byte limits](../guides/spike_codec_cli.md#recording-byte-limits)
+for an example and the storage costs to budget separately.
+
+For packet-by-packet reading, pass the same `max_decoded_bytes` to
+`make_file_decoder` in `sc_neurocore.cli.codec.routes`. Its `fields`
+tuple describes the complete arrays checked against the limit. Keep
+reading to the end of the stream to verify the file digest.
 
 All eight families require observed samples. A NumPy masked array with
 a clear mask produces the same packets as its underlying array. A masked

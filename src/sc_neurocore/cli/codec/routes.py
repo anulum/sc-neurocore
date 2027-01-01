@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Codec runtime routes for files
@@ -14,6 +14,8 @@ import struct
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol, cast
+
+import numpy as np
 
 from sc_neurocore.spike_codec import (
     CompressionResult,
@@ -62,11 +64,25 @@ class FileEncoder:
 
 @dataclass(frozen=True, slots=True)
 class FileDecoder:
-    """Selected decoder and callable for the next packet and its source rows."""
+    """Decode successive packets with a known output layout.
+
+    Attributes
+    ----------
+    backend : str
+        Selected implementation.
+    native_scope : str
+        Part of decoding performed by the native implementation.
+    decode : Callable[[bytes, int], dict[str, Samples]]
+        Decode a packet with the specified number of source rows.
+    fields : tuple[OutputField, ...], default=()
+        Complete recording layout from ``make_file_decoder``. The empty
+        default keeps direct construction without a file header available.
+    """
 
     backend: str
     native_scope: str
     decode: Callable[[bytes, int], dict[str, Samples]]
+    fields: tuple[OutputField, ...] = ()
 
 
 @refused_as("codec_options")
@@ -195,11 +211,43 @@ def _field(values: Samples | None, rows: int, channels: int) -> Samples:
     return values
 
 
-@refused_as("codec_options")
-def make_file_decoder(header: CodecFileHeader, backend: str) -> FileDecoder:
-    """Create a file decoder and match decoded window dimensions to metadata."""
-    check_file_options(header)
+def make_file_decoder(
+    header: CodecFileHeader, backend: str, *, max_decoded_bytes: int | None = None
+) -> FileDecoder:
+    """Select a decoder and retain the complete layout checked for export.
+
+    Parameters
+    ----------
+    header : CodecFileHeader
+        Dimensions, variant and options read from the recording.
+    backend : str
+        Requested packet decoder or ``auto``.
+    max_decoded_bytes : int | None, default=None
+        Optional positive byte limit across all fields. Invalid limits
+        raise ``ValueError``. An oversized recording causes a
+        ``RecordingRefusal`` before the backend is selected.
+
+    Returns
+    -------
+    FileDecoder
+        Packet decoder with the layout of the full recording in ``fields``.
+    """
+    if max_decoded_bytes is None:
+        check_file_options(header)
+        layout = None
+    else:
+        layout = check_decoded_limit(header, max_decoded_bytes)
     _backend(header, backend, encoding=False)
+    if layout is None:
+        layout = decoded_fields(header)
+    return _bind_decoder(header, backend, layout)
+
+
+@refused_as("codec_options")
+def _bind_decoder(
+    header: CodecFileHeader, backend: str, layout: tuple[OutputField, ...]
+) -> FileDecoder:
+    """Bind the packet reader after validating options and any requested byte limit."""
     channels = header.channels
     if header.codec == "spike_events":
         _, bins, periods, groups = _event_layout(header)
@@ -229,7 +277,7 @@ def make_file_decoder(header: CodecFileHeader, backend: str) -> FileDecoder:
                 fields["offsets"] = _field(window.offsets, count, channels)
             return fields
 
-        return FileDecoder(events.backend, _scope(header, events.backend), decode_events)
+        return FileDecoder(events.backend, _scope(header, events.backend), decode_events, layout)
     if header.codec == "lossless_stream":
         lossless = LosslessStreamDecoder(
             channels,
@@ -241,10 +289,12 @@ def make_file_decoder(header: CodecFileHeader, backend: str) -> FileDecoder:
         def decode_lossless(packet: bytes, rows: int) -> dict[str, Samples]:
             return {"waveform": _field(lossless.decode(packet, rows), rows, channels)}
 
-        return FileDecoder(lossless.backend, _scope(header, lossless.backend), decode_lossless)
+        return FileDecoder(
+            lossless.backend, _scope(header, lossless.backend), decode_lossless, layout
+        )
     if header.codec == "waveform":
         scope = WaveformCodec.decoder_scope(backend)
-        fields = tuple(field.name for field in decoded_fields(header))
+        fields = tuple(field.name for field in layout)
 
         def decode_waveform(packet: bytes, rows: int) -> dict[str, Samples]:
             window = WaveformCodec.decompress(packet, max_samples=rows * channels, backend=backend)
@@ -253,14 +303,14 @@ def make_file_decoder(header: CodecFileHeader, backend: str) -> FileDecoder:
             values = {"waveform": window.waveform, "spikes": window.spike_raster}
             return {name: _field(values[name], rows, channels) for name in fields}
 
-        return FileDecoder("python" if scope == "none" else "rust", scope, decode_waveform)
+        return FileDecoder("python" if scope == "none" else "rust", scope, decode_waveform, layout)
     raster = _raster(header, backend)
 
     def decode_raster(packet: bytes, rows: int) -> dict[str, Samples]:
         _raster_shape(packet, header.codec, (rows, channels))
         return {"raster": _field(raster.decompress(packet, rows, channels), rows, channels)}
 
-    return FileDecoder(raster.backend, _scope(header, raster.backend), decode_raster)
+    return FileDecoder(raster.backend, _scope(header, raster.backend), decode_raster, layout)
 
 
 def decoded_fields(header: CodecFileHeader) -> tuple[OutputField, ...]:
@@ -285,3 +335,39 @@ def decoded_fields(header: CodecFileHeader) -> tuple[OutputField, ...]:
             return (spikes,)
         return (OutputField("waveform", rows, channels, "<f4"), spikes)
     return (OutputField("raster", rows, channels, "|i1"),)
+
+
+def check_decoded_limit(header: CodecFileHeader, max_decoded_bytes: int) -> tuple[OutputField, ...]:
+    """Check the combined array size before constructing a decoder.
+
+    Parameters
+    ----------
+    header : CodecFileHeader
+        Recording dimensions, variant and options from the source.
+    max_decoded_bytes : int
+        Inclusive byte limit for all decoded values over the full recording,
+        even when the caller exports only one field.
+
+    Returns
+    -------
+    tuple[OutputField, ...]
+        The exact layout used to calculate the combined byte count.
+
+    Raises
+    ------
+    ValueError
+        If the limit is not a positive integer.
+    RecordingRefusal
+        If the codec or options are invalid or the fields exceed the limit.
+    """
+    if type(max_decoded_bytes) is not int or max_decoded_bytes <= 0:
+        raise ValueError("decoded recording limit must be a positive integer")
+    check_file_options(header)
+    layout = decoded_fields(header)
+    size = sum(field.rows * field.channels * np.dtype(field.dtype).itemsize for field in layout)
+    if size > max_decoded_bytes:
+        raise RecordingRefusal(
+            "decoded_limit",
+            f"decoded recording needs {size} bytes, exceeding the limit of {max_decoded_bytes}",
+        )
+    return layout

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Simulation spike recording metadata
@@ -101,7 +101,7 @@ class SimulationSpikeRecording:
     mpi_rank: int | None
 
     def descriptor_bytes(self) -> bytes:
-        """Serialise the bounded, versioned metadata without machine-local paths."""
+        """Write bounded, versioned JSON without nonfinite numbers or machine-local paths."""
         data = json.dumps(
             {
                 "schema_version": _SCHEMA,
@@ -116,6 +116,7 @@ class SimulationSpikeRecording:
             },
             separators=(",", ":"),
             sort_keys=True,
+            allow_nan=False,
         ).encode("utf-8")
         if len(data) > _MAX_DESCRIPTOR_BYTES:
             raise ValueError("simulation recording descriptor exceeds its size limit")
@@ -164,9 +165,11 @@ def _verify_codec(stream: BinaryIO, recording: SimulationSpikeRecording) -> None
 def verify_simulation_recording(descriptor: Path) -> SimulationSpikeRecording:
     """Verify metadata and complete framing before handing the file to a decoder.
 
+    An ``OSError`` propagates if either the descriptor or the codec file cannot be read.
+
     Parameters
     ----------
-    descriptor
+    descriptor : Path
         JSON descriptor placed beside its content-addressed codec file.
 
     Returns
@@ -179,8 +182,6 @@ def verify_simulation_recording(descriptor: Path) -> SimulationSpikeRecording:
     ValueError
         The metadata, file length, digest, packet framing or declared
         geometry is invalid or inconsistent.
-    OSError
-        The descriptor or its codec file cannot be opened.
     """
     with descriptor.open("rb") as stream:
         data = stream.read(_MAX_DESCRIPTOR_BYTES + 1)

@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — Benchmark commands and measurement conditions
@@ -283,6 +283,16 @@ and settings as the codec-only matrix. Each measured pair publishes a
 framed recording and an NPZ export. Before retaining a sample, the
 runner checks the compressor-specific reference payload and compares the exported fields.
 [Measured file workflow results and hardware](../docs/benchmarks/BENCHMARKS.md#cold-process-codec-file-workflows).
+
+For a second run with [recording byte limits](../docs/guides/spike_codec_cli.md#recording-byte-limits),
+choose a new output file and add `--max-output-bytes 1048576 --max-decoded-bytes 2097152`.
+The encoder limits the complete file. The decoder limits all array values
+in a recording together. The report records both settings under `limits`.
+An omitted limit appears as `null` and leaves the corresponding command
+unchanged. If any input exceeds a limit the runner stops without writing
+a comparison. Keep runs with different settings separate. The earlier
+Linux and Windows reports linked above predate these options. They
+measure the commands without limits.
 
 ### Windows codec measurements
 

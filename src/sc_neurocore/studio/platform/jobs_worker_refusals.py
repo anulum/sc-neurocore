@@ -27,7 +27,6 @@ from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.recording_limits import MAX_RECORDING_BYTES
 from sc_neurocore.studio.platform.worker_host import WorkerStartLate
 from sc_neurocore.studio.recording_refusals import (
-    RECORDING_DECODED_LIMIT,
     RECORDING_REFUSED,
     RECORDING_SEED_CHANGED,
 )
@@ -169,7 +168,6 @@ _MESSAGES = {
     "recording_source": "Recording source is unavailable or exceeds its limit.",
     "recording_result_size": "Recording result exceeds its configured size limit.",
     "recording_seed_changed": RECORDING_SEED_CHANGED,
-    "recording_decoded_limit": RECORDING_DECODED_LIMIT,
     **{f"recording_{reason}": sentence for reason, sentence in RECORDING_REFUSED.items()},
 }
 _CODES = {message: code for code, message in _MESSAGES.items()}

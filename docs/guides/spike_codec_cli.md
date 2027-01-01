@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Recording codec commands -->
@@ -11,7 +11,10 @@
 The installed `sc-neurocore codec` command works with the same catalogue and
 packets as the Python API. Single-file commands report JSON on standard
 output and send processing errors as JSON to standard error with a nonzero
-status. Batch verification reports each file on standard output. Use
+status. The command and the codec file header reject nonfinite JSON numbers
+such as `NaN` and `Infinity`. This rule applies to metadata and reports.
+Each codec defines which sample values it accepts.
+Batch verification reports each file on standard output. Use
 `--help` on any action to list its arguments.
 
 ```bash
@@ -205,9 +208,26 @@ that prevent the destination from being replaced. Then retry from the
 original input. A complete progress report can precede a failed write
 or rename.
 
-For `encode_recording`, the `max_output_bytes` limit includes
-the header, packet lengths and final digest. A limit equal to the complete
-encoded size permits the write.
+### Recording byte limits
+
+Use `--max-output-bytes` on `encode` to limit the complete file, including
+the header, packet lengths and final digest. The Python writers
+`encode_recording` and `encode_recording_windows` take `max_output_bytes`.
+
+Use `--max-decoded-bytes` on `verify`, `verify-many` and `decode`, or
+`max_decoded_bytes` on `decode_recording`, to limit the combined size of
+the decoded arrays. The reader checks the header before decoding the
+first packet or creating an export. It counts every field, even with
+`--field`. For example, a full waveform with 1,000 rows and two channels
+has 8,000 bytes of float32 samples and 2,000 bytes of int8 spikes.
+Exporting only the spikes still needs a limit of at least 10,000 bytes.
+Event arrays count complete bins and power periods across frame boundaries.
+
+Both limits are optional positive integers in bytes. A file exactly at
+the limit is accepted. If the limit is exceeded, the destination stays
+unchanged. The decoded size excludes array headers, archive overhead,
+temporary files and the memory used by the decoder. Budget for these
+separately.
 
 During verification, the reader releases each packet and decoded frame
 before reading the next packet. Keeping a preview array also keeps its
@@ -243,8 +263,8 @@ Encode a continuous lossless recording or extract events
 and band power:
 
 ```bash
-sc-neurocore codec encode signal.wav stream.sc-codec --codec lossless_stream
-sc-neurocore codec decode stream.sc-codec samples.npy --field waveform
+sc-neurocore codec encode signal.wav stream.sc-codec --codec lossless_stream --max-output-bytes 1048576
+sc-neurocore codec decode stream.sc-codec samples.npy --field waveform --max-decoded-bytes 4194304
 sc-neurocore codec encode signal.wav detections.sc-codec --codec spike_events --variant sample
 sc-neurocore codec decode detections.sc-codec detections.npz
 sc-neurocore codec decode detections.sc-codec power.npy --field power
@@ -311,6 +331,9 @@ directories alone.
 
 With the package installed, run `examples/codec_batch.py` from the matching
 source checkout. It calls the same recording API as the single-file commands.
+Use `--max-output-bytes` for each encoded file or `--max-decoded-bytes` for
+each decoded recording. If one input exceeds the limit, the next input
+still gets the full allowance.
 Use it when many small inputs share one set of settings. For example, put two
 binary raster arrays in the working directory and choose two existing output
 directories named `packets` and `arrays`.
@@ -366,9 +389,10 @@ Return to the working directory where you encoded `raster.sc-codec` and
 `events.sc-codec`, or give the full paths to both files.
 
 ```bash
-sc-neurocore codec verify-many raster.sc-codec events.sc-codec --backend python
+sc-neurocore codec verify-many raster.sc-codec events.sc-codec --backend python --max-decoded-bytes 4194304
 ```
 
+The example allows up to 4 MiB of decoded data per file.
 The command flushes one JSON line per completed request to standard output.
 Each line gives the zero-based `index`, the `input` path and `verified`.
 Success includes the usual verification fields. A failed file includes

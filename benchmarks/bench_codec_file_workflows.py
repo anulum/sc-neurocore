@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Cold-process codec file workflow benchmark
@@ -19,7 +19,7 @@ import platform
 import subprocess
 import sys
 import sysconfig
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -37,9 +37,50 @@ FILE_SOURCES = (
 )
 
 
+@dataclass(frozen=True)
+class CommandLimits:
+    """Apply the same byte limits to both backends of every measured case.
+
+    Attributes
+    ----------
+    max_output_bytes : int | None, default=None
+        Inclusive size of the encoded file, including its framing.
+    max_decoded_bytes : int | None, default=None
+        Inclusive combined size of the decoded arrays.
+    """
+
+    max_output_bytes: int | None = None
+    max_decoded_bytes: int | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse invalid settings before timing any commands."""
+        for limit in (self.max_output_bytes, self.max_decoded_bytes):
+            if limit is not None and (type(limit) is not int or limit <= 0):
+                raise ValueError("recording byte limits must be positive integers")
+
+    def encode_arguments(self) -> tuple[str, ...]:
+        """Return the file size option for each fresh encoder process."""
+        if self.max_output_bytes is None:
+            return ()
+        return "--max-output-bytes", str(self.max_output_bytes)
+
+    def decode_arguments(self) -> tuple[str, ...]:
+        """Return the combined field size option for each fresh decoder process."""
+        if self.max_decoded_bytes is None:
+            return ()
+        return "--max-decoded-bytes", str(self.max_decoded_bytes)
+
+
 def _measure(
-    clock: Path | None, command: Path, work: Path, row: Comparison, repetitions: int, legacy: bool
+    clock: Path | None,
+    command: Path,
+    work: Path,
+    row: Comparison,
+    repetitions: int,
+    legacy: bool,
+    limits: CommandLimits,
 ) -> dict[str, object]:
+    """Time each backend under the same limits and require identical file contents."""
     from benchmarks.bench_codec_cli import _sha
     from benchmarks.codec_file_workflow import (
         artifacts,
@@ -69,6 +110,7 @@ def _measure(
                 str(path),
                 str(archive),
                 *encode_options(settings, legacy, backend),
+                *limits.encode_arguments(),
             )
             decode, verified = timed_command(
                 clock,
@@ -80,6 +122,7 @@ def _measure(
                 str(decoded),
                 "--backend",
                 backend,
+                *limits.decode_arguments(),
             )
             if (
                 saved.get("backend") != backend
@@ -136,10 +179,16 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--processor", required=True)
     parser.add_argument("--repetitions", type=int, default=5)
+    parser.add_argument("--max-output-bytes", type=int, help="maximum bytes per encoded file")
+    parser.add_argument("--max-decoded-bytes", type=int, help="maximum array bytes per recording")
     parser.add_argument(
         "--time-command", type=Path, default=None if os.name == "nt" else Path("/usr/bin/time")
     )
     args = parser.parse_args()
+    try:
+        limits = CommandLimits(args.max_output_bytes, args.max_decoded_bytes)
+    except ValueError as error:
+        parser.error(str(error))
     benchmarks = Path(__file__).resolve().parent
     checkout = benchmarks.parent
     if not sys.flags.isolated or Path.cwd().resolve().is_relative_to(checkout):
@@ -196,7 +245,7 @@ def main() -> None:
         work = Path(directory)
         _make_inputs(benchmarks, work)
         cases = [
-            _measure(args.time_command, console, work, row, args.repetitions, legacy)
+            _measure(args.time_command, console, work, row, args.repetitions, legacy, limits)
             for entries, legacy in (
                 (reference["variants"], False),
                 (reference["legacy_raster_variants"], True),
@@ -209,6 +258,7 @@ def main() -> None:
         "finished_utc": datetime.now(UTC).isoformat(),
         "scope": "fresh console process per stage, normal filesystem cache, atomic file publication",
         "repetitions": args.repetitions,
+        "limits": asdict(limits),
         "host": {
             "processor": args.processor,
             "platform": platform.platform(),

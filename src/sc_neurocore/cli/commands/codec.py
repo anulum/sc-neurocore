@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Installed codec commands
@@ -101,10 +101,16 @@ def _inspect(args: argparse.Namespace) -> dict[str, object]:
 
 
 def _encode(args: argparse.Namespace) -> dict[str, object]:
+    """Write the framed recording within the requested total file size."""
     from ..codec.recording import encode_recording
 
     result = encode_recording(
-        args.input, args.output, _source_options(args), backend=args.backend, overwrite=args.force
+        args.input,
+        args.output,
+        _source_options(args),
+        backend=args.backend,
+        overwrite=args.force,
+        max_output_bytes=args.max_output_bytes,
     )
     return {
         "file": asdict(result.header),
@@ -116,15 +122,18 @@ def _encode(args: argparse.Namespace) -> dict[str, object]:
 
 
 def _read(args: argparse.Namespace) -> dict[str, object]:
+    """Apply the same decoded size limit to verification and export."""
     from ..codec.recording import decode_recording
 
     output: Path | None = args.output
-    if output is None:
-        result = decode_recording(args.input, backend=args.backend)
-    else:
-        result = decode_recording(
-            args.input, output, backend=args.backend, field_name=args.field, overwrite=args.force
-        )
+    result = decode_recording(
+        args.input,
+        output,
+        backend=args.backend,
+        field_name=args.field if output is not None else "all",
+        overwrite=output is not None and args.force,
+        max_decoded_bytes=args.max_decoded_bytes,
+    )
     return {
         "file": asdict(result.header),
         "backend": result.backend,
@@ -211,14 +220,16 @@ def _verify_many(args: argparse.Namespace) -> int:
         raise ValueError(f"verify-many accepts at most {_MAX_VERIFY_FILES} files")
     status = 0
     for index, path in enumerate(args.inputs):
-        request = argparse.Namespace(input=path, output=None, backend=args.backend)
+        request = argparse.Namespace(
+            input=path, output=None, backend=args.backend, max_decoded_bytes=args.max_decoded_bytes
+        )
         try:
             result = _read(request)
         except _PROCESSING_ERRORS as error:
             status = 1
             result = {"verified": False, **_failure(error)}
         receipt = {"index": index, "input": str(path), **result}
-        print(json.dumps(receipt, sort_keys=True), flush=True)
+        print(json.dumps(receipt, sort_keys=True, allow_nan=False), flush=True)
     return status
 
 
@@ -230,12 +241,12 @@ def _report(
         result = execute(args)
         if isinstance(result, int):
             return result
-        print(json.dumps(result, sort_keys=True))
+        print(json.dumps(result, sort_keys=True, allow_nan=False))
     except KeyboardInterrupt:
-        print(json.dumps({"error": "codec command interrupted"}), file=sys.stderr)
+        print(json.dumps({"error": "codec command interrupted"}, allow_nan=False), file=sys.stderr)
         return 130
     except _PROCESSING_ERRORS as error:
-        print(json.dumps(_failure(error)), file=sys.stderr)
+        print(json.dumps(_failure(error), allow_nan=False), file=sys.stderr)
         return 1
     return 0
 
@@ -284,6 +295,9 @@ def add_codec_commands(subparsers: argparse._SubParsersAction[argparse.ArgumentP
         "--force", action="store_true", help="replace the destination after success"
     )
     encode.add_argument("--backend", choices=(*_BACKENDS, "gpu"), default="auto")
+    encode.add_argument(
+        "--max-output-bytes", type=int, metavar="BYTES", help="limit the complete encoded file"
+    )
     encode.set_defaults(handler=lambda args: _report(args, _encode))
 
     decode = commands.add_parser("decode", help="verify and decode packet data to NumPy arrays")
@@ -297,20 +311,25 @@ def add_codec_commands(subparsers: argparse._SubParsersAction[argparse.ArgumentP
     decode.add_argument(
         "--force", action="store_true", help="replace the destination after success"
     )
-    decode.add_argument("--backend", choices=_BACKENDS, default="auto")
     decode.set_defaults(handler=lambda args: _report(args, _read))
 
     verify = commands.add_parser("verify", help="check integrity and decode every packet")
     verify.add_argument("input", type=Path)
-    verify.add_argument("--backend", choices=_BACKENDS, default="auto")
     verify.set_defaults(handler=lambda args: _report(args, _read), output=None)
 
     many = commands.add_parser(
         "verify-many", help=f"verify up to {_MAX_VERIFY_FILES} recordings and emit JSON Lines"
     )
     many.add_argument("inputs", type=Path, nargs="+", metavar="FILE")
-    many.add_argument("--backend", choices=_BACKENDS, default="auto")
     many.set_defaults(handler=lambda args: _report(args, _verify_many))
+    for reader in (decode, verify, many):
+        reader.add_argument("--backend", choices=_BACKENDS, default="auto")
+        reader.add_argument(
+            "--max-decoded-bytes",
+            type=int,
+            metavar="BYTES",
+            help="limit the combined size of all decoded fields per recording",
+        )
 
     benchmark = commands.add_parser("benchmark", help="time matched codec round trips")
     _add_source(benchmark)

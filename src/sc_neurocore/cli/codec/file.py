@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Framed codec files
@@ -150,10 +150,12 @@ def iter_codec_packets(
 
 
 def write_codec_file(stream: BinaryIO, header: CodecFileHeader, packets: Iterable[bytes]) -> str:
-    """Write framed packets and return the digest covering metadata and payload."""
+    """Write framed packets with strict JSON metadata and return the metadata and payload digest."""
     # The frozen header still holds a mutable dictionary.
     _check_options(header.options)
-    metadata = json.dumps(asdict(header), separators=(",", ":"), sort_keys=True).encode("utf-8")
+    metadata = json.dumps(
+        asdict(header), separators=(",", ":"), sort_keys=True, allow_nan=False
+    ).encode("utf-8")
     prefix = _MAGIC + _LENGTH.pack(_bounded_size(len(metadata), _MAX_HEADER, "header")) + metadata
     digest = hashlib.sha256(prefix)
     stream.write(prefix)

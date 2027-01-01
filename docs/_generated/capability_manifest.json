@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6190
+    "test_files": 6191
   },
   "documentation": {
     "public_pages": [
@@ -4660,6 +4660,7 @@
       "tests/test_codec_observations.py",
       "tests/test_codec_raster_benchmarks.py",
       "tests/test_codec_recording.py",
+      "tests/test_codec_recording_limits.py",
       "tests/test_codec_recording_metadata.py",
       "tests/test_codec_registry_codec_registry.py",
       "tests/test_codec_registry_recommend_codec.py",

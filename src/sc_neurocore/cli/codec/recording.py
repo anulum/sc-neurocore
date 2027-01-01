@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Recording codec operations
@@ -43,18 +43,22 @@ class RecordingOptions:
 
     Attributes
     ----------
-    codec, variant
-        Catalogue name and optional named variant.
-    frame_rows
+    codec : str
+        Catalogue name.
+    variant : str | None, default=None
+        Named variant or the default for this codec.
+    frame_rows : int | None, default=None
         Maximum number of source rows per packet. The default is bounded by
         the source channel count.
-    sample_rate_hz
+    sample_rate_hz : int | None, default=None
         Acquisition rate in Hz. A WAV header supplies its own rate.
-    rows, channels
-        Total declared geometry for sorted event CSV or legacy BCI RLE.
-    codec_options
+    rows : int | None, default=None
+        Declared time steps for sorted event CSV or legacy BCI RLE.
+    channels : int | None, default=None
+        Declared channel count for sorted event CSV or legacy BCI RLE.
+    codec_options : Mapping[str, str | int], default=field(default_factory=dict)
         Settings to store in the packet file and validate against the codec.
-    legacy_rle
+    legacy_rle : bool, default=False
         Interpret the source as explicitly selected legacy BCI raster data.
     """
 
@@ -150,19 +154,22 @@ def encode_recording(
 
     Parameters
     ----------
-    source, destination
-        Input acquisition and distinct output file on the local filesystem.
-    options
+    source : Path
+        Input acquisition on the local filesystem.
+    destination : Path
+        Output packet file distinct from the input.
+    options : RecordingOptions
         Codec, variant and source geometry.
-    backend
+    backend : str, default="auto"
         Runtime backend selector supported by the selected codec and direction.
-    overwrite
+    overwrite : bool, default=False
         Permit atomic replacement of an existing destination after success.
-    progress
+    progress : Progress | None, default=None
         Optional callback with processed and total input rows, called after
         each window is encoded. Raising abandons the pending destination.
-    max_output_bytes
-        Optional total file limit, including frame lengths, header and digest.
+    max_output_bytes : int | None, default=None
+        Optional positive limit on the complete encoded file in bytes,
+        including frame lengths, header and digest. Equality is allowed.
 
     Returns
     -------
@@ -277,6 +284,19 @@ def encode_recording_windows(
     return EncodedRecording(header, encoder.backend, encoder.native_scope, size, digest)
 
 
+def _export_fields(
+    fields: tuple[OutputField, ...], field_name: str, suffix: str
+) -> tuple[OutputField, ...]:
+    """Select the arrays to publish after checking the full decoded layout."""
+    if field_name != "all":
+        fields = tuple(field for field in fields if field.name == field_name)
+        if not fields:
+            raise ValueError(f"decoded file has no {field_name!r} field")
+    if suffix not in (".npy", ".npz") or (suffix == ".npy" and len(fields) != 1):
+        raise ValueError("use .npz for multiple fields or select one field for .npy output")
+    return fields
+
+
 def decode_recording(
     source: Path,
     destination: Path | None = None,
@@ -286,14 +306,17 @@ def decode_recording(
     overwrite: bool = False,
     progress: Progress | None = None,
     preview: Preview | None = None,
+    max_decoded_bytes: int | None = None,
 ) -> DecodedRecording:
     """Verify every packet and optionally export decoded fields atomically.
 
     Parameters
     ----------
-    source, destination
-        Framed packet file and optional NPY or NPZ output. Omit the output
-        to verify the file without writing an export.
+    source : Path
+        Framed packet file to verify.
+    destination : Path | None, default=None
+        Optional NPY or NPZ output. Omit it to verify without exporting.
+        An unavailable field or incompatible export format raises ``ValueError``.
     backend : str, default="auto"
         Runtime backend selector for decoding.
     field_name : str, default="all"
@@ -307,19 +330,26 @@ def decode_recording(
         the decoded fields. Collect only the preview needed. The file is
         unverified until this function returns. Raising in either callback
         abandons the export.
+    max_decoded_bytes : int | None, default=None
+        Optional positive limit on the combined bytes of all decoded arrays.
+        Verification and single-field exports count every field. Archive
+        headers, temporary storage and decoder working memory are separate.
+        An invalid limit raises ``ValueError``. If the arrays exceed the limit,
+        the reader raises ``RecordingRefusal`` with reason ``decoded_limit``
+        before the first packet, callback or pending export.
 
     Returns
     -------
     DecodedRecording
         Verified recording metadata and the selected fields.
     """
-    from .routes import decoded_fields, make_file_decoder
+    from .routes import make_file_decoder
     from .samples import write_decoded_samples
 
     with source.open("rb") as stream:
         header, prefix = read_codec_header(stream)
-        decoder = make_file_decoder(header, backend)
-        fields = decoded_fields(header)
+        decoder = make_file_decoder(header, backend, max_decoded_bytes=max_decoded_bytes)
+        fields = decoder.fields
 
         def decode_window(start: int, rows: int, packet: bytes) -> dict[str, Samples]:
             """Keep preview references local to a single decoded window."""
@@ -346,13 +376,8 @@ def decode_recording(
             for frame in windows():
                 del frame  # Do not pin decoded arrays while reading the next frame.
         else:
-            if field_name != "all":
-                fields = tuple(field for field in fields if field.name == field_name)
-                if not fields:
-                    raise ValueError(f"decoded file has no {field_name!r} field")
             suffix = destination.suffix.lower()
-            if suffix not in (".npy", ".npz") or (suffix == ".npy" and len(fields) != 1):
-                raise ValueError("use .npz for multiple fields or select one field for .npy output")
+            fields = _export_fields(fields, field_name, suffix)
             with atomic_codec_output(destination, source, overwrite) as pending:
                 write_decoded_samples(pending, fields, windows(), archive=suffix == ".npz")
     return DecodedRecording(header, decoder.backend, decoder.native_scope, fields)

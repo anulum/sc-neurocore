@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Batch recording conversion
@@ -61,6 +61,12 @@ def _run_batch(argv: Sequence[str] | None) -> int:
     encode.add_argument("--channels", type=int)
     encode.add_argument("--legacy-rle", action="store_true")
     encode.add_argument("--option", action="append", default=[], metavar="NAME=VALUE")
+    encode.add_argument(
+        "--max-output-bytes", type=int, metavar="BYTES", help="limit each encoded file"
+    )
+    decode.add_argument(
+        "--max-decoded-bytes", type=int, metavar="BYTES", help="limit decoded data per recording"
+    )
     args = parser.parse_args(argv)
     if len(args.inputs) > MAX_FILES:
         parser.error(f"at most {MAX_FILES} inputs per batch")
@@ -110,7 +116,13 @@ def _run_batch(argv: Sequence[str] | None) -> int:
         }
         try:
             if options is not None:
-                saved = encode_recording(source, destination, options, backend=args.backend)
+                saved = encode_recording(
+                    source,
+                    destination,
+                    options,
+                    backend=args.backend,
+                    max_output_bytes=args.max_output_bytes,
+                )
                 receipt.update(
                     backend=saved.backend,
                     file=asdict(saved.header),
@@ -118,7 +130,12 @@ def _run_batch(argv: Sequence[str] | None) -> int:
                     content_sha256=saved.content_sha256,
                 )
             else:
-                loaded = decode_recording(source, destination, backend=args.backend)
+                loaded = decode_recording(
+                    source,
+                    destination,
+                    backend=args.backend,
+                    max_decoded_bytes=args.max_decoded_bytes,
+                )
                 receipt.update(
                     backend=loaded.backend,
                     file=asdict(loaded.header),

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Reasons the Studio gives for a refused recording
@@ -259,6 +259,46 @@ def test_an_encoded_recording_above_the_limit_is_refused_and_a_smaller_one_is_ke
 
     assert (grown["status"], grown["error"]) == ("failed", RECORDING_REFUSED["output_limit"])
     assert (kept["status"], kept["error"]) == ("completed", None)
+
+
+@pytest.mark.parametrize("action", ["encode", "inspect", "verify", "export"])
+def test_studio_counts_the_waveform_and_spikes_together(
+    client: TestClient, tmp_path: Path, action: str
+) -> None:
+    """Refuse two fields that each fit alone before publishing a preview or file.
+
+    Parameters
+    ----------
+    client : TestClient
+        Studio with a 4096-byte limit on recording data.
+    tmp_path : Path
+        Location for a small, valid recording of silence.
+    action : str
+        Operation requested from the recording worker.
+    """
+    samples = np.zeros((410, 2), dtype=np.int16)
+    waveform_bytes = samples.size * np.dtype(np.float32).itemsize
+    spike_bytes = samples.size * np.dtype(np.int8).itemsize
+    assert max(waveform_bytes, spike_bytes) < 4096 < waveform_bytes + spike_bytes
+    data = _npy(samples)
+    assert len(data) < 4096
+    if action == "encode":
+        job = _run(
+            client, "npy", data, action=action, codec="waveform", variant="full", backend="python"
+        )
+    else:
+        source = tmp_path / "silence.npy"
+        source.write_bytes(data)
+        packet = tmp_path / "silence.sc-codec"
+        encode_recording(source, packet, RecordingOptions("waveform", "full"), backend="python")
+        assert packet.stat().st_size < 4096
+        job = _run(client, "sc-codec", packet.read_bytes(), action=action, backend="python")
+    assert job["status"] == "failed", job
+    assert (
+        job["error"]
+        == "The decoded recording would exceed the size limit of this Studio installation."
+    )
+    assert job["result"] is None and job["artifacts"] == []
 
 
 def test_every_reason_of_the_readers_has_its_own_sentence() -> None:

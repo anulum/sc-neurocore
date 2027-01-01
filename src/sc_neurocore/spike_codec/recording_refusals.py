@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Reasons for refusing a recording
@@ -25,6 +25,7 @@ RecordingReason = Literal[
     "codec_options",
     "codec_samples",
     "codec_unknown",
+    "decoded_limit",
     "event_csv_header",
     "event_csv_line",
     "event_csv_order",

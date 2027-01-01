@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Supervised Studio recording operations
@@ -17,8 +17,6 @@ from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
 
-import numpy as np
-
 from sc_neurocore.cli.codec.file import CodecFileHeader, read_codec_header
 from sc_neurocore.cli.codec.recording import (
     decode_recording,
@@ -26,7 +24,7 @@ from sc_neurocore.cli.codec.recording import (
     open_recording_source,
     recording_header,
 )
-from sc_neurocore.cli.codec.routes import check_file_options, decoded_fields
+from sc_neurocore.cli.codec.routes import check_decoded_limit
 from sc_neurocore.cli.codec.samples import Samples
 from sc_neurocore.spike_codec.recording_refusals import RecordingRefusal
 from sc_neurocore.studio.event_recording import run_event_recording
@@ -34,7 +32,6 @@ from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.recording_limits import RECORDING_SUFFIX
 from sc_neurocore.studio.recording_refusals import (
-    RECORDING_DECODED_LIMIT,
     RECORDING_REFUSED,
     RECORDING_SEED_CHANGED,
 )
@@ -52,22 +49,11 @@ RECORDING_PREVIEW_ROWS = 32
 RECORDING_PREVIEW_CHANNELS = 8
 
 
-def _check_decoded_budget(header: CodecFileHeader, max_bytes: int) -> None:
-    """Validate the options and the full decoded shape before reading frames."""
-    check_file_options(header)
-    projected = sum(
-        field.rows * field.channels * np.dtype(field.dtype).itemsize
-        for field in decoded_fields(header)
-    )
-    if projected > max_bytes:
-        raise StudioJobRefused(RECORDING_DECODED_LIMIT)
-
-
 def _checked_header(source: Path, max_bytes: int) -> CodecFileHeader:
     """Read a bounded header and check its declared decoded layout."""
     with source.open("rb") as stream:
         header, _prefix = read_codec_header(stream)
-    _check_decoded_budget(header, max_bytes)
+    check_decoded_limit(header, max_bytes)
     return header
 
 
@@ -94,7 +80,6 @@ def _verify(
     export: Path | None,
 ) -> dict[str, object]:
     """Return previews only after the final packet and checksum pass."""
-    _checked_header(source, max_bytes)
     preview: dict[str, list[list[float | None]]] = {}
     started = time.perf_counter()
 
@@ -117,6 +102,7 @@ def _verify(
         backend="auto" if request.backend == "gpu" else request.backend,
         progress=lambda _rows, _total: context.check_cancelled(),
         preview=snapshot,
+        max_decoded_bytes=max_bytes,
     )
     return {
         "verified": True,
@@ -200,7 +186,7 @@ def _run(context: StudioJobContext, payload: Mapping[str, object]) -> dict[str, 
     if request.action == "encode":
         options = request.options()
         with open_recording_source(source, options) as samples:
-            _check_decoded_budget(recording_header(source, samples, options), max_bytes)
+            check_decoded_limit(recording_header(source, samples, options), max_bytes)
         staged = context.scratch_directory() / RECORDING_CODEC_ARTIFACT
         started = time.perf_counter()
         encoded = encode_recording(

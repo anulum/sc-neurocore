@@ -4942,6 +4942,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_codec_file_workflows.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "engine/rust-toolchain.toml",
@@ -4960,11 +4961,17 @@
         "requirements/maturin.txt",
         "requirements/runtime.txt",
         "requirements/wheels-test.txt",
+        "src/sc_neurocore/cli/codec/file.py",
+        "src/sc_neurocore/cli/codec/recording.py",
+        "src/sc_neurocore/cli/codec/routes.py",
+        "src/sc_neurocore/cli/commands/codec.py",
         "src/sc_neurocore/network/monitor.py",
         "src/sc_neurocore/network/network.py",
         "src/sc_neurocore/network/population.py",
+        "src/sc_neurocore/network/spike_recording_descriptor.py",
         "src/sc_neurocore/network/stimulus.py",
         "src/sc_neurocore/spike_codec/_predictive_kernels.py",
+        "src/sc_neurocore/spike_codec/recording_refusals.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
