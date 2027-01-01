@@ -81,9 +81,9 @@ class TenantState:
         h = hashlib.sha256()
         for array in (self.neuron_voltages, self.synapse_weights, self.spike_queues):
             head = None if array is None else [array.dtype.str, *array.shape]
-            h.update(json.dumps(head).encode())
+            h.update(json.dumps(head, allow_nan=False).encode())
             h.update(b"" if array is None else array.tobytes())
-        h.update(json.dumps([int(self.lfsr_state), int(self.timestep)]).encode())
+        h.update(json.dumps([int(self.lfsr_state), int(self.timestep)], allow_nan=False).encode())
         return h.hexdigest()[:16]
 
     def compute_checksum(self) -> str:

@@ -108,5 +108,5 @@ class SecurityAuditLog:
         h = hashlib.sha256()
         for entry in self.entries:
             fields = [entry.event_type.value, entry.tenant_id, entry.details, entry.timestamp_ns]
-            h.update(json.dumps(fields).encode() + b"\n")
+            h.update(json.dumps(fields, allow_nan=False).encode() + b"\n")
         return h.hexdigest()[:16]
