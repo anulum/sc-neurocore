@@ -12,8 +12,9 @@ Specify safety/liveness properties over spike trains and check them on a
 recorded spike raster. A check covers the trace it reads, not every input.
 
 Every check reads a bounded ``(T, N)`` raster of non-negative spike counts. It returns ``UNKNOWN`` where the
-question reaches past either end of the trace and the recorded part does not settle it, and refuses neuron ids,
-stimulus times and window sizes that lie outside the trace. The short-trace rule of the window checks relies on the
+question reaches past either end of the trace and the recorded part does not settle it, and refuses counts that are
+negative or not finite, a neuron named twice, and neuron ids, stimulus times and window sizes that lie outside the
+trace. The short-trace rule of the window checks relies on the
 counts being non-negative: every window holding the whole trace counts at least its spikes.
 
 Properties:
@@ -71,7 +72,7 @@ class VerificationResult:
 
 
 def _steps(spikes: np.ndarray[Any, Any], *neuron_ids: int) -> int:
-    """Return the trace length after checking the raster's shape and the neuron ids.
+    """Return the trace length after checking the raster and the neuron ids.
 
     Parameters
     ----------
@@ -88,7 +89,8 @@ def _steps(spikes: np.ndarray[Any, Any], *neuron_ids: int) -> int:
     Raises
     ------
     ValueError
-        If ``spikes`` is not two-dimensional or a neuron id lies outside ``[0, N)``.
+        If ``spikes`` is not two-dimensional or holds a count that is negative or not finite, or a neuron id lies
+        outside ``[0, N)`` or is named twice.
     """
     if spikes.ndim != 2:
         raise ValueError(f"spikes must have shape (T, N), got shape {spikes.shape}")
@@ -96,6 +98,11 @@ def _steps(spikes: np.ndarray[Any, Any], *neuron_ids: int) -> int:
     for neuron in neuron_ids:
         if not 0 <= neuron < n_neurons:
             raise ValueError(f"neuron id {neuron} lies outside the raster's {n_neurons} neurons")
+    repeated = sorted({neuron for neuron in neuron_ids if neuron_ids.count(neuron) > 1})
+    if repeated:
+        raise ValueError(f"neuron ids {repeated} are named more than once")
+    if not np.all(np.isfinite(spikes) & (spikes >= 0)):
+        raise ValueError("spike counts must be finite and not negative")
     return int(spikes.shape[0])
 
 
@@ -297,7 +304,8 @@ def refractory_guarantee(
     neuron_id : int
         Number of the neuron.
     min_gap : int
-        Minimum required gap between consecutive spikes (timesteps).
+        Minimum required gap between consecutive spikes (timesteps). Two spikes that one step counts have a gap
+        of 0.
 
     Returns
     -------
@@ -305,7 +313,9 @@ def refractory_guarantee(
         ``VIOLATED`` with the first pair of spikes that is too close, otherwise ``VERIFIED``.
     """
     T = _steps(spikes, neuron_id)
-    spike_times = np.where(spikes[:, neuron_id] > 0)[0]
+    # A step that counts several spikes stands there twice, so that their gap of 0 is seen
+    times = np.arange(T)
+    spike_times = np.repeat(times, np.minimum(np.ceil(spikes[:, neuron_id]), 2).astype(int))
 
     for i in range(len(spike_times) - 1):
         gap = spike_times[i + 1] - spike_times[i]
@@ -326,7 +336,7 @@ def refractory_guarantee(
         property_name="refractory_guarantee",
         result=PropertyResult.VERIFIED,
         checked_steps=T,
-        message=f"All ISIs >= {min_gap} for neuron {neuron_id} ({len(spike_times)} spikes)",
+        message=f"All ISIs >= {min_gap} for neuron {neuron_id} ({spikes[:, neuron_id].sum():g} spikes)",
     )
 
 

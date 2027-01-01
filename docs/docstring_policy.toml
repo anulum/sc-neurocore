@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7434
+expected_file_count = 7436
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -13071,6 +13071,14 @@ rationale = "Document the interval checker's well-formed intervals and the input
 [[file]]
 path = "tests/test_formal_interval_domains.py"
 rationale = "Hold the interval checker to well-formed intervals and to verdicts only inside their input domains."
+
+[[file]]
+path = "tests/test_snn_verification_standard.py"
+rationale = "Hold the verification standard to the evidence that it is given."
+
+[[file]]
+path = "tests/test_verification_safety_contracts.py"
+rationale = "Screen generated code for calls, references and imports that lead out of it."
 
 [[file]]
 path = "tests/test_temporal_properties_domains.py"

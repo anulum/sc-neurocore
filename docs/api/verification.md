@@ -33,6 +33,7 @@ report = assess_snn_verification_standard(
             kind=VerificationEvidenceKind.TEMPORAL_RESULT,
             status=VerificationClaimStatus.PASS,
             description="bounded temporal properties",
+            requirement_ids=("liveness_reachable_transition_fireability",),
         ),
     ]
 )
@@ -42,7 +43,12 @@ assert not report.passed  # external formal proof and other mandatory evidence a
 The publication-grade profile requires bounded temporal evidence, interval
 probability/state bounds, implementation-equivalence evidence, and an external
 formal proof log. Missing evidence is reported explicitly; the standard does not
-claim unbounded semantic correctness without a passing external proof artefact.
+claim unbounded semantic correctness without a passing external proof artefact,
+and a passing external proof must name its artefact and its digest.
+
+Liveness and deadlock-freedom take evidence of the same level and kinds. An item
+that fits both has to name in `requirement_ids` what it shows. Without a name it
+counts for neither and is listed in `unassigned_evidence`.
 
 ## Generated Code Safety Screen
 
@@ -56,8 +62,12 @@ network, reflection, dynamic import, and dynamic execution helpers.
 The screen is intentionally fail-closed for visible escape routes such as
 `open(...)`, `Path(...).write_text(...)`, `socket.socket()`, `eval(...)`,
 `__builtins__.eval(...)`, `__builtins__['eval'](...)`, and
-`getattr(__builtins__, 'eval')`. Pure local helper calls and allowed scientific
-imports such as NumPy remain permitted when no blocked import or call is visible.
+`getattr(__builtins__, 'eval')`. A built-in such as `eval` is refused also where
+it is only read, as in `map(eval, texts)`, and so are attributes that lead from
+an object to its class or its globals, such as `__class__` and `__subclasses__`.
+Pure local helper calls and allowed scientific imports such as NumPy remain
+permitted when no blocked import, call or reference is visible. Files that NumPy
+itself reads or writes are not seen, so the screen is no sandbox.
 This is a preflight screen, not a sandbox or proof of semantic safety.
 
 ::: sc_neurocore.verification

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Temporal property checks decide only what the trace shows
@@ -163,3 +163,34 @@ def test_a_full_in_trace_miss_outweighs_an_undecided_early_spike() -> None:
     result = causal_order(s, 0, 1, max_delay=5)
     assert result.result is VIOLATED
     assert result.counterexample is not None and result.counterexample.timestep == 12
+
+
+@pytest.mark.parametrize("count", [-1.0, float("nan"), float("inf")])
+def test_a_count_that_is_none_is_refused(count: float) -> None:
+    """A comparison with such a count is false, so a check would have passed."""
+    s = _trace().astype(float)
+    s[3, 1] = count
+    with pytest.raises(ValueError, match="spike counts must be finite and not negative"):
+        mutual_exclusion(s, [0, 1])
+
+
+def test_a_neuron_that_is_named_twice_is_refused() -> None:
+    """It would exclude itself, and its spikes would count twice."""
+    s = _trace()
+    s[3, 1] = 1
+    for check in (
+        lambda: mutual_exclusion(s, [1, 1]),
+        lambda: bounded_activity(s, [1, 0, 1], 5, 1),
+    ):
+        with pytest.raises(ValueError, match=r"neuron ids \[1\] are named more than once"):
+            check()
+
+
+def test_two_spikes_in_one_step_have_no_gap() -> None:
+    """A count of 2 breaks every minimum gap above 0 at its own step."""
+    s = _trace()
+    s[4, 0] = 2
+    found = refractory_guarantee(s, 0, min_gap=1)
+    assert found.result is VIOLATED
+    assert found.counterexample is not None and found.counterexample.timestep == 4
+    assert refractory_guarantee(s, 0, min_gap=0).result is VERIFIED

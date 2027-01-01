@@ -89631,8 +89631,28 @@ Status of one evidence item or standard requirement.
 ### Class `SNNVerificationEvidence`
 One evidence item used in a formal SNN verification claim.
 
+Attributes
+----------
+evidence_id : str
+    Name of the item.
+kind : VerificationEvidenceKind
+    What the item is.
+level : VerificationLevel
+    Level of verification that it belongs to.
+status : VerificationClaimStatus
+    What it shows.
+description : str
+    The claim in words.
+artefact : str, default=""
+    Where the item is kept. A passing external proof needs it.
+digest : str, default=""
+    Digest of the artefact. A passing external proof needs it.
+requirement_ids : tuple&#91;str, ...&#93;, default=()
+    Requirements of the profile that the item shows. Needed where its level and its kind
+    fit more than one.
+
 - **__post_init__**()
-  - Refuse a field without content.
+  - Refuse a field without content, and a passing external proof without its artefact.
 - **to_dict**()
   - Return a JSON-ready evidence record.
 
@@ -89667,6 +89687,8 @@ Conformance report for a profile and evidence set.
   - Mandatory requirement ids with missing evidence.
 - **failed_mandatory**()
   - Mandatory requirement ids with failing evidence.
+- **unassigned_evidence**()
+  - Evidence ids that counted for no requirement: none fits, or several and none is named.
 - **mandatory_coverage**()
   - Coverage ratio for mandatory requirements.
 - **to_dict**()
@@ -89774,7 +89796,8 @@ spikes : np.ndarray&#91;Any, Any&#93;
 neuron_id : int
     Number of the neuron.
 min_gap : int
-    Minimum required gap between consecutive spikes (timesteps).
+    Minimum required gap between consecutive spikes (timesteps). Two spikes that one step counts have a gap
+    of 0.
 
 Returns
 -------

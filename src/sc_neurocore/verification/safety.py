@@ -127,6 +127,60 @@ class CodeSafetyVerifier:
         }
     )
 
+    #: Built-in names that are refused wherever they are read, because a name that is not called
+    #: here can be stored, passed on and called elsewhere, as in ``map(eval, texts)``.
+    _BLOCKED_REFERENCES: ClassVar[frozenset[str]] = frozenset(
+        {
+            "exec",
+            "eval",
+            "compile",
+            "__import__",
+            "breakpoint",
+            "open",
+            "getattr",
+            "setattr",
+            "delattr",
+            "globals",
+            "locals",
+            "vars",
+            "__builtins__",
+            "__loader__",
+            "__spec__",
+        }
+    )
+
+    #: Attributes that lead from any object to its class, its module or the interpreter.
+    _BLOCKED_REFLECTION: ClassVar[frozenset[str]] = frozenset(
+        {
+            "__base__",
+            "__bases__",
+            "__builtins__",
+            "__class__",
+            "__closure__",
+            "__code__",
+            "__dict__",
+            "__getattribute__",
+            "__globals__",
+            "__import__",
+            "__loader__",
+            "__mro__",
+            "__reduce__",
+            "__reduce_ex__",
+            "__self__",
+            "__spec__",
+            "__subclasses__",
+            "ag_frame",
+            "cr_frame",
+            "f_back",
+            "f_builtins",
+            "f_globals",
+            "f_locals",
+            "gi_frame",
+            "mro",
+            "tb_frame",
+        }
+    )
+
     _BLOCKED_IMPORTS: ClassVar[frozenset[str]] = frozenset(
         {
             _RELATIVE_IMPORT,
@@ -147,6 +201,40 @@ class CodeSafetyVerifier:
             "tempfile",
             "glob",
             "ftplib",
+            # Other ways to the same: processes, files, networks, code from data
+            "_io",
+            "_posixsubprocess",
+            "_thread",
+            "asyncio",
+            "code",
+            "codeop",
+            "concurrent",
+            "dbm",
+            "fileinput",
+            "gc",
+            "imp",
+            "inspect",
+            "io",
+            "marshal",
+            "mmap",
+            "nt",
+            "pickle",
+            "pkgutil",
+            "posix",
+            "pty",
+            "runpy",
+            "shelve",
+            "smtplib",
+            "socketserver",
+            "sqlite3",
+            "ssl",
+            "tarfile",
+            "threading",
+            "types",
+            "webbrowser",
+            "xmlrpc",
+            "zipfile",
+            "zipimport",
         }
     )
 
@@ -161,7 +249,7 @@ class CodeSafetyVerifier:
         Returns
         -------
         bool
-            ``True`` when no blocked import or call is visible in the AST;
+            ``True`` when no blocked import, call or reference is visible in the AST;
             ``False`` when parsing fails or a blocked pattern is found.
         """
         try:
@@ -185,6 +273,11 @@ class CodeSafetyVerifier:
                         blocked_call,
                     )
                     return False
+
+            reference = self._blocked_reference(node)
+            if reference is not None:
+                logger.warning("Safety Violation: blocked reference '%s'.", reference)
+                return False
 
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 for name in self._import_roots(node):
@@ -246,6 +339,14 @@ class CodeSafetyVerifier:
             return None
         if isinstance(func, ast.Subscript):
             return self._blocked_call_name(func.value)
+        return None
+
+    def _blocked_reference(self, node: ast.AST) -> str | None:
+        """Return the built-in name or the reflecting attribute that ``node`` reads, if any."""
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            return node.id if node.id in self._BLOCKED_REFERENCES else None
+        if isinstance(node, ast.Attribute):
+            return node.attr if node.attr in self._BLOCKED_REFLECTION else None
         return None
 
     @staticmethod

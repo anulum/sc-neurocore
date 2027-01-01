@@ -13,6 +13,10 @@ bounded simulation, interval proof, temporal property, implementation, and
 external formal-tool evidence into a machine-readable conformance report. It
 does not claim unbounded semantic correctness unless an external proof artefact
 is supplied and marked passing.
+
+An item of evidence counts for the one requirement that its level and its kind
+fit. Where they fit several, the item has to name those it shows; otherwise it
+counts for none of them.
 """
 
 from __future__ import annotations
@@ -58,7 +62,28 @@ class VerificationClaimStatus(Enum):
 
 @dataclass(frozen=True)
 class SNNVerificationEvidence:
-    """One evidence item used in a formal SNN verification claim."""
+    """One evidence item used in a formal SNN verification claim.
+
+    Attributes
+    ----------
+    evidence_id : str
+        Name of the item.
+    kind : VerificationEvidenceKind
+        What the item is.
+    level : VerificationLevel
+        Level of verification that it belongs to.
+    status : VerificationClaimStatus
+        What it shows.
+    description : str
+        The claim in words.
+    artefact : str, default=""
+        Where the item is kept. A passing external proof needs it.
+    digest : str, default=""
+        Digest of the artefact. A passing external proof needs it.
+    requirement_ids : tuple[str, ...], default=()
+        Requirements of the profile that the item shows. Needed where its level and its kind
+        fit more than one.
+    """
 
     evidence_id: str
     kind: VerificationEvidenceKind
@@ -67,13 +92,20 @@ class SNNVerificationEvidence:
     description: str
     artefact: str = ""
     digest: str = ""
+    requirement_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        """Refuse a field without content."""
+        """Refuse a field without content, and a passing external proof without its artefact."""
         if not self.evidence_id:
             raise ValueError("evidence_id must be non-empty")
         if not self.description:
             raise ValueError("description must be non-empty")
+        proven = (
+            self.level is VerificationLevel.EXTERNAL_FORMAL_PROOF
+            and self.status is VerificationClaimStatus.PASS
+        )
+        if proven and not (self.artefact and self.digest):
+            raise ValueError("a passing external proof must name its artefact and its digest")
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-ready evidence record."""
@@ -85,6 +117,7 @@ class SNNVerificationEvidence:
             "description": self.description,
             "artefact": self.artefact,
             "digest": self.digest,
+            "requirement_ids": list(self.requirement_ids),
         }
 
 
@@ -199,6 +232,12 @@ class SNNVerificationConformanceReport:
         )
 
     @property
+    def unassigned_evidence(self) -> tuple[str, ...]:
+        """Evidence ids that counted for no requirement: none fits, or several and none is named."""
+        used = {name for result in self.requirement_results for name in result.matched_evidence_ids}
+        return tuple(item.evidence_id for item in self.evidence if item.evidence_id not in used)
+
+    @property
     def mandatory_coverage(self) -> float:
         """Coverage ratio for mandatory requirements."""
         mandatory = [item for item in self.requirement_results if item.requirement.mandatory]
@@ -215,6 +254,7 @@ class SNNVerificationConformanceReport:
             "mandatory_coverage": self.mandatory_coverage,
             "missing_mandatory": list(self.missing_mandatory),
             "failed_mandatory": list(self.failed_mandatory),
+            "unassigned_evidence": list(self.unassigned_evidence),
             "profile": self.profile.to_dict(),
             "requirement_results": [item.to_dict() for item in self.requirement_results],
             "evidence": [item.to_dict() for item in self.evidence],
@@ -231,10 +271,33 @@ class SNNVerificationStandard:
         self,
         evidence: Iterable[SNNVerificationEvidence],
     ) -> SNNVerificationConformanceReport:
-        """Assess evidence against the configured profile."""
+        """Assess evidence against the configured profile.
+
+        Parameters
+        ----------
+        evidence : Iterable[SNNVerificationEvidence]
+            The items.
+
+        Returns
+        -------
+        SNNVerificationConformanceReport
+            One result for each requirement. An item that fits several requirements and names none
+            is listed in the report and counts for none.
+
+        Raises
+        ------
+        ValueError
+            An item names a requirement that its level and its kind do not fit.
+        """
         evidence_items = tuple(evidence)
+        shown = {id(item): self._shown(item) for item in evidence_items}
         results = tuple(
-            self._assess_requirement(requirement, evidence_items)
+            self._assess_requirement(
+                requirement,
+                tuple(
+                    item for item in evidence_items if requirement.requirement_id in shown[id(item)]
+                ),
+            )
             for requirement in self.profile.requirements
         )
         return SNNVerificationConformanceReport(
@@ -244,16 +307,25 @@ class SNNVerificationStandard:
             evidence=evidence_items,
         )
 
+    def _shown(self, item: SNNVerificationEvidence) -> tuple[str, ...]:
+        """Return the requirements for which an item counts."""
+        fitting = tuple(
+            requirement.requirement_id
+            for requirement in self.profile.requirements
+            if item.level == requirement.level and item.kind in requirement.accepted_kinds
+        )
+        foreign = sorted(set(item.requirement_ids) - set(fitting))
+        if foreign:
+            raise ValueError(
+                f"evidence {item.evidence_id!r} does not fit the requirements {foreign}"
+            )
+        return item.requirement_ids or (fitting if len(fitting) == 1 else ())
+
     @staticmethod
     def _assess_requirement(
         requirement: SNNVerificationRequirement,
-        evidence_items: tuple[SNNVerificationEvidence, ...],
+        matched: tuple[SNNVerificationEvidence, ...],
     ) -> SNNVerificationRequirementResult:
-        matched = tuple(
-            item
-            for item in evidence_items
-            if item.level == requirement.level and item.kind in requirement.accepted_kinds
-        )
         if not matched:
             return SNNVerificationRequirementResult(
                 requirement=requirement,
