@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — iCE40 UP5K calibration tool contracts
@@ -11,21 +11,62 @@
 from __future__ import annotations
 
 import copy
+import importlib.util
 import json
-import runpy
+import shutil
+import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
 
 from tools import ice40_up5k_calibration as calibration
+from tools.host_limits import time_limit
 
 
 @pytest.fixture(scope="module")
 def record() -> dict[str, Any]:
     """Return the committed calibration record."""
     return dict(json.loads(calibration.MEASUREMENTS.read_text(encoding="utf-8")))
+
+
+def _checkout(root: Path, record: dict[str, Any], constants: str) -> tuple[ModuleType, Path, Path]:
+    """Lay out a checkout with its own record and constants, and load the tool from there.
+
+    Parameters
+    ----------
+    root : Path
+        An empty directory owned by the test.
+    record : dict[str, Any]
+        The measurements of this checkout.
+    constants : str
+        The generated Rust file it holds.
+
+    Returns
+    -------
+    tuple[ModuleType, Path, Path]
+        The tool, which finds its files by its own place, the record and the Rust file.
+    """
+    program = root / "tools" / "ice40_up5k_calibration.py"
+    program.parent.mkdir()
+    shutil.copyfile(Path(calibration.__file__), program)
+    measurements = root / calibration.MEASUREMENTS.relative_to(calibration.REPO_ROOT)
+    measurements.parent.mkdir(parents=True)
+    measurements.write_text(json.dumps(record), encoding="utf-8")
+    generated = root / calibration.GENERATED.relative_to(calibration.REPO_ROOT)
+    generated.parent.mkdir(parents=True)
+    generated.write_text(constants, encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("ice40_calibration_of_another_checkout", program)
+    assert spec is not None and spec.loader is not None
+    tool = importlib.util.module_from_spec(spec)
+    searched = list(sys.path)
+    try:
+        spec.loader.exec_module(tool)
+    finally:
+        sys.path[:] = searched
+    return tool, measurements, generated
 
 
 def _design(record: dict[str, Any], name: str) -> dict[str, Any]:
@@ -88,7 +129,6 @@ def test_word_validation_detects_area_and_path_misses(record: dict[str, Any]) ->
 def test_generator_refuses_incomplete_or_corrupt_word_campaigns(
     record: dict[str, Any],
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     damage: str,
     message: str,
@@ -112,17 +152,11 @@ def test_generator_refuses_incomplete_or_corrupt_word_campaigns(
         fit[0]["routes"].append(fit[0]["routes"][0])
     else:
         fit[0]["routes"][0][2] = 0.0
-    measurements = tmp_path / "designs.json"
-    measurements.write_text(json.dumps(damaged), encoding="utf-8")
-    generated = tmp_path / "ice40_calibration.rs"
-    original = calibration.GENERATED.read_bytes()
-    generated.write_bytes(original)
-    monkeypatch.setattr(calibration, "MEASUREMENTS", measurements)
-    monkeypatch.setattr(calibration, "GENERATED", generated)
-    monkeypatch.setattr(calibration, "REPO_ROOT", tmp_path)
-    assert calibration.main(["--write"]) == 1
+    original = calibration.GENERATED.read_text(encoding="utf-8")
+    tool, _, generated = _checkout(tmp_path, damaged, original)
+    assert tool.main(["--write"]) == 1
     assert message in capsys.readouterr().out
-    assert generated.read_bytes() == original
+    assert generated.read_text(encoding="utf-8") == original
 
 
 def test_a_routed_design_above_its_bound_is_refused(record: dict[str, Any]) -> None:
@@ -216,33 +250,27 @@ def test_probe_rules_refuse_a_costly_partial_set_and_a_set_above_the_bound(
 def test_write_regenerates_a_stale_file_and_a_broken_record_fails(
     record: dict[str, Any],
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """``--check`` names a stale file, ``--write`` fixes it, and a violation refuses both."""
-    generated = tmp_path / "ice40_calibration.rs"
-    generated.write_text("stale\n", encoding="utf-8")
-    monkeypatch.setattr(calibration, "GENERATED", generated)
-    monkeypatch.setattr(calibration, "REPO_ROOT", tmp_path)
-    assert calibration.main(["--check"]) == 1
+    tool, measurements, _ = _checkout(tmp_path, record, "stale\n")
+    assert tool.main(["--check"]) == 1
     assert "ice40_calibration.rs is stale; run with --write" in capsys.readouterr().out
-    assert calibration.main(["--write"]) == 0
-    assert calibration.main(["--check"]) == 0
+    assert tool.main(["--write"]) == 0
+    assert tool.main(["--check"]) == 0
     broken = copy.deepcopy(record)
     design = next(d for d in broken["designs"] if d["name"] == "held4_dense_3x3_w18")
     design["core_logic_cells"] = 1_000_000
-    measurements = tmp_path / "designs.json"
     measurements.write_text(json.dumps(broken), encoding="utf-8")
-    monkeypatch.setattr(calibration, "MEASUREMENTS", measurements)
     capsys.readouterr()
-    assert calibration.main(["--write"]) == 1
+    assert tool.main(["--write"]) == 1
     out = capsys.readouterr().out
     assert "calibration does not hold:" in out and "held4_dense_3x3_w18: 1000000" in out
 
 
 def test_check_accepts_another_cpu_rounding_and_refuses_a_real_change(
+    record: dict[str, Any],
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Last-digit rounding of another CPU is current; a moved value or changed text is stale."""
@@ -262,23 +290,22 @@ def test_check_accepts_another_cpu_rounding_and_refuses_a_real_change(
     assert calibration.constants_match(
         "pub const X: [f64; 2] = [1.5, 0.0];", "pub const X: [f64; 2] = [\n    1.5,\n    1e-17,\n];"
     )
-    generated = tmp_path / "ice40_calibration.rs"
-    generated.write_text(rounded, encoding="utf-8")
-    monkeypatch.setattr(calibration, "GENERATED", generated)
-    monkeypatch.setattr(calibration, "REPO_ROOT", tmp_path)
-    assert calibration.main(["--check"]) == 0
+    tool, _, generated = _checkout(tmp_path, record, rounded)
+    assert tool.main(["--check"]) == 0
     generated.write_text(moved, encoding="utf-8")
     capsys.readouterr()
-    assert calibration.main(["--check"]) == 1
+    assert tool.main(["--check"]) == 1
     assert "ice40_calibration.rs is stale; run with --write" in capsys.readouterr().out
 
 
-def test_the_script_entry_point_exits_with_the_check_status(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_the_script_entry_point_exits_with_the_check_status() -> None:
     """Run as a script, the tool exits with the status of ``main``."""
-    monkeypatch.setattr(sys, "argv", ["ice40_up5k_calibration.py", "--check"])
-    with pytest.raises(SystemExit) as raised:
-        runpy.run_path(str(Path(calibration.__file__)), run_name="__main__")
-    assert raised.value.code == 0
-    assert "calibration holds" in capsys.readouterr().out
+    completed = subprocess.run(
+        [sys.executable, calibration.__file__, "--check"],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(600),
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "calibration holds" in completed.stdout

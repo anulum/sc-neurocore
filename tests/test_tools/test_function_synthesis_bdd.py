@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Complete original-function BDD proof contracts
@@ -20,7 +20,6 @@ from pathlib import Path
 import pytest
 
 from tests.function_synthesis_inputs import NATIVE_PROOF, NativeProof, TimedNativeProof
-from tools import function_synthesis_bdd
 from tools.function_synthesis_bdd import prove_complete_bdd_mapping, read_complete_bdd_mapping
 from tools.function_synthesis_records import SynthesisCase
 from tools.function_synthesis_retention import compressed_native_path, read_compressed_native
@@ -276,18 +275,20 @@ def test_public_measurement_reports_the_actual_complete_bdd_method(
 
 
 def test_complete_bdd_retains_original_failed_component_bytes(
-    native_proof: NativeProof, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    native_proof: NativeProof, tmp_path: Path
 ) -> None:
-    """Bind the packed original mapping from a component attempt and detect later changes."""
+    """Bind the packed original mapping from a component attempt and detect later changes.
+
+    The mapping is followed by 32 MiB of blanks, the size from which a component is packed.
+    """
     case, _, tools = native_proof
     root = tmp_path / "mapped"
     run_function_synthesis(case, root, tools, synthesis_timeout=time_limit(240))
     attempt = root / "composition-proof"
     attempt.mkdir()
     component = attempt / "word-cut.json"
-    shutil.copyfile(root / "mapped.json", component)
-    original = component.read_bytes()
-    monkeypatch.setattr(function_synthesis_bdd, "_COMPRESSION_MIN_BYTES", 1)
+    original = (root / "mapped.json").read_bytes() + b" " * 32 * 1024**2
+    component.write_bytes(original)
     prove_complete_bdd_mapping(case, root, tools)
 
     packed = compressed_native_path(component)
@@ -301,7 +302,6 @@ def test_complete_bdd_retains_original_failed_component_bytes(
         "sha256": hashlib.sha256(original).hexdigest(),
     }
     packed.write_bytes(packed.read_bytes()[:-4])
-    assert original == (root / "mapped.json").read_bytes()
     with pytest.raises(ValueError, match="cannot be restored"):
         read_compressed_native(packed)
     with pytest.raises(ValueError, match="cannot be restored"):
