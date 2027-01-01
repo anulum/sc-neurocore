@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Trainable circuit of Ry rotations and CNOT chains, with and without noise
@@ -61,7 +61,9 @@ class HybridQuantumClassicalPipeline:
     noise_model : HeronR2NoiseModel | None, default=None
         Errors of the gates and of the readout. ``params.single_qubit_error`` is the probability
         of an error after a rotation, ``params.cx_error`` the probability that a CNOT disturbs
-        at least one of its two qubits. ``None`` simulates the circuit without errors.
+        at least one of its two qubits. The qubits that wait for a CNOT relax for
+        ``params.gate_time_2q_ns`` with T1 and T2. ``None`` simulates the circuit without
+        errors.
 
     Raises
     ------
@@ -118,12 +120,16 @@ class HybridQuantumClassicalPipeline:
         errors = noise.params
         # Two independent errors of this size leave both qubits alone with 1 - cx_error.
         per_qubit = {1: errors.single_qubit_error, 2: 1.0 - np.sqrt(1.0 - errors.cx_error)}
+        waiting = noise.thermal_relaxation(errors.gate_time_2q_ns)
         rho = np.zeros((2**self.n_qubits, 2**self.n_qubits), dtype=complex)
         rho[0, 0] = 1.0
         for gate, qubits in self._gates(params):
             rho = gate @ rho @ gate.conj().T
-            for qubit in qubits:
-                kraus = noise.depolarizing_channel(per_qubit[len(qubits)])
+            disturbed = noise.depolarizing_channel(per_qubit[len(qubits)])
+            # All qubits rotate at the same time; the CNOT gates follow one another.
+            others = range(self.n_qubits) if len(qubits) == 2 else qubits
+            for qubit in others:
+                kraus = disturbed if qubit in qubits else waiting
                 full = [_kron_gate(operator, qubit, self.n_qubits) for operator in kraus]
                 rho = sum((k @ rho @ k.conj().T for k in full), np.zeros_like(rho))
         read_z = np.array([1.0 - 2.0 * errors.readout_0to1, 2.0 * errors.readout_1to0 - 1.0])

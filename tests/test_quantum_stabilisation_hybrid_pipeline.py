@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Values, gradients and noise of the trainable circuit
@@ -21,8 +21,9 @@ from sc_neurocore.quantum.param_shift import parameter_shift_gradient
 
 
 def _noise(**errors: float) -> HeronR2NoiseModel:
-    """Return a model that holds only the named errors."""
+    """Return a model that holds only the named errors, and qubits that never relax."""
     none = {"single_qubit_error": 0.0, "cx_error": 0.0, "readout_0to1": 0.0, "readout_1to0": 0.0}
+    none |= {"t1_us": np.inf, "t2_us": np.inf}
     return HeronR2NoiseModel(HeronR2NoiseParams(**(none | errors)))
 
 
@@ -75,6 +76,25 @@ def test_readout_errors_exchange_the_bits_with_their_own_probabilities() -> None
     zero = np.cos(0.45) ** 2
     expected = zero * (1.0 - 2.0 * 0.1) - (1.0 - zero) * (1.0 - 2.0 * 0.3)
     assert pipe.evaluate(np.array([0.9])) == pytest.approx(expected, abs=1e-12)
+
+
+def test_the_qubit_that_waits_for_a_gate_relaxes() -> None:
+    """Of three qubits the last waits for the first CNOT and the first for the second one."""
+    pipe = HybridQuantumClassicalPipeline(3, 1, noise_model=_noise(t1_us=10.0, t2_us=5.0))
+    assert pipe.noise_model is not None
+    pipe.noise_model.params.gate_time_2q_ns = 2000.0
+    kept = np.exp(-0.2)
+    # The last qubit is excited and decays before its gate, which the two others leave alone.
+    assert pipe.circuit(np.array([0.0, 0.0, np.pi])) == pytest.approx(1.0 - 2.0 * kept)
+    # The first one is read after its wait, and has excited the two others with its two gates.
+    assert pipe.circuit(np.array([np.pi, 0.0, 0.0])) == pytest.approx(1.0 - 2.0 * kept)
+
+
+def test_two_qubits_have_no_time_to_relax() -> None:
+    """Both take part in every CNOT, whose error already holds their relaxation."""
+    angles = np.array([0.5, 0.8])
+    short = HybridQuantumClassicalPipeline(2, 1, noise_model=_noise(t1_us=0.01, t2_us=0.01))
+    assert short.circuit(angles) == pytest.approx(np.cos(0.8), abs=1e-12)
 
 
 def test_the_parameter_shift_rule_holds_with_noise() -> None:

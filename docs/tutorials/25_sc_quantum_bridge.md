@@ -99,8 +99,8 @@ P(output = 1) before the readout: 0.4232
 sampled: 0.42
 ```
 
-The model also has methods for amplitude and phase damping; the circuit simulation does not use
-them.
+The model also has methods for amplitude and phase damping and for a qubit that waits; the
+simulation of this circuit does not use them.
 
 ## 5. Differentiate a circuit
 

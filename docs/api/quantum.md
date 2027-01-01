@@ -30,6 +30,13 @@ credentials-free metadata, and result artefacts.
 IBM Heron r2 noise model with depolarising, amplitude damping,
 phase damping channels, and asymmetric readout error.
 
+`thermal_relaxation(time_ns)` is the channel of a qubit that waits: the excited
+state keeps $e^{-t/T_1}$ and a superposition $e^{-t/T_2}$. The hybrid pipeline
+applies it to the qubits that wait for a CNOT. A gate error contains the
+relaxation during the gate already; `coherence_limit(qubits)` gives its share
+from the gate time, $T_1$ and $T_2$. With the calibration of 2024 it is
+5.6 · 10⁻⁵ of 3 · 10⁻⁴ for one qubit and 5.3 · 10⁻⁴ of 5 · 10⁻³ for two.
+
 ::: sc_neurocore.quantum.noise_models
 
 ## Parameter-Shift Gradient

@@ -56612,7 +56612,9 @@ n_layers : int, default=1
 noise_model : HeronR2NoiseModel | None, default=None
     Errors of the gates and of the readout. ``params.single_qubit_error`` is the probability
     of an error after a rotation, ``params.cx_error`` the probability that a CNOT disturbs
-    at least one of its two qubits. ``None`` simulates the circuit without errors.
+    at least one of its two qubits. The qubits that wait for a CNOT relax for
+    ``params.gate_time_2q_ns`` with T1 and T2. ``None`` simulates the circuit without
+    errors.
 
 Raises
 ------
@@ -56634,6 +56636,33 @@ TypeError
 ### Class `HeronR2NoiseParams`
 IBM Heron r2 calibration parameters (2024).
 
+Attributes
+----------
+cx_error : float, default=0.005
+    Error of a gate on two qubits.
+single_qubit_error : float, default=0.0003
+    Error of a gate on one qubit.
+t1_us : float, default=300.0
+    Time in which the excited state decays to a share of 1/e.
+t2_us : float, default=200.0
+    Time in which a superposition loses its phase to a share of 1/e.
+readout_0to1 : float, default=0.01
+    Probability of reading a one from the state 0.
+readout_1to0 : float, default=0.02
+    Probability of reading a zero from the state 1.
+gate_time_1q_ns : float, default=25.0
+    Length of a gate on one qubit.
+gate_time_2q_ns : float, default=100.0
+    Length of a gate on two qubits.
+
+Raises
+------
+ValueError
+    If a time constant is not positive, if ``t2_us`` is more than twice ``t1_us``, which
+    no qubit can have, or if a gate takes less than no time.
+
+- **__post_init__**()
+  - Refuse times that no device can have.
 
 ### Class `HeronR2NoiseModel`
 Noise channels of a device with the given calibration.
@@ -56650,6 +56679,10 @@ params : HeronR2NoiseParams | None, default=None
   - Kraus operators for amplitude damping (T1 decay).
 - **phase_damping**(gamma)
   - Kraus operators for phase damping (T2 decay).
+- **thermal_relaxation**(time_ns)
+  - Return the Kraus operators of a qubit that waits.
+- **coherence_limit**(qubits)
+  - Return the error that relaxation alone causes in a gate.
 - **apply_single_qubit_noise**(rho)
   - Apply single-qubit noise channel to density matrix.
 - **apply_readout_noise**(measurement)

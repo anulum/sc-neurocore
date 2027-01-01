@@ -2359,7 +2359,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/orchestrator.mojo",
           "rule": "stem_by_lines",
-          "verbatim_line_share": "25/36",
+          "verbatim_line_share": "21/36",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2368,7 +2368,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/core/orchestrator.jl",
           "rule": "header",
-          "verbatim_line_share": "13/48",
+          "verbatim_line_share": "10/48",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -7621,9 +7621,10 @@
       "markers": {
         "app": [],
         "numeric": [
-          "numpy calls"
+          "numpy calls",
+          "multiplicative operators"
         ],
-        "operators": 9,
+        "operators": 27,
         "basis": "a"
       },
       "stubs": [
