@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7442
+expected_file_count = 7443
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -10527,6 +10527,10 @@ rationale = "The Python compliance lane runs the hash-locked pip-audit and the R
 [[file]]
 path = "tests/test_tools/test_run_python_compliance_scanners.py"
 rationale = "Real scanner runs prove that an unlicensed file or a missing repository fails the lane, and that nothing is non-blocking."
+
+[[file]]
+path = "tests/test_tools_reference_trace_evidence.py"
+rationale = "Runs the evidence tool on installations whose corpus proves nothing or is not adjudicated."
 
 [[file]]
 path = "src/sc_neurocore/neurons/model_registry.py"

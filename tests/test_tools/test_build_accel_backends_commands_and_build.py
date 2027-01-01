@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (commands_and_build) from former test_build_accel_backends.py
@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import os
+import resource
+import shutil
 import stat
 import subprocess
 from pathlib import Path
@@ -19,6 +21,8 @@ from typing import Any
 import pytest
 
 from build_accel_backends_support import MOD, _fake_completed, _target
+from tests.another_actor import another_actor
+from tests.studio_linked_installation import REPOSITORY, run_in_installation
 
 
 def test_go_command(tmp_path: Path) -> None:
@@ -137,20 +141,27 @@ def test_a_go_build_gives_the_library_a_new_file_with_the_build_mode(tmp_path: P
 
 
 def test_a_failed_library_copy_leaves_the_former_library_and_no_partial_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    """A copy that fails removes its partial file and leaves the former library in place."""
+    """A copy that fails removes its partial file and leaves the former library in place.
+
+    The system lets this process write one byte more when the copy begins, and the library has
+    four.
+    """
     target = _target(tmp_path, "go")
     target.output.write_bytes(b"former library")
     before = sorted(path.name for path in tmp_path.iterdir())
-
-    def full_disk(source: Path, destination: str | Path) -> None:
-        Path(destination).write_bytes(b"\x7f")
-        raise OSError(28, "No space left on device")
-
-    monkeypatch.setattr(MOD.shutil, "copyfile", full_disk)
-    with pytest.raises(OSError, match="No space left on device"):
-        MOD.build_target(target, runner=_go_runner(b"\x7fELF", None, []))
+    soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+    try:
+        with (
+            another_actor(
+                lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (1, hard)), at=shutil.copyfile
+            ),
+            pytest.raises(OSError, match="File too large"),
+        ):
+            MOD.build_target(target, runner=_go_runner(b"\x7fELF", None, []))
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
     assert target.output.read_bytes() == b"former library"
     assert sorted(path.name for path in tmp_path.iterdir()) == before
 
@@ -245,26 +256,33 @@ def test_build_target_toolchain_missing(tmp_path: Path) -> None:
     assert not result.ok and "toolchain missing" in result.detail
 
 
-def test_default_runner_sets_cgo_for_go(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Go builds run with cgo and an automatic toolchain; others inherit the environment."""
-    captured: dict[str, Any] = {}
-    # Control the ambient toolchain env so the assertions are deterministic.
-    monkeypatch.delenv("GOTOOLCHAIN", raising=False)
+def test_default_runner_sets_cgo_for_go(tmp_path: Path) -> None:
+    """Go builds run with cgo and an automatic toolchain; others inherit the environment.
 
-    def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        captured["cmd"] = cmd
-        captured["env"] = kwargs["env"]
-        return _fake_completed(0)
-
-    monkeypatch.setattr(MOD.subprocess, "run", fake_run)
-    MOD._default_runner(["go", "build"], tmp_path)
-    assert captured["env"]["CGO_ENABLED"] == "1"
-    # Toolchain auto-management so the newer go.mod requirement is fetched
-    # instead of failing under a GOTOOLCHAIN=local CI runner.
-    assert captured["env"]["GOTOOLCHAIN"] == "auto"
-    # non-go command leaves CGO/toolchain untouched (delegates to inherited env)
-    captured.clear()
-    monkeypatch.setattr(MOD.subprocess, "run", fake_run)
-    MOD._default_runner(["mojo", "build"], tmp_path)
-    assert "cmd" in captured
-    assert "GOTOOLCHAIN" not in captured["env"]
+    The two programs on the path print the settings that they were started with.
+    """
+    settings = ("CGO_ENABLED", "GOTOOLCHAIN")
+    for name in ("go", "mojo"):
+        program = tmp_path / name
+        shown = " ".join(f'"${{{setting}-unset}}"' for setting in settings)
+        program.write_text(f"#!/bin/sh\necho {shown}\n", encoding="utf-8")
+        program.chmod(0o755)
+    script = """
+import json, os, sys
+from pathlib import Path
+sys.path[:0] = [sys.argv[1], sys.argv[1] + "/tests/test_tools"]
+for setting in ("CGO_ENABLED", "GOTOOLCHAIN"):
+    os.environ.pop(setting, None)
+from build_accel_backends_support import MOD
+runs = {name: MOD._default_runner([name, "build"], Path.cwd()) for name in ("go", "mojo")}
+print(json.dumps({name: run.stdout.split() for name, run in runs.items()}))
+"""
+    answer = run_in_installation(
+        REPOSITORY / "src",
+        script,
+        str(REPOSITORY),
+        environment={"PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"},
+    )
+    # An automatic toolchain fetches the newer Go that go.mod requires, where the host has
+    # GOTOOLCHAIN=local.
+    assert answer == {"go": ["1", "auto"], "mojo": ["unset", "unset"]}

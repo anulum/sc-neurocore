@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Focused free-test suite (audit_discover_cli) from former test_snn_memory_discipline_audit.py
@@ -11,8 +11,6 @@
 from __future__ import annotations
 
 import json
-import pytest
-import runpy
 import subprocess
 import sys
 from pathlib import (
@@ -23,6 +21,7 @@ from snn_memory_discipline_audit_support import (
     _canonical_payload,
     _write_json,
 )
+from tests.studio_linked_installation import REPOSITORY
 from tools import (
     snn_memory_discipline_audit as audit_tool,
 )
@@ -160,27 +159,15 @@ def test_display_path_keeps_absolute_path_outside_root(tmp_path: Path) -> None:
     assert audit_tool.validate_stimulus_file(path, root, "SC-NEUROCORE") == ()
 
 
-def test_module_entrypoint_exits_with_cli_status(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The module `__main__` path delegates to the CLI."""
+def test_module_entrypoint_exits_with_cli_status(tmp_path: Path) -> None:
+    """The module is run as a program, and its status is the verdict of the audit."""
     stimulus_dir = tmp_path / "stimuli"
     stimulus_dir.mkdir()
     _write_json(stimulus_dir / "record.json", _canonical_payload())
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "snn_memory_discipline_audit",
-            "--repo",
-            str(Path.cwd()),
-            "--stimulus-dir",
-            str(stimulus_dir),
-        ],
-    )
-    monkeypatch.delitem(sys.modules, "tools.snn_memory_discipline_audit", raising=False)
-
-    with pytest.raises(SystemExit) as exc_info:
-        runpy.run_module("tools.snn_memory_discipline_audit", run_name="__main__")
-
-    assert exc_info.value.code == 0
+    command = [sys.executable, "-m", "tools.snn_memory_discipline_audit", "--repo", str(REPOSITORY)]
+    command += ["--stimulus-dir", str(stimulus_dir)]
+    accepted = subprocess.run(command, cwd=REPOSITORY, capture_output=True, text=True, check=False)
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    _write_json(stimulus_dir / "another.json", {"content": "a record without its other fields"})
+    refused = subprocess.run(command, cwd=REPOSITORY, capture_output=True, text=True, check=False)
+    assert refused.returncode == 1, refused.stdout + refused.stderr

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Bounded cargo-fuzz runner
@@ -578,47 +578,48 @@ def test_an_interruption_while_waiting_kills_every_process_and_propagates(tmp_pa
     assert _wait_until_gone(child), f"child {child} outlived the interrupted command"
 
 
-def test_an_interruption_leaves_no_output_pipe_open(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def _open_pipes() -> set[str]:
+    """Return the pipes this process holds, each by the name the system gives it."""
+    held = set()
+    for entry in Path("/proc/self/fd").iterdir():
+        try:
+            held.add(os.readlink(entry))
+        except FileNotFoundError:  # the folder itself was open while it was read
+            continue
+    return {name for name in held if name.startswith("pipe:")}
+
+
+def test_an_interruption_leaves_no_output_pipe_open(tmp_path: Path) -> None:
     """The interrupted command's stdout and stderr pipes are closed, not left to the collector.
 
-    The pipes are checked on the process object itself. Counting ResourceWarnings after a
-    collection also counted objects that earlier tests in the same process had leaked.
+    The command interrupts this process itself, half a second after its start. The pipes are read
+    from the system while the exception still holds the frames of the runner, so nothing can have
+    been collected, and the command has left the process table, so it was waited for.
     """
     tool = _load_tool()
-    started: list[subprocess.Popen[str]] = []
-
-    class RecordingPopen(subprocess.Popen[str]):
-        def __init__(self, *args: Any, **kwargs: Any) -> None:
-            super().__init__(*args, **kwargs)
-            started.append(self)
-
-    monkeypatch.setattr(tool.subprocess, "Popen", RecordingPopen)
+    pid_file = tmp_path / "command.pid"
+    command = f"echo $$ > {pid_file}; sleep 0.5; kill -ALRM $PPID; exec sleep 3600"
 
     def interrupt(_signum: int, _frame: FrameType | None) -> None:
         raise _Interrupted
 
     previous = signal.signal(signal.SIGALRM, interrupt)
-    signal.setitimer(signal.ITIMER_REAL, 0.5)
+    before = _open_pipes()
     try:
-        with pytest.raises(_Interrupted):
+        with pytest.raises(_Interrupted) as caught:
             tool.run_in_process_group(
-                ["sleep", "3600"],
+                ["sh", "-c", command],
                 cwd=tmp_path,
                 capture_output=True,
                 text=True,
                 timeout=time_limit(600),
                 check=False,
             )
+        assert _open_pipes() <= before
     finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, previous)
-
-    [process] = started
-    assert process.stdout is not None and process.stdout.closed
-    assert process.stderr is not None and process.stderr.closed
-    assert process.returncode is not None
+    assert caught.tb is not None
+    assert not Path(f"/proc/{pid_file.read_text(encoding='utf-8').strip()}").exists()
 
 
 def test_ctrl_c_on_the_runner_kills_the_command_it_started(tmp_path: Path) -> None:
