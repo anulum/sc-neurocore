@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 6180
+    "test_files": 6181
   },
   "documentation": {
     "public_pages": [
@@ -9194,6 +9194,7 @@
       "tests/test_tools/test_model_behaviour_report.py",
       "tests/test_tools/test_model_behaviour_variants.py",
       "tests/test_tools/test_mojo_toolchain_contract.py",
+      "tests/test_tools/test_native_lint_check.py",
       "tests/test_tools/test_npm_advisory_exceptions.py",
       "tests/test_tools/test_online_o1_adaptation_benchmark.py",
       "tests/test_tools/test_optics_extra_ci_contract.py",

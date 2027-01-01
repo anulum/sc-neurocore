@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — v3 Engine
@@ -26,6 +26,7 @@ on:
       - "tools/rustdoc_symbols/**"
       - "tools/rust_coverage.py"
       - "tools/rust_coverage.toml"
+      - "tools/native_lint_check.py"
       # The workspace manifest, its only lock, the Cargo configuration and the lint configurations
       # change what the engine Clippy gate checks; the pre-push preflight leaves that gate here.
       - "Cargo.toml"
@@ -49,6 +50,7 @@ on:
       - "tools/rustdoc_symbols/**"
       - "tools/rust_coverage.py"
       - "tools/rust_coverage.toml"
+      - "tools/native_lint_check.py"
       # The workspace manifest, its only lock, the Cargo configuration and the lint configurations
       # change what the engine Clippy gate checks; the pre-push preflight leaves that gate here.
       - "Cargo.toml"
@@ -192,6 +194,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libhdf5-dev pkg-config
           pkg-config --libs hdf5
+
+      # Format and Clippy for every crate that the steps for the engine do not read. An unsafe block
+      # without its reason is a finding.
+      - name: Lint of the crates outside the engine
+        run: python3 tools/native_lint_check.py rust
 
       # Each crate builds with exactly the oldest Rust it declares in rust-version (tools/check_rust_msrv.py).
       - name: Every crate builds with its declared rust-version (MSRV)

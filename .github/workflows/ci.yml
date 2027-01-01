@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — CI
@@ -96,8 +96,7 @@ jobs:
       - name: Go documentation producer
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
-          go vet tools/godoc_coverage/main.go
-          test -z "$(gofmt -l tools/godoc_coverage/main.go)"
+          python tools/native_lint_check.py go
           python -m tools.go_doc_ratchet
 
       - name: Go documentation adapter types and documentation

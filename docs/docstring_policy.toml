@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 7359
+expected_file_count = 7361
 
 [[file]]
 path = "benchmarks/bench_fault_injection.py"
@@ -12011,6 +12011,14 @@ rationale = "The Gitleaks lane runs the repository's .gitleaks.toml when present
 [[file]]
 path = "tests/test_tools/test_run_gitleaks_scanners.py"
 rationale = "The lane's command, configuration digest and artefacts, and the allowlists' narrowness: reviewed values allowed, planted keys of another shape, file or rule not."
+
+[[file]]
+path = "tools/native_lint_check.py"
+rationale = "Lint every Rust crate outside the engine and all Go source."
+
+[[file]]
+path = "tests/test_tools/test_native_lint_check.py"
+rationale = "Real linters on small crates and modules, and a place for every manifest and Go file."
 
 [[file]]
 path = "tools/crate_format_check.py"

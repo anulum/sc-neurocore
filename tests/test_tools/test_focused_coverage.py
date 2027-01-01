@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests of the focused coverage gates
@@ -22,7 +22,7 @@ from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 # Lines of the main CI workflow. The figure only falls: new gates go into a table or a script.
-CI_WORKFLOW_LINES = 3605
+CI_WORKFLOW_LINES = 3604
 OTHER_WORKFLOW_LINES = 800
 
 _MODULE = '''"""A sign."""
