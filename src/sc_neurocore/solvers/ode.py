@@ -388,16 +388,35 @@ class ExponentialEuler(ODESolver):
 def get_solver(name: str, **kwargs: Any) -> ODESolver:
     """Return an ODE solver instance selected by name.
 
-    Supported names: 'euler', 'heun', 'rk4', 'dp45', 'exponential_euler',
-    'rosenbrock', and 'rosenbrock_euler'.
+    Parameters
+    ----------
+    name : str
+        One of ``euler``, ``heun``, ``rk4``, ``dp45``, ``exponential_euler``, ``rosenbrock`` and
+        ``rosenbrock_euler``, in any case.
+    **kwargs : Any
+        Options of that solver. The first three have none.
+
+    Returns
+    -------
+    ODESolver
+        The solver with these options.
+
+    Raises
+    ------
+    ValueError
+        If no solver has the name.
+
+    Notes
+    -----
+    An option that the solver does not have ends in a ``TypeError``.
     """
     key = name.lower()
     if key == "euler":
-        return EulerSolver()
+        return EulerSolver(**kwargs)
     if key == "heun":
-        return HeunSolver()
+        return HeunSolver(**kwargs)
     if key == "rk4":
-        return RK4Solver()
+        return RK4Solver(**kwargs)
     if key == "dp45":
         return DormandPrinceSolver(**kwargs)
     if key == "exponential_euler":

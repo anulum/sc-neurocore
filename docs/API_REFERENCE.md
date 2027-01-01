@@ -61862,8 +61862,27 @@ The callable f must return A*y + b; the solver extracts the decay constant.
 ### Function `get_solver(name, **kwargs)`
 Return an ODE solver instance selected by name.
 
-Supported names: 'euler', 'heun', 'rk4', 'dp45', 'exponential_euler',
-'rosenbrock', and 'rosenbrock_euler'.
+Parameters
+----------
+name : str
+    One of ``euler``, ``heun``, ``rk4``, ``dp45``, ``exponential_euler``, ``rosenbrock`` and
+    ``rosenbrock_euler``, in any case.
+**kwargs : Any
+    Options of that solver. The first three have none.
+
+Returns
+-------
+ODESolver
+    The solver with these options.
+
+Raises
+------
+ValueError
+    If no solver has the name.
+
+Notes
+-----
+An option that the solver does not have ends in a ``TypeError``.
 
 ---
 

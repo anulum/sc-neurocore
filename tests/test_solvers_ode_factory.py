@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - TestFactory from former test_solvers_ode.py
@@ -37,6 +37,12 @@ class TestFactory:
         """An unknown solver name is rejected."""
         with pytest.raises(ValueError):
             get_solver("nonexistent_solver")
+
+    @pytest.mark.parametrize("name", ["euler", "heun", "rk4", "dp45"])
+    def test_an_option_that_the_solver_does_not_have_is_refused(self, name: str) -> None:
+        """A fixed step has no tolerance, and a misspelt one has no effect anywhere."""
+        with pytest.raises(TypeError, match="argument"):
+            get_solver(name, tolerance=1e-9)
 
     def test_dp45_with_kwargs(self) -> None:
         """The dp45 name gives a Dormand-Prince solver."""
