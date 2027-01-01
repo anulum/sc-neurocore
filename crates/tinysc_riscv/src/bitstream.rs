@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — tinySC Bitstream Primitives (no_std)
@@ -25,6 +25,8 @@ pub fn popcount32(word: u32) -> u32 {
     {
         // Custom CSR-mapped popcount: write operand to CSR 0x800, read
         // result from CSR 0x801. Platform integrators bind these CSRs to silicon.
+        // SAFETY: the feature is for boards that implement both registers. The two instructions touch
+        // no memory and no stack, and only the register that is named as output.
         unsafe {
             let result: u32;
             core::arch::asm!(

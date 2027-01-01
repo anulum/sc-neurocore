@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Rust indexed SHD API and C ABI
@@ -81,10 +81,12 @@ pub unsafe extern "C" fn shd_read_c(
     {
         return -1;
     }
+    // SAFETY: `output` is non-null here, and aligned, writable and exclusive per contract.
     let destination = unsafe { &mut *output };
     if !destination.events.is_null() || destination.value_count != 0 || destination.label != 0 {
         return -1;
     }
+    // SAFETY: `path` is non-null here and ends with NUL per contract.
     let path = unsafe { CStr::from_ptr(path) };
     let sample = match recording::read(path, index, maximum_bytes) {
         Ok(sample) => sample,
@@ -112,11 +114,14 @@ pub unsafe extern "C" fn shd_read_c(
 /// produced by this library. Owning structs cannot be copied or freed elsewhere.
 #[no_mangle]
 pub unsafe extern "C" fn shd_free_c(output: *mut ShdRecording) {
+    // SAFETY: a non-null `output` is a live writable struct per contract.
     let Some(result) = (unsafe { output.as_mut() }) else {
         return;
     };
     if !result.events.is_null() {
         let values = ptr::slice_from_raw_parts_mut(result.events, result.value_count);
+        // SAFETY: `shd_read_c` gave the allocation away with this length, and the fields are cleared
+        // below, so it is released once.
         unsafe {
             drop(Box::from_raw(values));
         }

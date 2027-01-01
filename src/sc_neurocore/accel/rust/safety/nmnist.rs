@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Published N-MNIST records and native C interface
@@ -96,9 +96,10 @@ pub unsafe extern "C" fn nmnist_decode_c(
     if input_start < output_end && output_start < input_end {
         return -1;
     }
-    // The caller supplies live allocations; size, alignment and aliasing were checked above.
+    // SAFETY: the caller supplies live allocations; size, alignment and aliasing were checked above.
     let input = unsafe { std::slice::from_raw_parts(raw, byte_count) };
-    // The caller grants exclusive writable access to this non-overlapping destination.
+    // SAFETY: the caller grants exclusive writable access to this non-overlapping destination, whose
+    // size and alignment were checked above.
     let destination = unsafe { std::slice::from_raw_parts_mut(output, value_count) };
     match decode_nmnist_into(input, destination) {
         Ok(()) => 0,

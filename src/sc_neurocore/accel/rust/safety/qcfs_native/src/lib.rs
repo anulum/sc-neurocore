@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
-// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+// © Code 2020–2027 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Rust QCFS C library
@@ -64,10 +64,12 @@ pub unsafe extern "C" fn sc_qcfs_forward(
         return -1;
     }
     for index in 0..count {
+        // SAFETY: `x` passed `span` for `count` values, `index < count`, and they are live per contract.
         let value = unsafe { x.add(index).read() };
         let Ok(result) = state.forward(value) else {
             return -1;
         };
+        // SAFETY: `output` passed `span` for `count` values and is writable per contract.
         unsafe { output.add(index).write(result) };
     }
     0
@@ -99,10 +101,14 @@ pub unsafe extern "C" fn sc_qcfs_backward(
         return -1;
     }
     for index in 0..count {
+        // SAFETY: both inputs passed `span` for `count` values, `index < count`, and they are live per
+        // contract.
         let (value, gradient) = unsafe { (x.add(index).read(), upstream.add(index).read()) };
         let Ok((input, threshold)) = state.backward(value, gradient) else {
             return -1;
         };
+        // SAFETY: both outputs passed `span` for `count` values, are writable and do not overlap per
+        // contract.
         unsafe {
             input_gradient.add(index).write(input);
             threshold_gradient.add(index).write(threshold);
