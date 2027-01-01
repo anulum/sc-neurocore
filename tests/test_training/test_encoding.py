@@ -77,6 +77,24 @@ def test_a_value_spikes_once_in_the_step_of_its_latency(steps: int, tau: float) 
     assert expected == sorted(expected, reverse=True)
 
 
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16, torch.float32, torch.float64])
+@pytest.mark.parametrize("steps", [1, 7])
+def test_a_finite_spread_keeps_one_spike_per_input(dtype: torch.dtype, steps: int) -> None:
+    """Even a spread beyond single precision puts a full input in step zero."""
+    values = torch.tensor([[1.0, 0.5], [0.0, 1.5]], dtype=dtype)
+    spikes = latency_encode(values, steps, tau=1e42)
+    assert spikes.sum(0).tolist() == [[1.0, 1.0], [1.0, 1.0]]
+    assert spikes.argmax(0).tolist() == [[0, steps - 1], [steps - 1, 0]]
+
+
+def test_the_last_step_survives_rounding_of_a_long_window() -> None:
+    """The last valid index rounds up to the window length in single precision."""
+    steps = 2**24 + 4
+    spikes = latency_encode(torch.tensor(0.25), steps, tau=1e20)
+    assert spikes[-1].item() == 1.0
+    assert torch.count_nonzero(spikes).item() == 1
+
+
 def test_the_latency_of_a_value_outside_the_range_is_that_of_the_nearer_end() -> None:
     """Values beyond zero and one are clamped, also for integers and half precision."""
     ends = latency_encode(torch.tensor([-3.0, 0.0, 1.0, 7.0]), 9, tau=6.0).argmax(dim=0)

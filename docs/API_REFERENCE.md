@@ -86572,8 +86572,9 @@ ValueError
 ### Function `latency_encode(x, n_timesteps, tau)`
 Give each value one spike, the earlier the larger the value is.
 
-The spike falls into step ``floor(tau * (1 - x))``. Values whose step lies beyond the
-window spike in its last step, so ``n_timesteps >= tau`` keeps all steps apart.
+The spike falls into step ``floor(tau * (1 - x))`` after input clamping.
+Values whose step lies beyond the window spike in its last step.
+A value of one always spikes in step zero.
 
 Parameters
 ----------

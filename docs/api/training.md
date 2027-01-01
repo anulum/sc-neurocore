@@ -670,9 +670,10 @@ spikes = rate_encode(x, n_timesteps=25)  # (25, 64, 784)
 
 ### latency_encode
 
-Time-to-first-spike. Stronger inputs spike earlier. Each neuron fires
-exactly once, in step `floor(tau * (1 - x))` or in the last step if the
-window is shorter. Information is in spike timing, not rate.
+Each neuron fires once. First clamp the input to `[1e-6, 1]`, then
+take step `floor(tau * (1 - x))` or the last step if the window is
+shorter. An input of one always fires in step zero. Any finite positive
+`tau` is valid, including a spread longer than the recording window.
 
 ```python
 from sc_neurocore.training import latency_encode

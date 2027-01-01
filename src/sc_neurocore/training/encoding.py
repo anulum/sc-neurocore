@@ -45,8 +45,9 @@ def rate_encode(x: torch.Tensor, n_timesteps: int) -> torch.Tensor:
 def latency_encode(x: torch.Tensor, n_timesteps: int, tau: float = 5.0) -> torch.Tensor:
     """Give each value one spike, the earlier the larger the value is.
 
-    The spike falls into step ``floor(tau * (1 - x))``. Values whose step lies beyond the
-    window spike in its last step, so ``n_timesteps >= tau`` keeps all steps apart.
+    The spike falls into step ``floor(tau * (1 - x))`` after input clamping.
+    Values whose step lies beyond the window spike in its last step.
+    A value of one always spikes in step zero.
 
     Parameters
     ----------
@@ -71,9 +72,15 @@ def latency_encode(x: torch.Tensor, n_timesteps: int, tau: float = 5.0) -> torch
     if not 0.0 < tau < math.inf:
         raise ValueError(f"tau must be positive and finite, got {tau}")
     values = _finite_values(x, n_timesteps).clamp(1e-6, 1.0)
-    spike_step = (tau * (1.0 - values)).clamp(max=n_timesteps - 1).long()
-    steps = torch.arange(n_timesteps, device=x.device).view(-1, *[1] * x.dim())
-    return (steps == spike_step).float()
+    # Beyond the type's range, even the nearest value below one misses any tensor window.
+    spread = min(tau, torch.finfo(values.dtype).max)
+    delay = spread * (1.0 - values)
+    overflow = delay >= torch.iinfo(torch.int64).max
+    spike_step = delay.masked_fill(overflow, 0).long()
+    # The last index need not be representable in the input's floating type.
+    spike_step.masked_fill_(overflow, n_timesteps - 1).clamp_max_(n_timesteps - 1)
+    spikes = torch.zeros((n_timesteps, *x.shape), device=x.device, dtype=torch.float32)
+    return spikes.scatter_(0, spike_step.unsqueeze(0), 1.0)
 
 
 def _finite_values(x: torch.Tensor, n_timesteps: int) -> torch.Tensor:
